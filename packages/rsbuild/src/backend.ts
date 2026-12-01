@@ -1,8 +1,12 @@
 import type { RsbuildPlugin } from '@rsbuild/core';
 import { ArchError } from '@micro-arch/core';
-import type { RsbuildConfig, BuildContext } from './config.js';
+import type { RsbuildConfig, BuildContext, NativeValidator } from './config.js';
 import { rsbuildConfigPoint } from './extension.js';
-export async function composeConfig(ctx: BuildContext): Promise<RsbuildConfig> {
+import { validateOutputDirectory } from './output.js';
+async function prepareConfig(ctx: BuildContext) {
+  const { registry, overrides, ...publicContext } = ctx;
+  const protectedPlugins: RsbuildPlugin[] = [];
+  const nativeValidators: NativeValidator[] = [];
   const { loadEnv } = await import('@rsbuild/core');
   const env = loadEnv({
     cwd: ctx.root,
@@ -37,7 +41,13 @@ export async function composeConfig(ctx: BuildContext): Promise<RsbuildConfig> {
     },
     plugins: [],
   };
-  config = await ctx.registry.apply(rsbuildConfigPoint, config, ctx);
+  config = await ctx.registry.apply(rsbuildConfigPoint, config, {
+    ...publicContext,
+    protectPlugin(plugin, validateNative) {
+      protectedPlugins.push(Object.freeze(plugin));
+      if (validateNative) nativeValidators.push(validateNative);
+    },
+  });
   const flatten = async (plugins: RsbuildConfig['plugins']): Promise<RsbuildPlugin[]> => {
     const out: RsbuildPlugin[] = [];
     for (const item of plugins ?? []) {
@@ -49,10 +59,7 @@ export async function composeConfig(ctx: BuildContext): Promise<RsbuildConfig> {
   };
   const initialPlugins = await flatten(config.plugins);
   config.plugins = initialPlugins;
-  const protectedPlugins = initialPlugins.filter(
-    (p) => p.name === 'rsbuild:module-federation-enhanced',
-  );
-  const configured = await ctx.config.rsbuild.configure?.(config, ctx);
+  const configured = await ctx.config.rsbuild.configure?.(config, publicContext);
   if (configured) config = configured;
   if (config.root !== ctx.root) throw new ArchError('rsbuild.configure changed protected root');
   if (config.mode !== mode) throw new ArchError('rsbuild.configure changed protected mode');
@@ -73,12 +80,15 @@ export async function composeConfig(ctx: BuildContext): Promise<RsbuildConfig> {
   for (const plugin of protectedPlugins) {
     const all = finalPlugins.filter((p) => p.name === plugin.name);
     if (all.length !== 1 || all[0] !== plugin)
-      throw new ArchError('rsbuild.configure removed or duplicated managed federation plugin');
+      throw new ArchError(`Removed or duplicated managed plugin: ${plugin.name}`);
   }
-  return config;
+  return { config, nativeValidators };
+}
+export async function composeConfig(ctx: BuildContext): Promise<RsbuildConfig> {
+  return (await prepareConfig(ctx)).config;
 }
 export async function createBackend(ctx: BuildContext) {
-  const config = await composeConfig(ctx);
+  const { config, nativeValidators } = await prepareConfig(ctx);
   const { createRsbuild } = await import('@rsbuild/core');
   const rs = await createRsbuild({ cwd: ctx.root, callerName: 'micro-arch', config });
   // Initialize native hooks before opening ports or writing assets, then check their result.
@@ -97,12 +107,23 @@ export async function createBackend(ctx: BuildContext) {
     native.some((c) => c.output?.path !== ctx.config.output.dir)
   )
     throw new ArchError('Native hook changed CLI out-dir');
-  const managed = (config.plugins ?? []).some(
-    (p) =>
-      p && typeof p === 'object' && 'name' in p && p.name === 'rsbuild:module-federation-enhanced',
-  );
-  if (managed && native.some((c) => c.output?.uniqueName !== ctx.config.app.name))
-    throw new ArchError('Native hook changed federation name');
+  const validateOutput: NativeValidator = (configs) => {
+    for (const c of configs) {
+      if (!c.output?.path) throw new ArchError('Missing native output path');
+      validateOutputDirectory(ctx.root, c.output.path, ctx.config.app.entry);
+      if (ctx.overrides['out-dir'] !== undefined && c.output.path !== ctx.config.output.dir)
+        throw new ArchError('Native hook changed CLI out-dir');
+    }
+  };
+  validateOutput(native);
+  // Register after native plugin setup, at the end of the compiler-creation hook phase.
+  rs.onBeforeCreateCompiler({
+    order: 'post',
+    handler: ({ bundlerConfigs }) => {
+      validateOutput(bundlerConfigs);
+      for (const validate of nativeValidators) validate(bundlerConfigs);
+    },
+  });
 
   let close: (() => Promise<void>) | undefined;
   return {

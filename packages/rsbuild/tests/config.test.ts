@@ -33,3 +33,12 @@ test('configure cannot override explicit port or root', async () => {
   };
   await expect(composeConfig(c)).rejects.toThrow(/port/);
 });
+
+test('configuration callbacks cannot access mutable registry internals', async () => {
+  const c = ctx();
+  c.config.rsbuild.configure = (_config, context) => {
+    expect('registry' in context).toBe(false);
+    expect('overrides' in context).toBe(false);
+  };
+  await composeConfig(c);
+});

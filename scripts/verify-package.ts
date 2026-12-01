@@ -73,7 +73,7 @@ try {
   );
   await writeFile(
     join(consumer, 'plugin.ts'),
-    `import {defineConfig,definePlugin} from 'micro-arch';export default defineConfig({app:{name:'typed'},plugins:[definePlugin({id:'typed',apiVersion:1,setup(api){api.commands.register({name:'typed',description:'typed',options:{count:{type:'number',default:1}},load:async()=>({run:async(ctx,options)=>{const count:number=options.count;ctx.logger.info(String(count));}})});}})]});`,
+    `import {defineConfig,definePlugin,type CommandContext,type ResolvedArchConfig} from 'micro-arch';async function typed(ctx:CommandContext<ResolvedArchConfig>){const port:number=ctx.config.server.port;}definePlugin({id:'separate',apiVersion:1,setup(api){api.commands.register({name:'typed',description:'typed',options:{},load:async()=>({run:typed})});}});export default defineConfig({app:{name:'typed'},plugins:[definePlugin({id:'typed',apiVersion:1,setup(api){api.commands.register({name:'typed',description:'typed',options:{count:{type:'number',default:1}},load:async()=>({run:async(ctx,options)=>{const count:number=options.count;ctx.logger.info(String(count));}})});}})]});`,
   );
   await command(
     [

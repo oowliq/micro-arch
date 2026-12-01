@@ -1,5 +1,5 @@
 import { extensionPoint } from '@micro-arch/core';
-import type { RsbuildConfig, BuildContext } from './config.js';
-export const rsbuildConfigPoint = extensionPoint<RsbuildConfig, BuildContext>(
+import type { RsbuildConfig, ContributionContext } from './config.js';
+export const rsbuildConfigPoint = extensionPoint<RsbuildConfig, ContributionContext>(
   'arch:rsbuild:config',
 );

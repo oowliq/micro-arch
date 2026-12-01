@@ -1,4 +1,4 @@
-import { definePlugin } from '@micro-arch/core';
+import { ArchError, definePlugin } from '@micro-arch/core';
 import { rsbuildConfigPoint } from '@micro-arch/rsbuild';
 import type { FederationOptions } from './config.js';
 export function createFederationPlugin(options: FederationOptions) {
@@ -16,6 +16,20 @@ export function createFederationPlugin(options: FederationOptions) {
           shared: structuredClone(options.shared ?? {}),
           manifest: true,
           dts: false,
+        });
+        ctx.protectPlugin(plugin, (configs) => {
+          for (const native of configs) {
+            const federation =
+              native.plugins?.filter(
+                (p) =>
+                  p &&
+                  typeof p === 'object' &&
+                  'name' in p &&
+                  p.name === 'RspackModuleFederationPlugin',
+              ) ?? [];
+            if (federation.length !== 1 || native.output?.uniqueName !== ctx.config.app.name)
+              throw new ArchError('Native hook removed, duplicated or renamed managed federation');
+          }
         });
         return { ...config, plugins: [...(config.plugins ?? []), plugin] };
       });

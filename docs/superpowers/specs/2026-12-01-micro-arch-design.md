@@ -1,6 +1,6 @@
 # Micro Arch: архитектура MVP
 
-Статус: утверждён пользователем 2026-12-01. Реализация ещё не начата.
+Статус: утверждён пользователем 2026-12-01, MVP реализован. Актуальные проверки — в ../../STATUS.md.
 
 ## Назначение и решения
 
@@ -161,4 +161,15 @@ preview: обслуживает уже собранный output.dir; не за�
 - Rsbuild instance API: https://github.com/web-infra-dev/rsbuild/blob/main/website/docs/en/api/javascript-api/instance.mdx
 - Официальная MF/Rsbuild integration: https://github.com/module-federation/core/blob/main/apps/website-new/docs/en/integrations/build-tool/rsbuild.mdx
 
-Rsbuild поддерживает программные build/startDevServer/preview. MF предоставляет pluginModuleFederation из @module-federation/rsbuild-plugin. Поддержку конкретного набора версий под Bun пока не проверяли.
+Rsbuild поддерживает программные build/startDevServer/preview. MF предоставляет pluginModuleFederation из @module-federation/rsbuild-plugin. Проверен набор Bun 1.4.5 / Rsbuild 2.3.7 / MF Rsbuild plugin 2.9.5 на macOS arm64: build/dev/preview, Chromium host/remote, tarballs вне workspace. Удалённый CI не запускался.
+
+
+## Уточнения проверенной реализации
+
+- Выходной каталог проверяется по реальным путям существующих предков, включая symlink; внешние каталоги, root и каталог, содержащий source entry, запрещены. Проверка повторяется для native output перед компиляцией.
+- ContributionContext Rsbuild предоставляет protectPlugin(plugin, validateNative?). Это backend-specific защита обязательных плагинов; MF-модуль регистрирует свою проверку, ядро и адаптер Rsbuild не импортируют MF. Native validator выполняется в post onBeforeCreateCompiler после зарегистрированных hooks. Это не sandbox произвольного доверенного кода.
+- Context пользовательских configure/contributors не раскрывает registry и внутренние CLI overrides.
+- Options сторонней команды неизменяемы и не смешиваются с CLI overrides сборочных команд.
+- CommandDefinition параметризован типом конфигурации для отдельно экспортируемых typed handlers.
+- Bin запускает Bun с --no-env-file: .env и custom mode выбирает адаптер Rsbuild.
+- CORS по умолчанию {origin:[]}, чтобы upstream MF-плагин не добавлял wildcard.

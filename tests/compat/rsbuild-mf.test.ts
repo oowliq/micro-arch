@@ -21,7 +21,7 @@ test('Bun can build MF manifest and start/close dev and preview', async () => {
       cwd: root,
       config: {
         source: { entry: { index: join(root, 'index.ts') } },
-        server: { port: 31981, strictPort: true, host: '127.0.0.1' },
+        server: { port: 31981, strictPort: true, host: '127.0.0.1', cors: { origin: [] } },
         plugins: [
           pluginModuleFederation({
             name: 'compat',

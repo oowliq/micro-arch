@@ -20,12 +20,12 @@ export type CommandHandler<T = unknown> = (
   ctx: CommandContext<T>,
   options: Readonly<Record<string, unknown>>,
 ) => Promise<void>;
-export interface CommandDefinition<D extends OptionDefinitions = OptionDefinitions> {
+export interface CommandDefinition<D extends OptionDefinitions = OptionDefinitions, T = unknown> {
   name: string;
   aliases?: readonly string[];
   description: string;
   options: D;
-  load: () => Promise<{ run: (ctx: CommandContext, options: Options<D>) => Promise<void> }>;
+  load: () => Promise<{ run: (ctx: CommandContext<T>, options: Options<D>) => Promise<void> }>;
 }
 export const globalFlags = new Set([
   'root',

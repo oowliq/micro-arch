@@ -3,7 +3,11 @@ import { globalFlags, type CommandDefinition, type OptionDefinitions } from './c
 import type { ExtensionPoint, Contributor } from './extensions.js';
 import type { Hook, HookName } from './hooks.js';
 export interface PluginAPI {
-  commands: { register<const D extends OptionDefinitions>(command: CommandDefinition<D>): void };
+  commands: {
+    register<const D extends OptionDefinitions, T = unknown>(
+      command: CommandDefinition<D, T>,
+    ): void;
+  };
   extensions: {
     contribute<T, C>(point: ExtensionPoint<T, C>, contributor: Contributor<T, C>): void;
   };
@@ -113,7 +117,7 @@ export function createRegistry() {
                   Object.entries(def.options).map(([k, v]) => [k, Object.freeze({ ...v })]),
                 ),
               ),
-            }) as CommandDefinition;
+            }) as unknown as CommandDefinition;
             for (const name of names) commands.set(name, { owner, definition });
           },
         },

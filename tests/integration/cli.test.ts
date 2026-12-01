@@ -62,3 +62,33 @@ test('project commands stay lazy and resolve explicit root independently of cwd'
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('plugin command option names do not override backend config and options are frozen', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'arch-command-options-'));
+  try {
+    await writeFile(
+      join(root, 'arch.config.ts'),
+      `export default {app:{name:'x'},plugins:[{id:'custom',apiVersion:1,setup(api){api.commands.register({name:'custom',description:'custom',options:{port:{type:'string',default:'serial0'},host:{type:'number',default:7},'out-dir':{type:'boolean',default:true}},load:async()=>({run:async(ctx,opts)=>{if(!Object.isFrozen(opts))throw new Error('mutable options');console.log(JSON.stringify([opts.port,opts.host,opts['out-dir'],ctx.config.server.port]));}})});}}]};`,
+    );
+    const r = await run(['custom'], root);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('["serial0",7,true,3000]');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('command conflict identifies the command and both plugin owners', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'arch-conflict-'));
+  try {
+    await writeFile(
+      join(root, 'arch.config.ts'),
+      `export default {app:{name:'x'},plugins:['first','second'].map(id=>({id,apiVersion:1,setup(api){api.commands.register({name:'same',description:'same',options:{},load:async()=>({run:async()=>{}})});}}))};`,
+    );
+    const r = await run(['same'], root);
+    expect(r.code).toBe(2);
+    for (const word of ['same', 'first', 'second']) expect(r.err).toContain(word);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

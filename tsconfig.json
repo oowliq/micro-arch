@@ -6,20 +6,9 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": [
-      "bun"
-    ],
+    "types": ["bun"],
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "packages/**/*.ts",
-    "tests/**/*.ts",
-    "scripts/**/*.ts"
-  ],
-  "exclude": [
-    "**/dist",
-    "**/node_modules",
-    "tests/fixtures",
-    "tests/package"
-  ]
+  "include": ["packages/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
+  "exclude": ["**/dist", "**/node_modules", "tests/fixtures", "tests/package"]
 }

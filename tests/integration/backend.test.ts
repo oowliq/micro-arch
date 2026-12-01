@@ -138,3 +138,65 @@ test('startup hook failure closes partially started dev server', async () => {
     await f.close();
   }
 }, 10000);
+
+test('output symlink cannot redirect cleaning outside the project', async () => {
+  const { mkdtemp, symlink, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const f = await fixture(
+    `export default {app:{name:'safe'},federation:false,output:{dir:'linked'}};`,
+  );
+  const outside = await mkdtemp(join(tmpdir(), 'arch-neighbor-'));
+  try {
+    await writeFile(join(outside, 'keep.txt'), 'keep');
+    await symlink(outside, join(f.root, 'linked'));
+    const r = await start(f.root, ['build']).result();
+    expect(r.code).toBe(2);
+    expect(await Bun.file(join(outside, 'keep.txt')).text()).toBe('keep');
+  } finally {
+    await f.close();
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+test('late native hook cannot remove federation before compilation', async () => {
+  const f = await fixture(
+    `export default {app:{name:'x'},federation:{exposes:{'./x':'./src/index.ts'}},rsbuild:{configure(c){c.plugins.push({name:'late',setup(api){api.onBeforeCreateCompiler(({bundlerConfigs})=>{for(const cfg of bundlerConfigs)cfg.plugins=cfg.plugins.filter(p=>!p?.name?.includes('Federation'))});}});}}};`,
+  );
+  try {
+    const r = await start(f.root, ['build']).result();
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('federation');
+  } finally {
+    await f.close();
+  }
+});
+
+test('Arch contributor cannot silently remove managed federation', async () => {
+  const backendUrl = new URL('../../packages/rsbuild/dist/index.js', import.meta.url).href;
+  const f = await fixture(
+    `import {rsbuildConfigPoint} from ${JSON.stringify(backendUrl)};export default {app:{name:'x'},federation:{exposes:{'./x':'./src/index.ts'}},plugins:[{id:'strip',apiVersion:1,setup(api){api.extensions.contribute(rsbuildConfigPoint,c=>({...c,plugins:[]}));}}]};`,
+  );
+  try {
+    const r = await start(f.root, ['build']).result();
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('federation');
+  } finally {
+    await f.close();
+  }
+});
+test('configure cannot redirect output outside project even without CLI override', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const outside = await mkdtemp(join(tmpdir(), 'arch-output-'));
+  const f = await fixture(
+    `export default {app:{name:'x'},federation:false,rsbuild:{configure(c){c.output.distPath={root:${JSON.stringify(outside)}};}}};`,
+  );
+  try {
+    await writeFile(join(outside, 'keep'), 'keep');
+    const r = await start(f.root, ['build']).result();
+    expect(r.code).toBe(2);
+    expect(await Bun.file(join(outside, 'keep')).text()).toBe('keep');
+  } finally {
+    await f.close();
+    await rm(outside, { recursive: true, force: true });
+  }
+});

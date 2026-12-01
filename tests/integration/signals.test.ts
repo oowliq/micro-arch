@@ -2,10 +2,18 @@ import { test, expect } from 'bun:test';
 import { fixture, start, stop } from './support';
 async function running(mode: 'stall' | 'cleanup-fail') {
   const f = await fixture(
-    `export default {app:{name:'signals'},plugins:[{id:'signals',apiVersion:1,setup(api){api.commands.register({name:'wait',description:'wait',options:{},load:async()=>({run:async(ctx)=>{const timer=setInterval(()=>{},100);ctx.onDispose(()=>clearInterval(timer));ctx.onDispose(async()=>{${mode === 'stall' ? 'await new Promise(()=>{});' : "throw new Error('cleanup');"}});console.log('READY');await new Promise(resolve=>ctx.signal.addEventListener('abort',resolve,{once:true}));}})});}}]};`,
+    `export default {app:{name:'signals'},plugins:[{id:'signals',apiVersion:1,setup(api){api.commands.register({name:'wait',description:'wait',options:{},load:async()=>({run:async(ctx)=>{const timer=setInterval(()=>{},100);ctx.onDispose(()=>clearInterval(timer));ctx.onDispose(async()=>{${mode === 'stall' ? 'await new Promise(()=>{});' : "throw new Error('cleanup');"}});await Bun.write(ctx.root+'/ready','yes');await new Promise(resolve=>ctx.signal.addEventListener('abort',resolve,{once:true}));}})});}}]};`,
   );
   const p = start(f.root, ['wait']);
-  await Bun.sleep(200);
+  const deadline = Date.now() + 5000;
+  while (!(await Bun.file(f.root + '/ready').exists())) {
+    if (p.p.exitCode !== null || Date.now() > deadline) {
+      p.p.kill('SIGKILL');
+      await f.close();
+      throw new Error('Signal fixture did not become ready');
+    }
+    await Bun.sleep(20);
+  }
   return { f, p };
 }
 test('second signal ends stalled cleanup promptly', async () => {

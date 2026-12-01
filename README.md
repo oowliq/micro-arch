@@ -18,7 +18,7 @@ pnpm test:browser
 pnpm verify:package
 ```
 
-`pnpm check` выполняет полный набор, включая форматирование и упаковку. Перед интеграционными тестами пересобирайте пакеты: subprocess-тесты и примеры используют `dist`, unit-тесты — исходники. На Linux для Chromium могут понадобиться системные зависимости: `pnpm exec playwright install --with-deps chromium`.
+`pnpm check` выполняет полный набор, включая форматирование и упаковку. В pnpm-workspace.yaml сохранён release-age порог 1440 минут с исключениями только для закреплённых версий начального графа зависимостей. Перед интеграционными тестами пересобирайте пакеты: subprocess-тесты и примеры используют `dist`, unit-тесты — исходники. На Linux для Chromium могут понадобиться системные зависимости: `pnpm exec playwright install --with-deps chromium`.
 
 В двух терминалах:
 
@@ -49,7 +49,7 @@ export default defineConfig({
 
 - `app.name` обязателен и задаёт идентичность federation. Entry по умолчанию `./src/index.ts`.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
-- `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен быть внутри root и отличаться от самого root.
+- `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; генерация и скачивание federation-типов отключены в MVP.
 - `shared` задаётся явно. Framework не выбирается автоматически.
 - Допускается async factory `defineConfig(async ({ root, command, mode }) => ({ ... }))`.
@@ -107,7 +107,7 @@ rsbuild: {
 }
 ```
 
-Без явного allowlist cross-origin доступ не разрешён. Callback может изменять draft либо вернуть новый RsbuildConfig, в том числе асинхронно. Root, mode, strictPort, явные CLI overrides и управляемый MF-плагин защищены проверками. Native hooks проверяются после нормализации, до открытия портов/сборки. Это защита от ошибок конфигурации, не sandbox доверенного кода.
+Без явного allowlist cross-origin доступ не разрешён. Callback может изменять draft либо вернуть новый RsbuildConfig, в том числе асинхронно. Root, mode, strictPort, явные CLI overrides и управляемый MF-плагин защищены проверками. Native hooks проверяются после нормализации и в конце onBeforeCreateCompiler, до открытия портов/сборки. Это защита от ошибок конфигурации, не sandbox доверенного кода.
 
 ## Архитектура и ограничения
 

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { ArchError, type ArchPlugin, type ConfigContext } from '@micro-arch/core';
-import type { RsbuildOptions } from '@micro-arch/rsbuild';
+import { validateOutputDirectory, type RsbuildOptions } from '@micro-arch/rsbuild';
 import type { FederationOptions } from '@micro-arch/federation';
 export interface ArchConfig {
   app: { name: string; entry?: string };
@@ -105,12 +105,7 @@ export function resolveArchConfig(
   if (overrides['out-dir'] !== undefined) candidate.output!.dir = overrides['out-dir'] as string;
   validateConfig(candidate);
   const outputDir = resolve(context.root, candidate.output?.dir ?? 'dist');
-  if (
-    outputDir === resolve(context.root) ||
-    outputDir === resolve(context.root, '..') ||
-    !outputDir.startsWith(resolve(context.root) + '/')
-  )
-    bad('output.dir (must be a subdirectory of root)');
+  validateOutputDirectory(context.root, outputDir, input.app.entry ?? './src/index.ts');
   return freeze({
     app: {
       name: input.app.name,

@@ -69,6 +69,7 @@ export async function runCli<I, T extends { app: { name: string } }>(
         if (returned && typeof (returned as any).then === 'function')
           throw new ArchError('setup must be synchronous');
       } catch (cause) {
+        if (cause instanceof ArchError) throw cause;
         throw new ArchError(`Plugin setup failed: ${plugin.id}`, 2, { cause });
       }
     }
@@ -84,7 +85,9 @@ export async function runCli<I, T extends { app: { name: string } }>(
       logger.info(commandHelp(registered.definition));
       return 0;
     }
-    Object.assign(overrides, parseCommandOptions(boot.args, registered.definition.options));
+    const options = parseCommandOptions(boot.args, registered.definition.options);
+    if (registered.owner === 'arch:rsbuild') Object.assign(overrides, options);
+    Object.freeze(overrides);
     const config = services.resolve(input, overrides, context);
     const session = createSession({
       ...context,
@@ -97,7 +100,7 @@ export async function runCli<I, T extends { app: { name: string } }>(
     await session.execute(async (ctx) => {
       const handler = await registered.definition.load();
       ctx.signal.throwIfAborted();
-      await handler.run(ctx, overrides);
+      await handler.run(ctx, options);
     });
     return signals.code ?? 0;
   } catch (error) {
