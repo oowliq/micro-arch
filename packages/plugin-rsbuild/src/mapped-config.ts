@@ -45,7 +45,7 @@ export async function createMappedConfig(
       assetPrefix: context.config.output.assetPrefix,
     },
     server: {
-      base: `/${context.config.app.scope}/${context.config.app.name}/`,
+      base: context.config.basePath || "/",
       port: context.config.server.port,
       host: context.config.server.host,
       strictPort: true,

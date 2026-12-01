@@ -1,3 +1,4 @@
+import { configureHtmlAssets } from "./html-assets.js";
 import { createMappedConfig } from "./mapped-config.js";
 import type { RsbuildPlugin } from "@rsbuild/core";
 import { ArchError } from "@micro-arch/core";
@@ -80,6 +81,7 @@ export async function prepareConfig(context: BuildContext) {
       );
     }
   }
+  configureHtmlAssets(config, context.command);
   return { config, nativeValidators };
 }
 export async function composeConfig(

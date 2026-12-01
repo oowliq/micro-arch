@@ -10,6 +10,7 @@ const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
   mode: "production",
   app: { scope: "test", name: "x" },
   config: {
+    basePath: "",
     app: { scope: "test", name: "x", entry: join(root, "src/index.ts") },
     server: { port: 3000, host: "localhost" },
     output: { dir: join(root, "dist"), assetPrefix: "auto" },
@@ -25,7 +26,7 @@ const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
 test("backend maps strict port, production mode and public env only", async () => {
   const c = await composeConfig(ctx());
   expect(c.server?.strictPort).toBe(true);
-  expect(c.server?.base).toBe("/test/x/");
+  expect(c.server?.base).toBe("/");
   expect(c.server?.cors).toEqual({ origin: [] });
   expect(c.mode).toBe("production");
 });

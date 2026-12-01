@@ -15,8 +15,8 @@ for (const mode of ["dev", "preview"] as const) {
     const processes = [start(remote, [mode]), start(host, [mode])] as const;
     let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
     try {
-      await ready(3001, processes[0], "/admin/remote/");
-      await ready(3000, processes[1], "/admin/host/");
+      await ready(3001, processes[0], "/");
+      await ready(3000, processes[1], "/");
       browser = await chromium.launch();
       const page = await browser.newPage();
       const errors: string[] = [];
@@ -29,7 +29,7 @@ for (const mode of ["dev", "preview"] as const) {
           errors.push(`${r.status()} ${r.url()}`);
         }
       });
-      await page.goto("http://127.0.0.1:3000/admin/host/");
+      await page.goto("http://127.0.0.1:3000/");
       await page
         .waitForSelector('[data-testid="remote-loaded"]', {
           timeout: 15000,
@@ -41,9 +41,7 @@ for (const mode of ["dev", "preview"] as const) {
         await page.locator('[data-testid="remote-loaded"]').textContent(),
       ).toBe("Привет из React remote");
       expect(
-        requests.some((url) =>
-          url.includes(":3001/admin/remote/mf-manifest.json"),
-        ),
+        requests.some((url) => url.includes(":3001/mf-manifest.json")),
       ).toBe(true);
       expect(
         requests.some((url) => url.includes(":3001/") && url.endsWith(".js")),
@@ -78,7 +76,7 @@ for (const mode of ["dev", "preview"] as const) {
       projects.push(
         await fixture(
           `export default {
-        app: { scope: "admin", name: "mfe" },
+        app: { scope: "admin", name: "mfe" }, basePath: "/admin/mfe",
         server: { host: "127.0.0.1", port: 31991 },
         federation: { remotes: ["@admin/contracts", { name: "@other/contracts", entry: "/custom/contracts/mf-manifest.json" }] },
       };`,
@@ -90,7 +88,7 @@ for (const mode of ["dev", "preview"] as const) {
       projects.push(
         await fixture(
           `export default {
-        app: { scope: "admin", name: "contracts" },
+        app: { scope: "admin", name: "contracts" }, basePath: "/admin/contracts",
         server: { host: "127.0.0.1", port: 31992 },
         federation: { exposes: { "./value": "./src/index.ts" } },
       };`,
@@ -100,10 +98,9 @@ for (const mode of ["dev", "preview"] as const) {
       projects.push(
         await fixture(
           `export default {
-        app: { scope: "other", name: "contracts" },
+        app: { scope: "other", name: "contracts" }, basePath: "/custom/contracts",
         server: { host: "127.0.0.1", port: 31993 },
         federation: { exposes: { "./value": "./src/index.ts" } },
-        rsbuild: { configure(config) { config.server.base = "/custom/contracts/"; } },
       };`,
           'export const value = "other";',
         ),

@@ -27,7 +27,7 @@ pnpm --filter @micro-arch-example/remote dev
 pnpm --filter @micro-arch-example/host dev
 ```
 
-Откройте `http://127.0.0.1:3000/admin/host/`: host загрузит модуль remote с порта 3001. Для production preview сначала выполните `build` для обоих примеров, затем `preview` в отдельных терминалах. [Подробнее о примерах](examples/README.md).
+Откройте `http://127.0.0.1:3000/`: host загрузит модуль remote с порта 3001. Для production preview сначала выполните `build` для обоих примеров, затем `preview` в отдельных терминалах. [Подробнее о примерах](examples/README.md).
 
 ## Инструменты
 
@@ -96,9 +96,9 @@ export default defineConfig({
 ```
 
 - `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
-- `remotes: ["@admin/contracts"]` подключает `/admin/contracts/mf-manifest.json` на текущем origin. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/contracts/mount")`.
-- Dev/preview по умолчанию обслуживают приложение под `/scope/name/`. В production внешний сервер или reverse proxy размещает содержимое `dist` под этим путём; Arch не создаёт proxy. Другой собственный путь задаётся через `rsbuild.configure`: `config.server = { ...config.server, base: "/custom/reports/" }`.
-- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: чанки загружаются относительно entry, сохраняя origin remote. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` и разрешите origin host через CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
+- `remotes: ["@admin/contracts"]` подключает `/admin/contracts/mf-manifest.json` на текущем origin. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin/contracts"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/contracts/mount")`.
+- `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/nvbo/layout"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
+- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` и разрешите origin host через CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.

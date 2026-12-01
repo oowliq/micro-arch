@@ -51,7 +51,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Scoped federation
 
-Последующее согласованное изменение заменяет прежний контракт конфигурации: обязательные `app.scope` и `app.name`, remotes-массив строк или `{ name, entry }`. URL по имени — `/scope/name/mf-manifest.json`. Dev/preview используют `/scope/name/`, `assetPrefix: auto` сохраняет origin remote. Это намеренный breaking change до публикации; прежний объект `alias: "name@url"` больше не принимается. Примеры и fixtures мигрированы. См. [дизайн](superpowers/specs/2026-12-01-scoped-federation-design.md).
+Последующее согласованное изменение заменяет прежний контракт конфигурации: обязательные `app.scope` и `app.name`, remotes-массив строк или `{ name, entry }`. URL по имени — `/scope/name/mf-manifest.json`. Собственный путь теперь задаётся `basePath` (по умолчанию `""`, корень); он не выводится из scope/name. `assetPrefix: auto` сохраняет origin remote, а HTML использует отдельный абсолютный путь assets от basePath. Это намеренный breaking change до публикации; прежний объект `alias: "name@url"` больше не принимается. Примеры и fixtures мигрированы. См. [дизайн](superpowers/specs/2026-12-01-scoped-federation-design.md).
 
 ## Elysia
 

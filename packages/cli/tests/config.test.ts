@@ -180,3 +180,39 @@ test("manifest entries require the JSON suffix recognized by federation runtime"
     }),
   ).not.toThrow();
 });
+
+test("basePath defaults to root and normalizes trailing slashes", () => {
+  expect(
+    resolveArchConfig({ app: { scope: "test", name: "x" } }, {}, ctx).basePath,
+  ).toBe("");
+  for (const [input, expected] of [
+    ["", ""],
+    ["/", ""],
+    ["/nvbo/layout", "/nvbo/layout"],
+    ["/nvbo/layout/", "/nvbo/layout"],
+  ]) {
+    expect(
+      resolveArchConfig(
+        { app: { scope: "test", name: "x" }, basePath: input },
+        {},
+        ctx,
+      ).basePath,
+    ).toBe(expected);
+  }
+  for (const basePath of [
+    "relative",
+    "//host",
+    "/a//b",
+    "/../a",
+    "/a/../b",
+    "/a?b",
+    "/a#b",
+    "/a%2fb",
+    "/a b",
+    "/a\\b",
+  ]) {
+    expect(() =>
+      validateConfig({ app: { scope: "test", name: "x" }, basePath }),
+    ).toThrow(/basePath/);
+  }
+});

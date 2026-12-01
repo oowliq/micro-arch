@@ -137,9 +137,7 @@ async function initializeBackend(context: BuildContext) {
         context.configFile ?? `${context.root}/arch.config.ts`,
         outputDirectory,
         {
-          base: normalized.server.base.endsWith("/")
-            ? normalized.server.base
-            : `${normalized.server.base}/`,
+          base: normalized.server.base.replace(/\/+$/, "") || "/",
           port: normalized.server.port,
           host: normalized.server.host,
           mode: context.mode,

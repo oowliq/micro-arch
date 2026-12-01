@@ -9,21 +9,25 @@ export async function createAssetHandler(
 ) {
   const root = await realpath(directory);
   const files = new Set(metadata.files);
+  const base = metadata.base.replace(/\/+$/, "");
+  const prefix = `${base}/`;
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     const missing = () => new Response("Не найдено", { status: 404 });
-    if (url.pathname === "/" && metadata.base !== "/") {
-      return Response.redirect(new URL(metadata.base, url), 302);
+    if (url.pathname === "/" && base !== "") {
+      return Response.redirect(new URL(base, url), 302);
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
       return missing();
     }
-    if (!url.pathname.startsWith(metadata.base)) {
+    if (url.pathname !== base && !url.pathname.startsWith(prefix)) {
       return missing();
     }
     let name: string;
     try {
-      name = decodeURIComponent(url.pathname.slice(metadata.base.length));
+      name = decodeURIComponent(
+        url.pathname === base ? "" : url.pathname.slice(prefix.length),
+      );
     } catch {
       return new Response("Некорректный путь", { status: 400 });
     }
@@ -51,12 +55,13 @@ export async function createAssetHandler(
       headers.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
       return new Response(null, { status: 204, headers });
     }
+    const navigation = !extname(name);
     if (!name || name.endsWith("/")) {
       name += "index.html";
     }
     if (
       !files.has(name) &&
-      !extname(name) &&
+      navigation &&
       request.headers.get("accept")?.includes("text/html")
     ) {
       name = "index.html";

@@ -8,6 +8,7 @@ export interface RsbuildOptions {
   ) => undefined | RsbuildConfig | Promise<undefined | RsbuildConfig>;
 }
 export interface BuildConfig {
+  basePath: string;
   app: { scope: string; name: string; entry: string };
   server: ServerConfiguration;
   output: { dir: string; assetPrefix: string };

@@ -7,9 +7,9 @@
 - Сторонняя команда: `pnpm --filter @micro-arch-example/host exec arch diagnostics --verbose`.
 - Полная справка: `pnpm --filter @micro-arch-example/host exec arch help --project`.
 
-Оба сервера запускаются отдельными процессами. Откройте http://127.0.0.1:3000/admin/host/: host рендерит React-компонент `@admin/remote/Counter`. Кнопка меняет состояние через `useState`; remote можно открыть отдельно на http://127.0.0.1:3001/admin/remote/.
+Оба сервера запускаются отдельными процессами. Откройте http://127.0.0.1:3000/: host рендерит React-компонент `@admin/remote/Counter`. Кнопка меняет состояние через `useState`; remote можно открыть отдельно на http://127.0.0.1:3001/.
 
-Для preview остановите dev, выполните `build` для remote и host, затем `preview` для каждого. Порты сохранены, чтобы remote URL оставался стабильным. Host использует `{ name: "@admin/remote", entry: "http://127.0.0.1:3001/admin/remote/mf-manifest.json" }`, поскольку локальные серверы работают на разных портах. На одном домене замените remote на строку `"@admin/remote"` и направьте `/admin/host/` и `/admin/remote/` на соответствующие сборки. Manifest находится в корне каждой сборки, папки `admin/remote` внутри dist создавать не нужно. `assetPrefix: "auto"` позволяет загружать чанки от адреса manifest.
+Для preview остановите dev, выполните `build` для remote и host, затем `preview` для каждого. Порты сохранены, чтобы remote URL оставался стабильным. Host использует `{ name: "@admin/remote", entry: "http://127.0.0.1:3001/mf-manifest.json" }`, поскольку локальные серверы работают на разных портах. Для одного домена задайте host `basePath: "/admin/host"`, remote `basePath: "/admin/remote"`, замените remote на строку `"@admin/remote"` и направьте эти префиксы на соответствующие сборки. По умолчанию оба приложения обслуживаются из корня своих origin. Manifest находится в корне каждой сборки, папки `admin/remote` внутри dist создавать не нужно. `assetPrefix: "auto"` позволяет загружать чанки от адреса manifest.
 
 CORS remote разрешает только origin host. React и React DOM явно объявлены singleton в shared обоих приложений. Пример команды показывает lazy handler: `diagnostics` не импортирует Rsbuild/MF backend.
 

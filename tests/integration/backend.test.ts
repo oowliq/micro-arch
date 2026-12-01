@@ -4,7 +4,7 @@ import { writeFile, readdir, readFile } from "node:fs/promises";
 import { fixture, start, ready, stop } from "./support";
 const config = `
 export default {
-  app: { scope: "test", name: "fixture" },
+  app: { scope: "test", name: "fixture" }, basePath: "/test/fixture",
   server: { host: "127.0.0.1", port: 31982 },
   federation: { exposes: { "./value": "./src/index.ts" } },
 };

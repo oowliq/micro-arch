@@ -23,12 +23,12 @@ test("React Fast Refresh preserves state through Elysia", async () => {
       process.platform === "win32" ? "junction" : "dir",
     );
     serverProcess = start(project.root, ["dev"]);
-    await ready(31994, serverProcess, "/admin/remote/");
+    await ready(31994, serverProcess, "/");
     browser = await chromium.launch();
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("http://127.0.0.1:31994/admin/remote/");
+    await page.goto("http://127.0.0.1:31994/");
     await page.getByTestId("remote-counter").click();
     await page.waitForFunction(
       () =>

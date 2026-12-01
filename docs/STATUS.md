@@ -72,7 +72,7 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 Добавлены обязательные `app.scope`/`app.name`, публичная идентичность `@scope/name` и remotes-массив строк либо `{ name, entry }`. По умолчанию manifest запрашивается с `/scope/name/mf-manifest.json` на текущем origin; явный entry принимает root-relative путь или HTTP(S) URL к `.json`. Дубликаты имён и неверные entry отклоняются. Внутренние MF container names кодируются без коллизий; scoped aliases сохраняются в импортах.
 
-Dev/preview обслуживают приложение под `/scope/name/`; собственный base переопределяется через rsbuild.configure. `dev.assetPrefix`/`output.assetPrefix` по умолчанию auto: это сохраняет origin manifest для чанков и работу через общий proxy. Production routing обеспечивает внешний сервер. Сквозной remote HMR/WebSocket через proxy не входит в проверенные гарантии.
+Изначальный default `/scope/name/` заменён по запросу пользователя на корень: `basePath: ""`. Нужный префикс задаётся явно верхнеуровневым `basePath`, без обязательного завершающего слеша. `dev.assetPrefix`/`output.assetPrefix` по умолчанию auto: это сохраняет origin manifest для чанков и работу через общий proxy. Production routing обеспечивает внешний сервер. Сквозной remote HMR/WebSocket через proxy не входит в проверенные гарантии.
 
 Мигрированы examples, fixtures, tarball consumer и документация. Независимое ревью обнаружило принятие manifest URL без .json; добавлена явная валидация и регрессионный тест. Заключительный `pnpm check` прошёл после исправления ревью: формат, lint, сборка, typecheck, 54 unit/compatibility/integration tests, 4 Chromium scenarios и установка/сборка/декларации четырёх tarballs. Browser scenarios проверяют абсолютный remote entry и единый origin с нестандартным путём, включая одинаковое имя в разных scope, в dev и production preview. Локальная платформа — macOS arm64; Windows CI в этой сессии не запускался.
 
@@ -99,3 +99,13 @@ Host/remote используют async bootstrap и TSX. Host через lazy/Su
 Проверено на macOS arm64: unit-тест встроенного React сначала падал, после изменения проходит. Полный pnpm check прошёл: формат, lint, сборка пяти пакетов, typecheck, 62 unit/compatibility/integration tests, 6 Chromium scenarios и пять tarballs. React dev/build/preview и локальный Fast Refresh через Elysia проходят без пользовательского pluginReact. Состояние при Fast Refresh сохраняется. Package smoke собирает TSX consumer с react/react-dom и без прямой зависимости от @rsbuild/plugin-react. Старый тест защиты MF обновлён: плагин определяется по имени, а не позиции в массиве.
 
 Сквозной remote HMR, SSR и Windows-прогон не заявляются. Инструкция — README и examples/README.md. Коммит и push этой корректировки не выполнялись.
+
+## Корневой basePath и HTML assets
+
+По запросу пользователя приложение по умолчанию размещается в корне: верхнеуровневый basePath имеет значение "". Префикс задаётся явно, например basePath: "/nvbo/layout", и не выводится из app.scope/name. Входной trailing slash нормализуется; URL точного mount и вложенные SPA-маршруты доступны без принудительного редиректа со слешем. Примеры host/remote используют корень разных origin. Соглашение remotes по имени /scope/name/mf-manifest.json сохранено: для него remote явно задаёт basePath; для remote в корне указывается полный entry.
+
+Причина исходных JS 404: auto assetPrefix оставлял в HTML относительные пути, которые браузер вычислял от URL страницы. CLI задаёт отдельный HTML publicPath от итогового server.base, сохраняя auto для runtime чанков и origin federation. Явные CDN assetPrefix и пользовательский HTML publicPath сохраняются. Production static проверяет границу префикса, обслуживает mount без slash и SPA-навигацию с вложенным trailing slash.
+
+Проверено на macOS arm64: регрессионные config/root browser tests падали до исправления. Новый browser набор проверяет root и /nvbo/layout в dev/preview, отсутствие изменения URL, JS/CSS/dynamic import, соседний префикс и production 404 для missing JS. Существующие cross-origin и same-origin federation и React Fast Refresh проходят. Дополнительная интеграция проверяет native server.base, CDN и HTML override реальной сборкой. Windows CI не запускался. Сквозной remote HMR не заявляется.
+
+Заключительный pnpm check прошёл: 18/18 задач, 64 unit/compatibility/integration tests, 10 Chromium scenarios, format/lint/typecheck, сборка и проверка пяти tarballs. Коммит и push этой работы не выполнялись.

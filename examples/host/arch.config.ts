@@ -17,7 +17,7 @@ export default defineConfig({
     remotes: [
       {
         name: "@admin/remote",
-        entry: "http://127.0.0.1:3001/admin/remote/mf-manifest.json",
+        entry: "http://127.0.0.1:3001/mf-manifest.json",
       },
     ],
   },

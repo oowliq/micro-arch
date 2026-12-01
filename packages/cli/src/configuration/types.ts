@@ -8,6 +8,7 @@ import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
 
 /** Project settings accepted by arch.config.ts. Paths are relative to the project root. */
 export interface ArchConfig {
+  basePath?: string;
   app: { scope: string; name: string; entry?: string };
   server?: ServerOptions;
   output?: { dir?: string; assetPrefix?: string };
@@ -18,6 +19,7 @@ export interface ArchConfig {
 
 /** Configuration available to commands after defaults, CLI overrides and path resolution. */
 export interface ResolvedArchConfig {
+  basePath: string;
   app: Readonly<{ scope: string; name: string; entry: string }>;
   server: Readonly<ServerConfiguration>;
   output: Readonly<{ dir: string; assetPrefix: string }>;

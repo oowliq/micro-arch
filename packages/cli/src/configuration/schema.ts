@@ -129,7 +129,25 @@ const configureCallbackSchema = z.custom<
   error: "Ожидалась функция настройки",
 });
 
+const basePathSchema = z
+  .string()
+  .refine(
+    (value) =>
+      value === "" ||
+      value === "/" ||
+      /^\/(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)(?:\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)*\/?$/.test(
+        value,
+      ),
+    {
+      error:
+        "Укажите путь от корня без query, fragment, пустых сегментов или переходов ..",
+    },
+  )
+  .transform((value) => value.replace(/\/+$/, ""))
+  .default("");
+
 export const archConfigSchema = z.strictObject({
+  basePath: basePathSchema,
   app: z.strictObject({
     scope: identitySegmentSchema,
     name: identitySegmentSchema,

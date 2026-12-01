@@ -6,7 +6,7 @@ import { fixture, start, ready, stop } from "./support";
 
 const config = `import { message } from './message';
 export default {
- app: { scope: 'test', name: 'elysia' }, federation: false,
+ app: { scope: 'test', name: 'elysia' }, basePath: '/test/elysia', federation: false,
  server: { host: '127.0.0.1', port: 31986,
    configure(app) { return app.get('/api/message', () => message + ':' + (process.env.ARCH_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
  }
