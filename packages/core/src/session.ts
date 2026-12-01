@@ -4,9 +4,10 @@ import type { Logger } from "./logger.js";
 export type { Logger } from "./logger.js";
 export interface CommandContext<T = unknown> {
   readonly root: string;
+  readonly configFile?: string;
   readonly command: string;
   readonly mode: string;
-  readonly app: Readonly<{ name: string }>;
+  readonly app: Readonly<{ scope: string; name: string }>;
   readonly config: Readonly<T>;
   readonly signal: AbortSignal;
   readonly logger: Logger;

@@ -3,7 +3,7 @@ export {
   type ArchConfig,
   type ArchConfigExport,
   type ResolvedArchConfig,
-} from "./config.js";
+} from "./configuration/types.js";
 export {
   definePlugin,
   extensionPoint,

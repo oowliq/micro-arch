@@ -17,7 +17,8 @@
     "@micro-arch/plugin-rsbuild": "workspace:*",
     "@micro-arch/plugin-module-federation": "workspace:*",
     "zod": "4.6.7",
-    "commander": "15.1.0"
+    "commander": "15.1.0",
+    "@micro-arch/plugin-elysia": "workspace:*"
   },
   "engines": {
     "bun": ">=1.4.5"

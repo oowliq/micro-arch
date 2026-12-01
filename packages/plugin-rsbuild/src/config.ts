@@ -1,3 +1,4 @@
+import type { ServerConfiguration } from "@micro-arch/plugin-elysia";
 import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
 import type { CommandContext, Registry } from "@micro-arch/core";
 export interface RsbuildOptions {
@@ -7,8 +8,8 @@ export interface RsbuildOptions {
   ) => undefined | RsbuildConfig | Promise<undefined | RsbuildConfig>;
 }
 export interface BuildConfig {
-  app: { name: string; entry: string };
-  server: { port: number; host: string };
+  app: { scope: string; name: string; entry: string };
+  server: ServerConfiguration;
   output: { dir: string; assetPrefix: string };
   rsbuild: RsbuildOptions;
 }

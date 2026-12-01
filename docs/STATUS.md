@@ -67,3 +67,23 @@ MVP: конфигурация объектом или async factory, plugin grap
 Полный pnpm check прошёл: 50 unit/integration, 2 Chromium tests, типы, форматирование, lint и четыре tarballs. Отдельно проверены ошибка компиляции с сохранением строки исходника, неизвестные CLI options, пустой вывод при logLevel=silent и русские URL предпросмотра. Независимое ревью выявило и помогло исправить переписывание литерала «10s» в code frame и обход logLevel в сводках.
 
 Подробнее: [LOGGING.md](LOGGING.md). Windows остаётся целевой платформой с CI; локально эта работа проверена на macOS.
+
+## Scoped federation
+
+Добавлены обязательные `app.scope`/`app.name`, публичная идентичность `@scope/name` и remotes-массив строк либо `{ name, entry }`. По умолчанию manifest запрашивается с `/scope/name/mf-manifest.json` на текущем origin; явный entry принимает root-relative путь или HTTP(S) URL к `.json`. Дубликаты имён и неверные entry отклоняются. Внутренние MF container names кодируются без коллизий; scoped aliases сохраняются в импортах.
+
+Dev/preview обслуживают приложение под `/scope/name/`; собственный base переопределяется через rsbuild.configure. `dev.assetPrefix`/`output.assetPrefix` по умолчанию auto: это сохраняет origin manifest для чанков и работу через общий proxy. Production routing обеспечивает внешний сервер. Сквозной remote HMR/WebSocket через proxy не входит в проверенные гарантии.
+
+Мигрированы examples, fixtures, tarball consumer и документация. Независимое ревью обнаружило принятие manifest URL без .json; добавлена явная валидация и регрессионный тест. Заключительный `pnpm check` прошёл после исправления ревью: формат, lint, сборка, typecheck, 54 unit/compatibility/integration tests, 4 Chromium scenarios и установка/сборка/декларации четырёх tarballs. Browser scenarios проверяют абсолютный remote entry и единый origin с нестандартным путём, включая одинаковое имя в разных scope, в dev и production preview. Локальная платформа — macOS arm64; Windows CI в этой сессии не запускался.
+
+## Elysia: dev и production из общего конфига
+
+Добавлен `@micro-arch/plugin-elysia` (Elysia 1.4.32, ts-morph 28.0.0). `server.configure(app, context)` в arch.config.ts расширяет Elysia синхронно/асинхронно; пользовательский server.ts не требуется. Dev обслуживает запросы и HMR через Elysia с внутренним loopback-мостом к Rsbuild middleware. Build выпускает frontend и `dist/server/index.js`; preview запускает готовый результат без создания Rsbuild. Самостоятельный запуск — `bun --no-env-file dist/server/index.js`.
+
+Серверный bundle сохраняет замыкания и runtime env. AST-проекция отделяет build-only секции и локальные bindings; непрозрачные factories сохраняются целиком. Если после проекции в серверный граф попадает Rsbuild/Rspack, сборка завершается ошибкой. Runtime host/port учитываются до явных overrides. Статика ограничена списком frontend-файлов: серверный код, скрытые и добавленные после сборки файлы не раздаются. Каталог server не может быть symlink/junction.
+
+Финальный `pnpm check` прошёл на macOS arm64: Bun format, Biome lint, сборка пяти пакетов, typecheck, 61 unit/compatibility/integration tests, 5 Chromium scenarios и установка/сборка/декларации пяти tarballs. Отдельно проверены HMR без перезагрузки документа, перенос dist без исходников/node_modules, runtime env/port, async configure и factory с локальными build-only импортами. Независимое ревью выявило и помогло исправить включение сборщика в production, игнорирование runtime-порта и обработку локальных bindings factory; исходные repro подтверждены исправленными.
+
+Прокси доступны как будущие пользовательские Elysia handlers/plugins, отдельная декларативная схема пока не добавлена. Расширенные CORS-политики задаются Elysia-плагинами; автоматически сохраняются статические headers и строковый allowlist Rsbuild. Нативные addons/вычисляемые импорты и дополнительные файлы требуют проверки поставки. HTTPS через внешний proxy; сквозной remote HMR и multi-project orchestration не заявляются. Windows требует CI и остаётся неподтверждённым. Коммит и push этой работы не выполнялись; исходные незакоммиченные изменения сохранены.
+
+Публичный контракт и ограничения: [SERVER.md](SERVER.md).

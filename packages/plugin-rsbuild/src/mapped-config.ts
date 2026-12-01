@@ -24,7 +24,15 @@ export async function createMappedConfig(
   const config: RsbuildConfig = {
     mode,
     root: context.root,
-    tools: { rspack: { output: { uniqueName: context.config.app.name } } },
+    tools: {
+      rspack: {
+        output: {
+          uniqueName: `@${context.config.app.scope}/${context.config.app.name}`,
+        },
+      },
+    },
+    // Resolve chunks from their entry URL, including behind a same-origin proxy.
+    dev: { assetPrefix: "auto" },
     source: {
       entry: { index: context.config.app.entry },
       define: environment.publicVars,
@@ -34,6 +42,7 @@ export async function createMappedConfig(
       assetPrefix: context.config.output.assetPrefix,
     },
     server: {
+      base: `/${context.config.app.scope}/${context.config.app.name}/`,
       port: context.config.server.port,
       host: context.config.server.host,
       strictPort: true,

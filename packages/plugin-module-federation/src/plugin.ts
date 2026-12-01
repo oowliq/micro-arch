@@ -1,5 +1,9 @@
 import { ArchError, definePlugin } from "@micro-arch/core";
 import { rsbuildConfigPoint } from "@micro-arch/plugin-rsbuild";
+import {
+  federationContainerName,
+  resolveFederationRemotes,
+} from "./remotes.js";
 import type { FederationOptions } from "./config.js";
 export function createFederationPlugin(options: FederationOptions) {
   return definePlugin({
@@ -11,9 +15,11 @@ export function createFederationPlugin(options: FederationOptions) {
         const { pluginModuleFederation } =
           await import("@module-federation/rsbuild-plugin");
         const plugin = pluginModuleFederation({
-          name: ctx.config.app.name,
+          name: federationContainerName(
+            `@${ctx.config.app.scope}/${ctx.config.app.name}`,
+          ),
           exposes: { ...options.exposes },
-          remotes: { ...options.remotes },
+          remotes: resolveFederationRemotes(options.remotes),
           shared: structuredClone(options.shared ?? {}),
           manifest: true,
           dts: false,
@@ -30,7 +36,8 @@ export function createFederationPlugin(options: FederationOptions) {
               ) ?? [];
             if (
               federation.length !== 1 ||
-              native.output?.uniqueName !== ctx.config.app.name
+              native.output?.uniqueName !==
+                `@${ctx.config.app.scope}/${ctx.config.app.name}`
             ) {
               throw new ArchError(
                 "Нативный плагин удалил, продублировал или переименовал управляемую федерацию",

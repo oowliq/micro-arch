@@ -27,7 +27,7 @@ pnpm --filter @micro-arch-example/remote dev
 pnpm --filter @micro-arch-example/host dev
 ```
 
-Откройте `http://127.0.0.1:3000`: host загрузит модуль remote с порта 3001. Для production preview сначала выполните `build` для обоих примеров, затем `preview` в отдельных терминалах. [Подробнее о примерах](examples/README.md).
+Откройте `http://127.0.0.1:3000/admin/host/`: host загрузит модуль remote с порта 3001. Для production preview сначала выполните `build` для обоих примеров, затем `preview` в отдельных терминалах. [Подробнее о примерах](examples/README.md).
 
 ## Инструменты
 
@@ -82,17 +82,24 @@ WSL и Git Bash для этих команд не требуются по уст
 import { defineConfig } from "@micro-arch/cli";
 
 export default defineConfig({
-  app: { name: "catalog" },
+  app: { scope: "admin", name: "catalog" },
   server: { port: 3001 },
   federation: {
     exposes: { "./mount": "./src/mount.ts" },
-    remotes: { account: "account@http://localhost:3002/mf-manifest.json" },
+    remotes: [
+      "@admin/contracts",
+      { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
+    ],
     shared: {},
   },
 });
 ```
 
-- `app.name` обязателен и задаёт идентичность federation. Entry по умолчанию `./src/index.ts`.
+- `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
+- `remotes: ["@admin/contracts"]` подключает `/admin/contracts/mf-manifest.json` на текущем origin. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/contracts/mount")`.
+- Dev/preview по умолчанию обслуживают приложение под `/scope/name/`. В production внешний сервер или reverse proxy размещает содержимое `dist` под этим путём; Arch не создаёт proxy. Другой собственный путь задаётся через `rsbuild.configure`: `config.server = { ...config.server, base: "/custom/reports/" }`.
+- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: чанки загружаются относительно entry, сохраняя origin remote. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` и разрешите origin host через CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
+- Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; генерация и скачивание federation-типов отключены в MVP.
@@ -158,12 +165,17 @@ rsbuild: {
 
 Без явного allowlist cross-origin доступ не разрешён. Callback может изменять draft либо вернуть новый RsbuildConfig, в том числе асинхронно. Root, mode, strictPort, явные CLI overrides и управляемый MF-плагин защищены проверками. Native hooks проверяются после нормализации и в конце onBeforeCreateCompiler, до открытия портов/сборки. Это защита от ошибок конфигурации, не sandbox доверенного кода.
 
+## Сервер
+
+Elysia настраивается через `server.configure(app, context)` в `arch.config.ts`. `arch dev` обслуживает фронт с HMR; `arch build` выпускает frontend и `dist/server/index.js`; `arch preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
+
 ## Архитектура и ограничения
 
 | Пакет                                  | Ответственность                                                      |
 | -------------------------------------- | -------------------------------------------------------------------- |
 | `@micro-arch/core`                     | Контракты, граф плагинов, реестр команд, lifecycle и ресурсы         |
 | `@micro-arch/cli`                      | Launcher `arch`, Commander, Zod, `defineConfig` и стандартный пресет |
+| `@micro-arch/plugin-elysia`            | Elysia, server.configure, dev-мост и production runtime              |
 | `@micro-arch/plugin-rsbuild`           | Build/dev/preview, композиция Rsbuild и проверки настроек            |
 | `@micro-arch/plugin-module-federation` | MF2 contributor, manifest и защита управляемого плагина              |
 

@@ -35,6 +35,9 @@ export function createBackend(context: BuildContext) {
 
 async function initializeBackend(context: BuildContext) {
   const { config, nativeValidators } = await prepareConfig(context);
+  if (context.command === "dev") {
+    config.server = { ...config.server, middlewareMode: true };
+  }
   configureLogging(config, context.logger);
   const { createRsbuild } = await import("@rsbuild/core");
   const rsbuild = await createRsbuild({
@@ -111,16 +114,81 @@ async function initializeBackend(context: BuildContext) {
     async build() {
       const result = await withBuildDiagnostics(() => rsbuild.build());
       close = result.close;
+      const { buildProduction } =
+        await import("@micro-arch/plugin-elysia/build");
+      const origin =
+        normalized.server.cors === true
+          ? "*"
+          : typeof normalized.server.cors === "object"
+            ? normalized.server.cors.origin
+            : undefined;
+      const origins =
+        typeof origin === "string"
+          ? [origin]
+          : Array.isArray(origin) &&
+              origin.every((value) => typeof value === "string")
+            ? origin
+            : [];
+      const outputDirectory = native[0]?.output?.path;
+      if (!outputDirectory) {
+        throw new ArchError("Не задан каталог вывода компилятора");
+      }
+      await buildProduction(
+        context.configFile ?? `${context.root}/arch.config.ts`,
+        outputDirectory,
+        {
+          base: normalized.server.base.endsWith("/")
+            ? normalized.server.base
+            : `${normalized.server.base}/`,
+          port: normalized.server.port,
+          host: normalized.server.host,
+          mode: context.mode,
+          origins,
+          headers: Object.fromEntries(
+            Object.entries(normalized.server.headers ?? {}).map(
+              ([key, value]) => [
+                key,
+                Array.isArray(value) ? value.join(", ") : value,
+              ],
+            ),
+          ),
+          silent:
+            config.logLevel === "silent" ||
+            config.logLevel === "error" ||
+            config.logLevel === "warn",
+        },
+      );
     },
     async startDev() {
-      const result = await withBuildDiagnostics(() => rsbuild.startDevServer());
-      close = () => result.server.close();
-      return result;
-    },
-    async preview() {
-      const result = await withBuildDiagnostics(() => rsbuild.preview());
-      close = () => result.server.close();
-      return result;
+      const server = await withBuildDiagnostics(() =>
+        rsbuild.createDevServer(),
+      );
+      close = () => server.close();
+      const { startDevelopment } =
+        await import("@micro-arch/plugin-elysia/dev");
+      const bridge = await startDevelopment(
+        {
+          ...context.config.server,
+          host: normalized.server.host,
+          port: normalized.server.port,
+        },
+        {
+          command: "dev",
+          mode: context.mode,
+          logger: context.logger,
+        },
+        server,
+        normalized.dev.client.path ?? "/rsbuild-hmr",
+      );
+      close = async () => {
+        try {
+          await bridge.close();
+        } finally {
+          await server.close();
+        }
+      };
+      server.printUrls();
+      return { server: { httpServer: bridge.httpServer } };
     },
     async close() {
       const closeResource = close;

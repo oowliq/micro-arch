@@ -27,14 +27,18 @@ export function start(root: string, args: string[]) {
     },
   };
 }
-export async function ready(port: number, process: ReturnType<typeof start>) {
+export async function ready(
+  port: number,
+  process: ReturnType<typeof start>,
+  path = "/",
+) {
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     if (process.p.exitCode !== null) {
       throw new Error(JSON.stringify(await process.result()));
     }
     try {
-      const r = await fetch(`http://127.0.0.1:${port}/`, {
+      const r = await fetch(`http://127.0.0.1:${port}${path}`, {
         signal: AbortSignal.timeout(300),
       });
       if (r.ok) {

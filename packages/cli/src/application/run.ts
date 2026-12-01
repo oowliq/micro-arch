@@ -15,7 +15,10 @@ import { bootstrap } from "./bootstrap.js";
 import { parseCommandOptions } from "./options.js";
 import { globalHelp, projectHelp, commandHelp } from "./help.js";
 import { installSignals } from "./signals.js";
-export interface CliServices<I, T extends { app: { name: string } }> {
+export interface CliServices<
+  I,
+  T extends { app: { scope: string; name: string } },
+> {
   version: string;
   validate(input: unknown): asserts input is I;
   resolve(
@@ -30,10 +33,10 @@ export interface CliServices<I, T extends { app: { name: string } }> {
   ): readonly ArchPlugin[];
   logger?: Logger;
 }
-export async function runCli<I, T extends { app: { name: string } }>(
-  argv: readonly string[],
-  services: CliServices<I, T>,
-): Promise<number> {
+export async function runCli<
+  I,
+  T extends { app: { scope: string; name: string } },
+>(argv: readonly string[], services: CliServices<I, T>): Promise<number> {
   let logger = services.logger ?? createArchLogger();
   let debug = false;
   let signals: ReturnType<typeof installSignals> | undefined;
@@ -60,6 +63,7 @@ export async function runCli<I, T extends { app: { name: string } }>(
     }
     const context = {
       root,
+      configFile: resolve(root, boot.globals.config ?? "arch.config.ts"),
       command,
       mode:
         boot.globals.mode ?? (command === "dev" ? "development" : "production"),
@@ -130,7 +134,8 @@ export async function runCli<I, T extends { app: { name: string } }>(
       app: config.app,
       config,
       signal: signals.signal,
-      logger: logger.child?.(config.app.name) ?? logger,
+      logger:
+        logger.child?.(`@${config.app.scope}/${config.app.name}`) ?? logger,
       registry,
     });
     await session.execute(async (ctx) => {

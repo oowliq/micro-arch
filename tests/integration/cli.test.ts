@@ -33,7 +33,7 @@ test("global help bypasses broken config; project command and help load lazily",
       join(root, "arch.config.ts"),
       `
 export default {
-  app: { name: "fixture" },
+  app: { scope: "test", name: "fixture" },
   plugins: [
     {
       id: "test",
@@ -76,7 +76,7 @@ test("project commands stay lazy and resolve explicit root independently of cwd"
       join(root, "config/custom.ts"),
       `
 export default async ({ root, mode }) => ({
-  app: { name: "rooted" },
+  app: { scope: "test", name: "rooted" },
   plugins: [
     {
       id: "lazy",
@@ -134,7 +134,7 @@ test("plugin command option names do not override backend config and options are
       join(root, "arch.config.ts"),
       `
 export default {
-  app: { name: "x" },
+  app: { scope: "test", name: "x" },
   plugins: [
     {
       id: "custom",
@@ -183,7 +183,7 @@ test("command conflict identifies the command and both plugin owners", async () 
       join(root, "arch.config.ts"),
       `
 export default {
-  app: { name: "x" },
+  app: { scope: "test", name: "x" },
   plugins: ["first", "second"].map((id) => ({
     id,
     apiVersion: 1,

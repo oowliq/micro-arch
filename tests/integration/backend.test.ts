@@ -4,7 +4,7 @@ import { writeFile, readdir, readFile } from "node:fs/promises";
 import { fixture, start, ready, stop } from "./support";
 const config = `
 export default {
-  app: { name: "fixture" },
+  app: { scope: "test", name: "fixture" },
   server: { host: "127.0.0.1", port: 31982 },
   federation: { exposes: { "./value": "./src/index.ts" } },
 };
@@ -25,9 +25,9 @@ test("build produces MF manifest; preview serves existing output and releases po
     for (const signal of signals) {
       const p = start(f.root, ["preview"]);
       try {
-        await ready(31982, p);
+        await ready(31982, p, "/test/fixture/");
         const response = await fetch(
-          "http://127.0.0.1:31982/mf-manifest.json",
+          "http://127.0.0.1:31982/test/fixture/mf-manifest.json",
           {
             headers: { Origin: "https://untrusted.invalid" },
           },
@@ -76,10 +76,11 @@ test("preview never builds missing output and dev refuses occupied port", async 
     }
     const p = start(f.root, ["dev"]);
     try {
-      await ready(31982, p);
-      expect((await fetch("http://127.0.0.1:31982/mf-manifest.json")).ok).toBe(
-        true,
-      );
+      await ready(31982, p, "/test/fixture/");
+      expect(
+        (await fetch("http://127.0.0.1:31982/test/fixture/mf-manifest.json"))
+          .ok,
+      ).toBe(true);
     } finally {
       const stopped = await stop(p);
       if (process.platform !== "win32") {
@@ -92,7 +93,7 @@ test("preview never builds missing output and dev refuses occupied port", async 
 }, 30000);
 test("custom env mode chooses public value without embedding private variables", async () => {
   const f = await fixture(
-    `export default {app:{name:'env'},federation:false};`,
+    `export default {app: { scope: "test", name:'env'},federation:false};`,
     `document.body.textContent=import.meta.env.PUBLIC_MESSAGE;console.log(import.meta.env.SECRET_TOKEN);`,
   );
   try {
@@ -120,7 +121,7 @@ test("custom env mode chooses public value without embedding private variables",
 }, 20000);
 test("configure cannot remove managed federation plugin", async () => {
   const f = await fixture(
-    `export default {app:{name:'x'},rsbuild:{configure(c){c.plugins=[];}}};`,
+    `export default {app: { scope: "test", name:'x'},rsbuild:{configure(c){c.plugins=[];}}};`,
   );
   try {
     const r = await start(f.root, ["build"]).result();
@@ -134,7 +135,7 @@ test("late native hook cannot change explicit CLI port", async () => {
   const f = await fixture(
     `
 export default {
-  app: { name: "x" },
+  app: { scope: "test", name: "x" },
   federation: false,
   rsbuild: {
     configure(c) {
@@ -177,7 +178,7 @@ test("duplicate federation plugin and changed root fail before emitting assets",
     'c.root="/tmp/other-root"',
   ]) {
     const f = await fixture(
-      `export default {app:{name:'x'},rsbuild:{configure(c){${body};}}};`,
+      `export default {app: { scope: "test", name:'x'},rsbuild:{configure(c){${body};}}};`,
     );
     try {
       const r = await start(f.root, ["build"]).result();
@@ -195,7 +196,7 @@ test("startup hook failure closes partially started dev server", async () => {
   const f = await fixture(
     `
 export default {
-  app: { name: "broken" },
+  app: { scope: "test", name: "broken" },
   server: { host: "127.0.0.1", port: 31985 },
   federation: false,
   rsbuild: {
@@ -240,7 +241,7 @@ test("output symlink cannot redirect cleaning outside the project", async () => 
   const { mkdtemp, symlink, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const f = await fixture(
-    `export default {app:{name:'safe'},federation:false,output:{dir:'linked'}};`,
+    `export default {app: { scope: "test", name:'safe'},federation:false,output:{dir:'linked'}};`,
   );
   const outside = await mkdtemp(join(tmpdir(), "arch-neighbor-"));
   try {
@@ -262,7 +263,7 @@ test("late native hook cannot remove federation before compilation", async () =>
   const f = await fixture(
     `
 export default {
-  app: { name: "x" },
+  app: { scope: "test", name: "x" },
   federation: { exposes: { "./x": "./src/index.ts" } },
   rsbuild: {
     configure(c) {
@@ -300,7 +301,7 @@ test("Arch contributor cannot silently remove managed federation", async () => {
     `
 import { rsbuildConfigPoint } from ${JSON.stringify(backendUrl)};
 export default {
-  app: { name: "x" },
+  app: { scope: "test", name: "x" },
   federation: { exposes: { "./x": "./src/index.ts" } },
   plugins: [
     {
@@ -332,7 +333,7 @@ test("configure cannot redirect output outside project even without CLI override
   const f = await fixture(
     `
 export default {
-  app: { name: "x" },
+  app: { scope: "test", name: "x" },
   federation: false,
   rsbuild: {
     configure(c) {
@@ -355,7 +356,7 @@ export default {
 
 test("build logs use Russian statuses, file summary and preserve compiler diagnostics", async () => {
   const project = await fixture(
-    'export default { app: { name: "logging" }, federation: false };',
+    'export default { app: { scope: "test", name: "logging" }, federation: false };',
   );
   try {
     const success = await start(project.root, ["build"]).result();
@@ -383,7 +384,7 @@ test("build logs use Russian statuses, file summary and preserve compiler diagno
 
 test("Rsbuild silent level also suppresses the custom file summary", async () => {
   const project = await fixture(`export default {
-    app: { name: 'silent' }, federation: false,
+    app: { scope: "test", name: 'silent' }, federation: false,
     rsbuild: { configure(config) { config.logLevel = 'silent'; } },
   };`);
   try {

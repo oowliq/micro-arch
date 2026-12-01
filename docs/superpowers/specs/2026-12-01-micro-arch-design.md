@@ -1,5 +1,6 @@
 # Micro Arch: архитектура MVP
 
+> Последующее согласованное изменение: Elysia для dev/production через общий конфиг, см. [дизайн Elysia](2026-12-01-elysia-design.md) и ../../SERVER.md. Описания исходного dev/preview ниже исторические.
 > Исторический документ исходного MVP. Актуальная структура из четырёх пакетов, Zod/Commander и инструменты описаны в docs/REFACTOR.md и README.md.
 > Статус: утверждён пользователем 2026-12-01, MVP реализован. Актуальные проверки — в ../../STATUS.md.
 
@@ -54,19 +55,19 @@ import { defineConfig } from "micro-arch";
 import { diagnostics } from "./tools/diagnostics";
 
 export default defineConfig({
-  app: { name: "catalog", entry: "./src/index.ts" },
+  app: { scope: "admin", name: "catalog", entry: "./src/index.ts" },
   server: { port: 3001, host: "localhost" },
   output: { dir: "dist", assetPrefix: "auto" },
   federation: {
     exposes: { "./mount": "./src/mount.ts" },
-    remotes: { account: "account@http://localhost:3002/mf-manifest.json" },
+    remotes: ["@admin/contracts"],
     shared: {},
   },
   plugins: [diagnostics({ verbose: true })],
 });
 ```
 
-app.name — обязательный стабильный federation name; нормализация не переименовывает его молча. Проверяем допустимость имени для выбранной интеграции. Роль выводится из exposes/remotes: разрешены обе стороны. federation можно отключить значением false. app.entry по умолчанию ./src/index.ts; server.port=3000, host=localhost; output.dir=dist; assetPrefix=auto. Federation manifest включён явно. shared по умолчанию пустой: пользователь явно задаёт общие зависимости и требования к версиям/singleton.
+app.scope и app.name — обязательные части публичного имени @scope/name. Scope/name содержат строчные ASCII буквы, цифры, дефис и underscore; начало — буква/цифра. Внутренний контейнер MF использует hex-кодирование публичного имени, сохраняя уникальность и допустимость JS identifier. Remotes — массив scoped имён или объектов {name, entry}; имя разрешается в /scope/name/mf-manifest.json, entry переопределяет root-relative путь или абсолютный HTTP(S) URL. Дубликаты запрещены. Dev/preview по умолчанию имеют server.base=/scope/name/; dev/output assetPrefix=auto сохраняют origin загруженного entry. Собственный base можно переопределить через rsbuild.configure; deployment routing на одном origin настраивает внешний сервер. Подробности согласованного изменения: [Scoped federation](2026-12-01-scoped-federation-design.md). Роль выводится из exposes/remotes: разрешены обе стороны. federation можно отключить значением false. app.entry по умолчанию ./src/index.ts; server.port=3000, host=localhost; output.dir=dist; assetPrefix=auto. Federation manifest включён явно. shared по умолчанию пустой: пользователь явно задаёт общие зависимости и требования к версиям/singleton.
 
 Поддерживается default export объекта или async-функции ({ command, mode, root }) => config. В MVP файл arch.config.ts обязателен для проектных команд; встроенные --help и --version работают без него. defineConfig даёт типы, но не заменяет runtime-валидацию. Ошибка содержит путь поля и источник настройки. Неизвестные верхнеуровневые поля отклоняются. Конфигурация сторонних плагинов передаётся в их фабрики, без расширения глобальной schema.
 

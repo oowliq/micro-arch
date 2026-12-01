@@ -1,10 +1,21 @@
 import { defineConfig } from "@micro-arch/cli";
 import { diagnostics } from "../command-plugin/plugin";
 export default defineConfig({
-  app: { name: "host" },
-  server: { host: "127.0.0.1", port: 3000 },
+  app: { scope: "admin", name: "host" },
+  server: {
+    host: "127.0.0.1",
+    port: 3000,
+    configure(app) {
+      return app.get("/api/health", () => ({ status: "ok" }));
+    },
+  },
   federation: {
-    remotes: { remote: "remote@http://127.0.0.1:3001/mf-manifest.json" },
+    remotes: [
+      {
+        name: "@admin/remote",
+        entry: "http://127.0.0.1:3001/admin/remote/mf-manifest.json",
+      },
+    ],
   },
   plugins: [diagnostics()],
 });

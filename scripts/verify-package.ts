@@ -34,6 +34,7 @@ try {
   const dependencies: Record<string, string> = {};
   for (const name of [
     "core",
+    "plugin-elysia",
     "plugin-rsbuild",
     "plugin-module-federation",
     "cli",
@@ -108,7 +109,7 @@ try {
   );
   await writeFile(
     join(consumer, "arch.config.ts"),
-    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app:{name:'packaged'},federation:false});",
+    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app: { scope: 'test', name:'packaged'},federation:false});",
   );
   await command([installedBin, "build", "--mode", "smoke"], consumer);
   const js = join(consumer, "dist/static/js");
@@ -146,7 +147,11 @@ definePlugin({
   },
 });
 export default defineConfig({
-  app: { name: "typed" },
+  app: { scope: "test", name: "typed" },
+  server: { async configure(app, context) {
+    context.logger.info(context.mode);
+    app.get("/api/health", () => ({ok:true}));
+  } },
   plugins: [
     definePlugin({
       id: "typed",
@@ -190,7 +195,7 @@ export default defineConfig({
     consumer,
   );
   createArchLogger({ scope: "micro-arch / проверка пакетов" }).success(
-    "Проверены 4 архива: установка, запуск CLI, режим окружения, сборка и декларации типов.",
+    "Проверены 5 архивов: установка, запуск CLI, режим окружения, сборка и декларации типов.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

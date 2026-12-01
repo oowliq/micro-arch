@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ServerOptions } from "@micro-arch/plugin-elysia";
 import type { ArchPlugin } from "@micro-arch/core";
 import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
 
@@ -46,9 +47,67 @@ const sharedObjectSchema = z.record(
   z.union([nonEmptyString, sharedDependencySchema]),
 );
 
+const identitySegmentSchema = nonEmptyString.regex(
+  /^[a-z0-9][a-z0-9_-]*$/,
+  "Используйте строчные латинские буквы, цифры, дефис или underscore; первый символ — буква или цифра",
+);
+const remoteNameSchema = nonEmptyString.regex(
+  /^@[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*$/,
+  "Ожидалось имя микрофронта в формате @scope/name",
+);
+const remoteEntrySchema = nonEmptyString.refine(
+  (entry) => {
+    if (
+      /[\\\s]/.test(entry) ||
+      [...entry].some((character) => character.charCodeAt(0) < 32) ||
+      entry.startsWith("//")
+    ) {
+      return false;
+    }
+    try {
+      const url = new URL(entry, "https://arch.invalid");
+      if (
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.hash ||
+        !url.pathname.endsWith(".json")
+      ) {
+        return false;
+      }
+      if (entry.startsWith("/")) {
+        return url.pathname === entry.split("?")[0];
+      }
+      return /^https?:\/\//.test(entry);
+    } catch {
+      return false;
+    }
+  },
+  {
+    error:
+      "Укажите путь от / или абсолютный HTTP(S) URL manifest с расширением .json, без учётных данных и фрагмента",
+  },
+);
+const remotesSchema = z
+  .array(
+    z.union([
+      remoteNameSchema,
+      z.strictObject({ name: remoteNameSchema, entry: remoteEntrySchema }),
+    ]),
+  )
+  .refine(
+    (remotes) => {
+      const names = remotes.map((remote) =>
+        typeof remote === "string" ? remote : remote.name,
+      );
+      return new Set(names).size === names.length;
+    },
+    { error: "Имена подключаемых микрофронтов не должны повторяться" },
+  );
+
 export const federationSchema = z.strictObject({
   exposes: z.record(z.string().startsWith("./"), nonEmptyString).default({}),
-  remotes: z.record(nonEmptyString, nonEmptyString).default({}),
+  remotes: remotesSchema.default([]),
   shared: z
     .union([
       z.array(z.union([nonEmptyString, sharedObjectSchema])),
@@ -72,22 +131,26 @@ const configureCallbackSchema = z.custom<
 
 export const archConfigSchema = z.strictObject({
   app: z.strictObject({
-    name: nonEmptyString.regex(
-      /^[A-Za-z_$][\w$-]*$/,
-      "Недопустимое имя приложения федерации",
-    ),
+    scope: identitySegmentSchema,
+    name: identitySegmentSchema,
     entry: nonEmptyString.default("./src/index.ts"),
   }),
   server: z
     .strictObject({
       port: z.number().int().min(1).max(65535).default(3000),
       host: nonEmptyString.default("localhost"),
+      configure: z
+        .custom<NonNullable<ServerOptions["configure"]>>(
+          (value) => typeof value === "function",
+          { error: "Ожидалась функция настройки Elysia" },
+        )
+        .optional(),
     })
     .prefault({}),
   output: z
     .strictObject({
       dir: nonEmptyString.default("dist"),
-      assetPrefix: nonEmptyString.default("auto"),
+      assetPrefix: nonEmptyString.optional(),
     })
     .prefault({}),
   federation: z.union([z.literal(false), federationSchema]).prefault({}),

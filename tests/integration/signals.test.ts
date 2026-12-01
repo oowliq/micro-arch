@@ -10,7 +10,7 @@ async function running(mode: "stall" | "cleanup-fail") {
   const f = await fixture(
     `
 export default {
-  app: { name: "signals" },
+  app: { scope: "test", name: "signals" },
   plugins: [
     {
       id: "signals",

@@ -1,6 +1,6 @@
 import { createBackend } from "../backend.js";
 import type { BuildContext } from "../config.js";
-export async function serve(ctx: BuildContext, kind: "startDev" | "preview") {
+export async function serve(ctx: BuildContext, kind: "startDev") {
   const backend = await createBackend(ctx);
   ctx.onDispose(() => backend.close());
   ctx.signal.throwIfAborted();

@@ -16,6 +16,9 @@ test("help and command-line errors are in Russian", () => {
 
 test("schema errors use a local Russian error map", () => {
   expect(() =>
-    validateConfig({ app: { name: "catalog" }, server: { port: "secret" } }),
+    validateConfig({
+      app: { scope: "test", name: "catalog" },
+      server: { port: "secret" },
+    }),
   ).toThrow(/Ожидалось|ожидалось/);
 });

@@ -48,9 +48,13 @@ export function resolveArchConfig(
 
   // Plugin instances intentionally do not become part of the immutable command config.
   return freezeConfiguration({
-    app: { name: configuration.app.name, entry: entryPath },
+    app: { ...configuration.app, entry: entryPath },
     server: configuration.server,
-    output: { ...configuration.output, dir: outputDirectory },
+    output: {
+      ...configuration.output,
+      dir: outputDirectory,
+      assetPrefix: configuration.output.assetPrefix ?? "auto",
+    },
     federation: configuration.federation,
     rsbuild: configuration.rsbuild,
   });

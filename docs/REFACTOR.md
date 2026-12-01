@@ -48,3 +48,11 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 Ревью выявило две регрессии, обе исправлены: Commander больше не смешивает literal `no-*` с отрицанием другого флага; Turbo передаёт `PUBLIC_*` в app dev/build. Вторая настройка ограничена публичными переменными; остальные нужные shell-переменные добавляются явно. Интеграции и app tasks не кешируются.
 
 Последующее изменение: единый русскоязычный логгер и pin Rsbuild 2.3.6/MF 2.9.4 описаны в [LOGGING.md](LOGGING.md). Актуальные результаты проверок — в STATUS.md.
+
+## Scoped federation
+
+Последующее согласованное изменение заменяет прежний контракт конфигурации: обязательные `app.scope` и `app.name`, remotes-массив строк или `{ name, entry }`. URL по имени — `/scope/name/mf-manifest.json`. Dev/preview используют `/scope/name/`, `assetPrefix: auto` сохраняет origin remote. Это намеренный breaking change до публикации; прежний объект `alias: "name@url"` больше не принимается. Примеры и fixtures мигрированы. См. [дизайн](superpowers/specs/2026-12-01-scoped-federation-design.md).
+
+## Elysia
+
+Добавлен пятый пакет `@micro-arch/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. `server.configure` принадлежит серверному пакету, Zod-схема — CLI. Rsbuild остаётся владельцем build/dev команд и подключает сервер лениво. Preview запускает готовый entrypoint без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).

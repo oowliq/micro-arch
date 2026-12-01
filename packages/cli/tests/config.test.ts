@@ -6,34 +6,40 @@ const root = join(tmpdir(), "arch config root");
 const ctx = { root, command: "build", mode: "production" };
 test("config applies defaults and explicit overrides without undefined erasure", () => {
   const c = resolveArchConfig(
-    { app: { name: "catalog" }, server: { port: 4000 } },
+    { app: { scope: "test", name: "catalog" }, server: { port: 4000 } },
     { port: 5000, host: undefined },
     ctx,
   );
   expect(c.server).toEqual({ port: 5000, host: "localhost" });
   expect(c.app.entry).toBe(join(root, "src/index.ts"));
   expect(c.output.dir).toBe(join(root, "dist"));
-  expect(c.federation).toEqual({ exposes: {}, remotes: {}, shared: {} });
+  expect(c.federation).toEqual({ exposes: {}, remotes: [], shared: {} });
   expect(Object.isFrozen(c.server)).toBe(true);
 });
 test("config rejects unknown keys, invalid types, names, ports and paths", () => {
   for (const c of [
-    { app: { name: "x" }, typo: true },
-    { app: { name: "bad name" } },
-    { app: { name: "x" }, server: { port: 0 } },
-    { app: { name: "x" }, server: { port: Infinity } },
-    { app: { name: "x" }, output: { dir: "" } },
-    { app: { name: "x" }, federation: { remotes: { x: 4 } } },
+    { app: { scope: "test", name: "x" }, typo: true },
+    { app: { scope: "test", name: "bad name" } },
+    { app: { scope: "test", name: "x" }, server: { port: 0 } },
+    { app: { scope: "test", name: "x" }, server: { port: Infinity } },
+    { app: { scope: "test", name: "x" }, output: { dir: "" } },
+    { app: { scope: "test", name: "x" }, federation: { remotes: { x: 4 } } },
   ]) {
     expect(() => validateConfig(c)).toThrow();
   }
   expect(() =>
-    validateConfig({ app: { name: "x" }, server: { port: "3000" } }),
+    validateConfig({
+      app: { scope: "test", name: "x" },
+      server: { port: "3000" },
+    }),
   ).toThrow(/server.port/);
 });
 test("federation false and custom output remain explicit", () => {
   const c = resolveArchConfig(
-    { app: { name: "x", entry: "./client/main.ts" }, federation: false },
+    {
+      app: { scope: "test", name: "x", entry: "./client/main.ts" },
+      federation: false,
+    },
     { "out-dir": "build" },
     ctx,
   );
@@ -45,14 +51,14 @@ test("federation false and custom output remain explicit", () => {
 test("configuration validation reports all invalid fields without exposing input values", () => {
   expect(() =>
     validateConfig({
-      app: { name: "invalid name" },
+      app: { scope: "test", name: "invalid name" },
       server: { port: "private-sentinel", host: "" },
     }),
   ).toThrow(/app.name[\s\S]*server.port[\s\S]*server.host/);
 
   try {
     validateConfig({
-      app: { name: "catalog" },
+      app: { scope: "test", name: "catalog" },
       server: { port: "private-sentinel" },
     });
   } catch (error) {
@@ -63,14 +69,114 @@ test("configuration validation reports all invalid fields without exposing input
 test("shared dependency settings validate nested flags and reject typos", () => {
   expect(() =>
     validateConfig({
-      app: { name: "catalog" },
+      app: { scope: "test", name: "catalog" },
       federation: { shared: { react: { singleton: "yes" } } },
     }),
   ).toThrow(/federation.shared/);
   expect(() =>
     validateConfig({
-      app: { name: "catalog" },
+      app: { scope: "test", name: "catalog" },
       federation: { shared: { react: { singelton: true } } },
     }),
   ).toThrow();
+});
+
+test("scoped identity is required even with federation disabled", () => {
+  expect(() =>
+    validateConfig({ app: { name: "mfe" }, federation: false }),
+  ).toThrow(/app.scope/);
+  for (const scope of ["", "@admin", "../admin", "Admin", "admin/team"]) {
+    expect(() => validateConfig({ app: { scope, name: "mfe" } })).toThrow(
+      /app.scope/,
+    );
+  }
+});
+
+test("scoped remotes accept names and explicit entries with a scoped asset base", () => {
+  const configuration = resolveArchConfig(
+    {
+      app: { scope: "admin", name: "mfe" },
+      federation: {
+        remotes: [
+          "@admin/contracts",
+          { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
+          {
+            name: "@other/mfe",
+            entry: "http://localhost:3001/other/mfe/mf-manifest.json",
+          },
+        ],
+      },
+    },
+    {},
+    ctx,
+  );
+  expect(configuration.app.scope).toBe("admin");
+  expect(configuration.app.name).toBe("mfe");
+  expect(configuration.output.assetPrefix).toBe("auto");
+  expect(configuration.federation).toMatchObject({
+    remotes: [
+      "@admin/contracts",
+      { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
+      {
+        name: "@other/mfe",
+        entry: "http://localhost:3001/other/mfe/mf-manifest.json",
+      },
+    ],
+  });
+  expect(
+    resolveArchConfig(
+      { app: { scope: "admin", name: "mfe" }, output: { assetPrefix: "auto" } },
+      {},
+      ctx,
+    ).output.assetPrefix,
+  ).toBe("auto");
+});
+
+test("remote validation rejects ambiguous identities and unsafe or page-relative entries", () => {
+  for (const remotes of [
+    ["contracts"],
+    ["@admin/../contracts"],
+    ["@admin/contracts", { name: "@admin/contracts", entry: "/other.json" }],
+    ...[
+      "",
+      "relative.json",
+      "//other.test/mf.json",
+      "javascript:alert(1)",
+      "https://user:secret@example.com/mf.json",
+      "/bad\\path",
+      "/../mf.json",
+    ].map((entry) => [{ name: "@admin/contracts", entry }]),
+  ]) {
+    expect(() =>
+      validateConfig({
+        app: { scope: "admin", name: "mfe" },
+        federation: { remotes },
+      }),
+    ).toThrow(/federation.remotes/);
+  }
+});
+
+test("manifest entries require the JSON suffix recognized by federation runtime", () => {
+  for (const entry of [
+    "/api/manifest",
+    "https://example.com/manifest.JSON",
+    "/api/manifest?format=.json",
+  ]) {
+    expect(() =>
+      validateConfig({
+        app: { scope: "admin", name: "mfe" },
+        federation: { remotes: [{ name: "@admin/contracts", entry }] },
+      }),
+    ).toThrow(/federation.remotes/);
+  }
+  expect(() =>
+    validateConfig({
+      app: { scope: "admin", name: "mfe" },
+      federation: {
+        remotes: [
+          { name: "@admin/contracts", entry: "/custom/manifest.json?v=2" },
+        ],
+      },
+    }),
+  ).not.toThrow();
 });
