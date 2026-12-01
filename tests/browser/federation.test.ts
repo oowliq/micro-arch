@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { resolve } from "node:path";
 import { start, ready, stop } from "../integration/support";
 for (const mode of ["dev", "preview"] as const) {
-  test(`host loads remote in browser (${mode})`, async () => {
+  test(`React host renders remote component with hooks (${mode})`, async () => {
     const host = resolve("examples/host"),
       remote = resolve("examples/remote");
     if (mode === "preview") {
@@ -39,7 +39,7 @@ for (const mode of ["dev", "preview"] as const) {
         });
       expect(
         await page.locator('[data-testid="remote-loaded"]').textContent(),
-      ).toBe("Hello from the remote");
+      ).toBe("Привет из React remote");
       expect(
         requests.some((url) =>
           url.includes(":3001/admin/remote/mf-manifest.json"),
@@ -48,6 +48,15 @@ for (const mode of ["dev", "preview"] as const) {
       expect(
         requests.some((url) => url.includes(":3001/") && url.endsWith(".js")),
       ).toBe(true);
+      await page.getByTestId("remote-counter").click();
+      await page.waitForFunction(
+        () =>
+          document.querySelector('[data-testid="remote-counter"]')
+            ?.textContent === "Счётчик: 1",
+      );
+      expect(await page.getByTestId("remote-counter").textContent()).toBe(
+        "Счётчик: 1",
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser?.close();

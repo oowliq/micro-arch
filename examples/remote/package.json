@@ -8,6 +8,13 @@
     "preview": "arch preview"
   },
   "dependencies": {
-    "@micro-arch/cli": "workspace:*"
+    "@micro-arch/cli": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@rsbuild/plugin-react": "2.1.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
   }
 }

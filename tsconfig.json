@@ -7,8 +7,15 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["bun"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx"
   },
-  "include": ["packages/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
+  "include": [
+    "packages/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "examples/**/*.ts",
+    "examples/**/*.tsx"
+  ],
   "exclude": ["**/dist", "**/node_modules", "tests/fixtures", "tests/package"]
 }

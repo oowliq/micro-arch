@@ -165,6 +165,34 @@ rsbuild: {
 
 Без явного allowlist cross-origin доступ не разрешён. Callback может изменять draft либо вернуть новый RsbuildConfig, в том числе асинхронно. Root, mode, strictPort, явные CLI overrides и управляемый MF-плагин защищены проверками. Native hooks проверяются после нормализации и в конце onBeforeCreateCompiler, до открытия портов/сборки. Это защита от ошибок конфигурации, не sandbox доверенного кода.
 
+## React
+
+React подключается явно в проекте. Установите `react`, `react-dom`, а для разработки — `@rsbuild/plugin-react`, `@types/react` и `@types/react-dom`. Проверенный набор: React/React DOM 19.3.1, React-плагин 2.1.1 с Rsbuild 2.3.6.
+
+```ts
+import { defineConfig } from "@micro-arch/cli";
+
+export default defineConfig({
+  app: { scope: "admin", name: "catalog" },
+  federation: {
+    shared: {
+      react: { singleton: true, requiredVersion: "^19.3.1" },
+      "react-dom": { singleton: true, requiredVersion: "^19.3.1" },
+    },
+  },
+  rsbuild: {
+    async configure(config) {
+      const { pluginReact } = await import("@rsbuild/plugin-react");
+      config.plugins = [...(config.plugins ?? []), pluginReact()];
+    },
+  },
+});
+```
+
+Для TypeScript задайте `jsx: "react-jsx"` в tsconfig.json. Оставьте в `src/index.ts` вызов `import("./bootstrap")`, а JSX и `createRoot` разместите в `src/bootstrap.tsx`. Асинхронный вход позволяет MF подготовить shared зависимости. В host и remote задавайте shared явно; Rsbuild-плагин нельзя помещать в верхнеуровневый массив Arch `plugins`.
+
+[Примеры host/remote](examples/README.md) показывают remote React-компонент с hooks, lazy-загрузку и локальный Fast Refresh. Для приложения без federation задайте `federation: false`. Автоматического выбора framework и SSR нет.
+
 ## Сервер
 
 Elysia настраивается через `server.configure(app, context)` в `arch.config.ts`. `arch dev` обслуживает фронт с HMR; `arch build` выпускает frontend и `dist/server/index.js`; `arch preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).

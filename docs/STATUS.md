@@ -87,3 +87,11 @@ Dev/preview обслуживают приложение под `/scope/name/`; �
 Прокси доступны как будущие пользовательские Elysia handlers/plugins, отдельная декларативная схема пока не добавлена. Расширенные CORS-политики задаются Elysia-плагинами; автоматически сохраняются статические headers и строковый allowlist Rsbuild. Нативные addons/вычисляемые импорты и дополнительные файлы требуют проверки поставки. HTTPS через внешний proxy; сквозной remote HMR и multi-project orchestration не заявляются. Windows требует CI и остаётся неподтверждённым. Коммит и push этой работы не выполнялись; исходные незакоммиченные изменения сохранены.
 
 Публичный контракт и ограничения: [SERVER.md](SERVER.md).
+
+## React
+
+Host/remote переведены на React/React DOM 19.3.1. @rsbuild/plugin-react 2.1.1 подключается лениво через rsbuild.configure с сохранением MF-плагина. Framework выбирается явно; Core и стандартный пресет не менялись. В обоих приложениях react/react-dom заданы singleton с requiredVersion, вход асинхронно загружает bootstrap.tsx. Host через lazy/Suspense рендерит exposed Counter с useState; remote работает отдельно. Декларация remote написана вручную; генерация federation-типов не включалась. Примеры TS/TSX добавлены в workspace typecheck.
+
+Проверки на macOS arm64: исходные React browser tests падали до реализации; после изменений dev и build/preview проходят с кликом по remote-счётчику без browser/network ошибок. Отдельный Chromium test на временной копии подтверждает локальный Fast Refresh через Elysia с сохранением состояния и документа. Полный pnpm check прошёл: форматирование, lint, сборка пяти пакетов, typecheck, 61 unit/compatibility/integration test, 6 Chromium scenarios и пять tarballs. Исправлен конфликт порта нового теста с параллельной интеграционной задачей. Frozen install проходит. Независимое ревью существенных замечаний не выявило.
+
+Сквозной remote HMR, SSR и Windows-прогон не заявляются. React не устанавливается автоматически потребителям CLI; инструкция подключения — в README и examples/README.md. Коммит и push не выполнялись.

@@ -10,6 +10,10 @@ export default defineConfig({
     },
   },
   federation: {
+    shared: {
+      react: { singleton: true, requiredVersion: "^19.3.1" },
+      "react-dom": { singleton: true, requiredVersion: "^19.3.1" },
+    },
     remotes: [
       {
         name: "@admin/remote",
@@ -18,4 +22,10 @@ export default defineConfig({
     ],
   },
   plugins: [diagnostics()],
+  rsbuild: {
+    async configure(config) {
+      const { pluginReact } = await import("@rsbuild/plugin-react");
+      config.plugins = [...(config.plugins ?? []), pluginReact()];
+    },
+  },
 });
