@@ -28,6 +28,10 @@ Micro Arch — самостоятельный CLI для микрофронте�
 - shared задаётся явно; зависимости не становятся общими автоматически. Framework не выбирается за пользователя.
 - Конфигурация/плагины — доверенный код, не sandbox. Не публикуй секретные env в bundle или диагностике.
 
+## Пользовательский вывод
+
+Все собственные сообщения CLI, errors и help — на русском. Используй Logger из Core и createArchLogger (Consola), а не прямой console. Rsbuild получает customLogger, Rspack — infrastructureLogging.console. Не меняй глобальный console. Переводить можно известные служебные шаблоны, нельзя менять строки исходника/пути внутри compiler diagnostics. Debug только явно, цвета только TTY; сохраняй logLevel. Версии @rsbuild/core 2.3.6 и @module-federation/rsbuild-plugin 2.9.4 закреплены по запросу пользователя.
+
 ## Поддержка платформ
 
 Windows x64 — обязательная целевая платформа наряду с Linux/macOS. Не добавляй Unix-only команды, пути или запуск shell shims в общие scripts. Учитывай .cmd/.ps1, разделители путей, пробелы, junction и различие console Ctrl+C с принудительным завершением. Не называй Windows проверенной без Windows CI; локальный macOS-прогон недостаточен.

@@ -11,7 +11,9 @@
   "files": [
     "dist"
   ],
-  "dependencies": {},
+  "dependencies": {
+    "consola": "3.4.2"
+  },
   "engines": {
     "bun": ">=1.4.5"
   },

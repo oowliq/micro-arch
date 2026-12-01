@@ -15,3 +15,8 @@ export {
   type OptionDefinitions,
   type Options,
 } from "@micro-arch/core";
+export {
+  createArchLogger,
+  type Logger,
+  type ArchLogger,
+} from "@micro-arch/core";

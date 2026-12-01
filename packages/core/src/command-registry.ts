@@ -25,33 +25,35 @@ export function registerCommand<
       !/^[a-z][a-z0-9:-]*$/.test(name) ||
       ["help", "version"].includes(name)
     ) {
-      throw new ArchError(`Invalid command ${name} (${owner})`);
+      throw new ArchError(`Недопустимая команда ${name} (${owner})`);
     }
     if (
       ["build", "dev", "preview"].includes(name) &&
       owner !== "arch:rsbuild"
     ) {
-      throw new ArchError(`Reserved command ${name} (${owner})`);
+      throw new ArchError(`Зарезервированная команда ${name} (${owner})`);
     }
     const previous = commands.get(name);
     if (previous) {
       throw new ArchError(
-        `Command ${name} conflicts: ${previous.owner} and ${owner}`,
+        `Конфликт команды ${name}: плагины ${previous.owner} и ${owner}`,
       );
     }
   }
   if (new Set(names).size !== names.length) {
-    throw new ArchError(`Duplicate alias (${owner})`);
+    throw new ArchError(`Повторяющийся псевдоним команды (${owner})`);
   }
   for (const [name, option] of Object.entries(command.options)) {
     if (globalFlags.has(name) || !/^[a-z][a-z0-9-]*$/.test(name)) {
-      throw new ArchError(`Reserved/invalid option ${name} (${owner})`);
+      throw new ArchError(
+        `Зарезервированный или недопустимый параметр ${name} (${owner})`,
+      );
     }
     if (
       !["boolean", "string", "number"].includes(option.type) ||
       (option.default !== undefined && typeof option.default !== option.type)
     ) {
-      throw new ArchError(`Invalid option ${name} (${owner})`);
+      throw new ArchError(`Недопустимый параметр ${name} (${owner})`);
     }
   }
   const definition = Object.freeze({

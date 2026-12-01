@@ -23,5 +23,5 @@ test("bootstrap keeps help independent of project commands", () => {
   expect(bootstrap(["-h"]).globals.help).toBe(true);
   expect(bootstrap(["--debug", "build"]).command).toBe("build");
   expect(() => bootstrap(["--root"])).toThrow();
-  expect(() => bootstrap(["-h", "--help"])).toThrow(/Duplicate/);
+  expect(() => bootstrap(["-h", "--help"])).toThrow(/повторно/);
 });

@@ -44,20 +44,20 @@ export async function prepareConfig(context: BuildContext) {
     config = configured;
   }
   if (config.root !== context.root) {
-    throw new ArchError("rsbuild.configure changed protected root");
+    throw new ArchError("rsbuild.configure изменил защищённый root");
   }
   if (config.mode !== mode) {
-    throw new ArchError("rsbuild.configure changed protected mode");
+    throw new ArchError("rsbuild.configure изменил защищённый mode");
   }
   if (config.server?.strictPort !== true) {
-    throw new ArchError("rsbuild.configure must preserve server.strictPort");
+    throw new ArchError("rsbuild.configure должен сохранять server.strictPort");
   }
   for (const field of ["port", "host"] as const) {
     if (
       context.overrides[field] !== undefined &&
       config.server?.[field] !== context.overrides[field]
     ) {
-      throw new ArchError(`rsbuild.configure changed CLI ${field}`);
+      throw new ArchError(`rsbuild.configure изменил параметр CLI ${field}`);
     }
   }
   if (
@@ -66,7 +66,7 @@ export async function prepareConfig(context: BuildContext) {
       ? config.output.distPath
       : config.output?.distPath?.root) !== context.config.output.dir
   ) {
-    throw new ArchError("rsbuild.configure changed CLI out-dir");
+    throw new ArchError("rsbuild.configure изменил параметр CLI out-dir");
   }
   const finalPlugins = await flattenPlugins(config.plugins);
   config.plugins = finalPlugins;
@@ -76,7 +76,7 @@ export async function prepareConfig(context: BuildContext) {
     );
     if (matchingPlugins.length !== 1 || matchingPlugins[0] !== plugin) {
       throw new ArchError(
-        `Removed or duplicated managed plugin: ${plugin.name}`,
+        `Удалён или продублирован управляемый плагин: ${plugin.name}`,
       );
     }
   }

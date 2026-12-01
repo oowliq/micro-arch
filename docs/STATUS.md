@@ -18,11 +18,11 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 ## Фактические проверки
 
-Локальная платформа: macOS arm64. Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.7, MF Rsbuild plugin 2.9.5, Commander 15.1.0, Zod 4.6.7, Turbo 2.11.13, Biome 2.6.9.
+Локальная платформа: macOS arm64. Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.6, MF Rsbuild plugin 2.9.4, Commander 15.1.0, Zod 4.6.7, Turbo 2.11.13, Biome 2.6.9, Consola 3.4.2.
 
 - `pnpm install --frozen-lockfile` проходит.
 - `pnpm check` проходит: Bun format check, Biome lint, сборка, typecheck, unit/integration, Chromium и package smoke.
-- 42 unit/compatibility/integration tests на macOS: CLI, config, plugins, lifecycle, env, CORS, native hooks, build/server, SIGINT/SIGTERM, shutdown timeout, symlink safety, typed handlers и plugin options.
+- 50 unit/compatibility/integration tests на macOS: CLI, config, plugins, lifecycle, env, CORS, native hooks, build/server, SIGINT/SIGTERM, shutdown timeout, symlink safety, typed handlers и plugin options.
 - 2 Chromium tests: host получает remote через manifest/chunks в dev и production preview.
 - Четыре tarballs устанавливаются вне workspace; проверены установленный executable, build, custom env mode и declarations/type inference.
 - Проверены сборка после удаления dist, повторная сборка из кеша Turbo и команда diagnostics через workspace bin.
@@ -57,3 +57,13 @@ MVP: конфигурация объектом или async factory, plugin grap
 Добавлены Windows CI, LF через .gitattributes, native temp paths в unit tests, .cmd и PowerShell .ps1 consumer smoke, каталог установки с пробелами и junction для проверки output escape. Проверки остановки различают POSIX signals и принудительное завершение на Windows; обработчики SIGINT/SIGTERM отдельно проверяются через события на всех платформах. Реальный Ctrl+C в Windows-консоли ещё не проверен.
 
 При smoke выявлено, что используемый pnpm воспринимает `%20` в file URL как часть имени файла. Tarball dependencies используют file: пути с нормализованными разделителями без URL-кодирования; установка в каталог с пробелами проверяется явно.
+
+## Единый логгер и закреплённые версии
+
+По запросу пользователя Rsbuild закреплён на 2.3.6, Module Federation Rsbuild plugin/Enhanced — на 2.9.4. Lockfile обновлён, frozen install проходит; в нём больше нет прежних Rsbuild 2.3.7/MF 2.9.5.
+
+Добавлен createArchLogger на Consola с русскими уровнями, областями сообщений, раздельными stdout/stderr и отключением ANSI вне TTY. Русифицированы собственные ошибки, справка Commander и ошибки Zod. Rsbuild подключён через customLogger, infrastructure console Rspack — отдельным адаптером. Свои сводки файлов и URL проходят тот же уровень фильтрации, что нативные логи. Code frames и исходная диагностика не переписываются.
+
+Полный pnpm check прошёл: 50 unit/integration, 2 Chromium tests, типы, форматирование, lint и четыре tarballs. Отдельно проверены ошибка компиляции с сохранением строки исходника, неизвестные CLI options, пустой вывод при logLevel=silent и русские URL предпросмотра. Независимое ревью выявило и помогло исправить переписывание литерала «10s» в code frame и обход logLevel в сводках.
+
+Подробнее: [LOGGING.md](LOGGING.md). Windows остаётся целевой платформой с CI; локально эта работа проверена на macOS.

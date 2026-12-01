@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import {
   ArchError,
+  createArchLogger,
   createRegistry,
   createSession,
   loadConfig,
@@ -33,27 +34,28 @@ export async function runCli<I, T extends { app: { name: string } }>(
   argv: readonly string[],
   services: CliServices<I, T>,
 ): Promise<number> {
-  const logger = services.logger ?? console;
+  let logger = services.logger ?? createArchLogger();
   let debug = false;
   let signals: ReturnType<typeof installSignals> | undefined;
   try {
     const boot = bootstrap(argv);
     debug = boot.globals.debug ?? false;
+    logger = services.logger ?? createArchLogger({ debug });
     if (boot.globals.version) {
-      logger.info(services.version);
+      (logger.raw ?? logger.info).call(logger, services.version);
       return 0;
     }
     if (!boot.command) {
       if (boot.args.length) {
-        throw new ArchError("Expected command");
+        throw new ArchError("Укажите команду");
       }
-      logger.info(globalHelp);
+      (logger.raw ?? logger.info).call(logger, globalHelp);
       return 0;
     }
     const root = resolve(boot.globals.root ?? process.cwd());
     const command = boot.command;
     if (command === "help" && !boot.globals.project) {
-      logger.info(globalHelp);
+      (logger.raw ?? logger.info).call(logger, globalHelp);
       return 0;
     }
     const context = {
@@ -81,29 +83,37 @@ export async function runCli<I, T extends { app: { name: string } }>(
           "then" in returned &&
           typeof returned.then === "function"
         ) {
-          throw new ArchError("setup must be synchronous");
+          throw new ArchError("setup должен выполняться синхронно");
         }
       } catch (cause) {
         if (cause instanceof ArchError) {
           throw cause;
         }
-        throw new ArchError(`Plugin setup failed: ${plugin.id}`, 2, { cause });
+        throw new ArchError(`Не удалось настроить плагин: ${plugin.id}`, 2, {
+          cause,
+        });
       }
     }
     registry.seal();
     if (command === "help" && boot.globals.project) {
       if (boot.args.length) {
-        throw new ArchError("Unexpected help argument");
+        throw new ArchError("Лишний аргумент команды справки");
       }
-      logger.info(projectHelp(registry.commands.values()));
+      (logger.raw ?? logger.info).call(
+        logger,
+        projectHelp(registry.commands.values()),
+      );
       return 0;
     }
     const registered = registry.commands.get(command);
     if (!registered) {
-      throw new ArchError(`Unknown command: ${command}`);
+      throw new ArchError(`Неизвестная команда: ${command}`);
     }
     if (boot.globals.help) {
-      logger.info(commandHelp(registered.definition));
+      (logger.raw ?? logger.info).call(
+        logger,
+        commandHelp(registered.definition),
+      );
       return 0;
     }
     const options = parseCommandOptions(
@@ -120,7 +130,7 @@ export async function runCli<I, T extends { app: { name: string } }>(
       app: config.app,
       config,
       signal: signals.signal,
-      logger,
+      logger: logger.child?.(config.app.name) ?? logger,
       registry,
     });
     await session.execute(async (ctx) => {
@@ -133,7 +143,11 @@ export async function runCli<I, T extends { app: { name: string } }>(
     if (signals?.code) {
       return signals.code;
     }
-    logger.error(error instanceof Error ? error.message : "Command failed");
+    logger.error(
+      error instanceof ArchError
+        ? error.message
+        : `Не удалось выполнить команду: ${error instanceof Error ? error.message : String(error)}`,
+    );
     if (debug && error instanceof Error) {
       logger.error(error.stack ?? "");
       if (error.cause instanceof Error) {

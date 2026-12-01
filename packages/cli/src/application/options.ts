@@ -1,3 +1,4 @@
+import { commandLineError } from "./localization.js";
 import { Command, Option } from "commander";
 import {
   ArchError,
@@ -31,7 +32,8 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
     .configureOutput({ writeErr() {}, writeOut() {} });
 
   for (const [name, definition] of Object.entries(definitions)) {
-    const argument = definition.type === "boolean" ? " [boolean]" : " <value>";
+    const argument =
+      definition.type === "boolean" ? " [true|false]" : " <значение>";
     const option = new ArchOption(
       `--${name}${argument}`,
       definition.description,
@@ -43,13 +45,13 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
       if (definition.type === "number") {
         const number = Number(value);
         if (!value.trim() || !Number.isFinite(number)) {
-          throw new ArchError(`Invalid number --${name}`);
+          throw new ArchError(`Ожидалось конечное число для --${name}`);
         }
         return number;
       }
       if (definition.type === "boolean") {
         if (value !== "true" && value !== "false") {
-          throw new ArchError(`Invalid boolean --${name}`);
+          throw new ArchError(`Ожидалось true или false для --${name}`);
         }
         return value === "true";
       }
@@ -58,7 +60,7 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
     command.addOption(option);
     if (definition.type === "boolean" && !definitions[`no-${name}`]) {
       command.addOption(
-        new ArchOption(`--no-${name}`, `Disable ${name}`, name, true),
+        new ArchOption(`--no-${name}`, `Отключить ${name}`, name, true),
       );
     }
   }
@@ -80,7 +82,7 @@ function rejectDuplicateOptions(
       name = name.slice(3);
     }
     if (seen.has(name)) {
-      throw new ArchError(`Duplicate option --${name}`);
+      throw new ArchError(`Параметр указан повторно --${name}`);
     }
     seen.add(name);
   }
@@ -94,14 +96,7 @@ export function parseCommandOptions<
   try {
     parser.parse([...args], { from: "user" });
   } catch (cause) {
-    if (cause instanceof ArchError) {
-      throw cause;
-    }
-    throw new ArchError(
-      cause instanceof Error ? cause.message : "Invalid command options",
-      2,
-      { cause },
-    );
+    throw commandLineError(cause);
   }
 
   const result: Record<string, unknown> = {};
@@ -111,7 +106,7 @@ export function parseCommandOptions<
       (candidate) => candidate.long === `--${name}`,
     );
     if (!option) {
-      throw new ArchError(`Missing parser definition --${name}`);
+      throw new ArchError(`Не найдено описание параметра --${name}`);
     }
     const attribute = option.attributeName();
     // Negated boolean options introduce Commander defaults. Only Arch defaults are public.
@@ -124,7 +119,7 @@ export function parseCommandOptions<
   }
   for (const [name, definition] of Object.entries(definitions)) {
     if (definition.required && result[name] === undefined) {
-      throw new ArchError(`Required option --${name}`);
+      throw new ArchError(`Не указан обязательный параметр --${name}`);
     }
   }
   return Object.freeze(result) as Options<Definitions>;

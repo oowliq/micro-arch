@@ -45,7 +45,7 @@ test("preserves kebab-case keys and absent boolean options", () => {
   );
   expect(() =>
     parseCommandOptions(["--verbose", "--no-verbose"], definitions),
-  ).toThrow(/Duplicate/);
+  ).toThrow(/повторно/);
 });
 
 test("literal no-prefixed options keep their own identity", () => {

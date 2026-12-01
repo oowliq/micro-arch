@@ -18,7 +18,9 @@ function resolveCanonicalPath(path: string): string {
     }
     try {
       if (lstatSync(path).isSymbolicLink()) {
-        throw new ArchError("Invalid output.dir: dangling symbolic link");
+        throw new ArchError(
+          "Некорректный output.dir: символическая ссылка ведёт в отсутствующий каталог",
+        );
       }
     } catch (statError) {
       if ((statError as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -47,7 +49,7 @@ export function validateOutputDirectory(
     isAbsolute(relativeOutputPath)
   ) {
     throw new ArchError(
-      "Invalid output.dir: must resolve to a subdirectory of root",
+      "Некорректный output.dir: нужен вложенный каталог внутри root",
     );
   }
   if (entry) {
@@ -61,7 +63,9 @@ export function validateOutputDirectory(
         relativeEntryPath !== ".." &&
         !isAbsolute(relativeEntryPath))
     ) {
-      throw new ArchError("Invalid output.dir: contains the source entry");
+      throw new ArchError(
+        "Некорректный output.dir: каталог содержит исходный entry",
+      );
     }
   }
 }

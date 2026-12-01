@@ -33,7 +33,7 @@ export function createFederationPlugin(options: FederationOptions) {
               native.output?.uniqueName !== ctx.config.app.name
             ) {
               throw new ArchError(
-                "Native hook removed, duplicated or renamed managed federation",
+                "Нативный плагин удалил, продублировал или переименовал управляемую федерацию",
               );
             }
           }

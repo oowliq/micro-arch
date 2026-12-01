@@ -16,14 +16,14 @@ export function createResourceStack() {
       }
     }
     if (errors.length > 0) {
-      throw new AggregateError(errors, "Resource cleanup failed");
+      throw new AggregateError(errors, "Не удалось освободить ресурсы");
     }
   }
 
   return {
     add(callback: DisposeCallback): void {
       if (closed) {
-        throw new Error("Session is disposed");
+        throw new Error("Сессия уже завершена");
       }
       callbacks.push(callback);
     },

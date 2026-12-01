@@ -23,6 +23,8 @@ export async function loadConfig<T>(
       ? await mod.default(context)
       : mod.default;
   } catch (cause) {
-    throw new ArchError(`Cannot load config: ${path}`, 2, { cause });
+    throw new ArchError(`Не удалось загрузить конфигурацию: ${path}`, 2, {
+      cause,
+    });
   }
 }

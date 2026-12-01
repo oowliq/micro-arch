@@ -2,7 +2,7 @@
 
 Модульный CLI для микрофронтендов на Rsbuild и Module Federation 2. Проект описывает настройки в `arch.config.ts`; стандартный пресет собирает техническую конфигурацию и предоставляет `arch build`, `arch dev`, `arch preview`. Arch-плагины могут добавлять собственные команды.
 
-MVP реализован. Пакеты ещё не опубликованы; имена `@micro-arch/*` рабочие. Проверенный локально стек: Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.7, MF-плагин 2.9.5, macOS arm64.
+MVP реализован. Пакеты ещё не опубликованы; имена `@micro-arch/*` рабочие. Проверенный локально стек: Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.6, MF-плагин 2.9.4, macOS arm64.
 
 ## Разработка репозитория
 
@@ -40,6 +40,22 @@ pnpm --filter @micro-arch-example/host dev
 - **Commander** — глобальные и командные options, типы значений и справка. Плагины регистрируют команды через независимый контракт Core.
 
 Старый импорт `micro-arch` заменён на `@micro-arch/cli`; `@micro-arch/rsbuild` — на `@micro-arch/plugin-rsbuild`; `@micro-arch/federation` — на `@micro-arch/plugin-module-federation`. Имя executable осталось `arch`.
+
+## Логи
+
+Все сообщения Micro Arch, справка и ошибки конфигурации — на русском. Единый логгер на Consola используется CLI, Arch-плагинами, Rsbuild и инфраструктурной консолью Rspack:
+
+```text
+ИНФО  micro-arch / catalog / Rsbuild › Сборка началась…
+ГОТОВО  micro-arch / catalog / Rsbuild › Сборка завершена за 0.12 с
+ИНФО  micro-arch / catalog / Rsbuild › Адрес сервера: http://localhost:3000/
+```
+
+Цвета включаются для интерактивного терминала. В CI, pipe и при `NO_COLOR` вывод обычный, без ANSI и анимации. Ошибки/предупреждения идут в stderr, обычные события — в stdout. `--debug` включает подробности; help/version выводятся без префикса.
+
+В плагинах используйте `ctx.logger.info`, `warn`, `error`; дополнительно доступны `debug`, `success`, `child` у стандартного логгера. Для собственного экземпляра есть `createArchLogger` из `@micro-arch/cli` или `@micro-arch/core`. Rsbuild-плагины используют `api.logger`. Настройка Rsbuild `logLevel` сохраняет действие, включая сводку файлов и адреса серверов.
+
+Служебные статусы сборщика переведены, исходные code frames и произвольная диагностика сторонних плагинов сохраняются без изменения. Прямые вызовы `console` внутри стороннего кода глобально не перехватываются. [Устройство логгера](docs/LOGGING.md).
 
 ## Windows
 

@@ -1,19 +1,21 @@
+import { localizeHelp } from "./localization.js";
 import { Command } from "commander";
 import type { CommandDefinition } from "@micro-arch/core";
 import { createCommandParser } from "./options.js";
 
 function createHelpProgram(): Command {
   return new Command("arch")
-    .description("Micro Arch — modular tooling for microfrontends")
-    .option("--root <directory>", "Project root")
-    .option("--config <file>", "Configuration file relative to root")
-    .option("--mode <name>", "Environment mode")
-    .option("--debug", "Show error details")
-    .option("--project", "Load project plugins for help")
-    .option("-v, --version", "Print version")
+    .helpOption("-h, --help", "Показать справку")
+    .description("Micro Arch — инструменты для микрофронтендов")
+    .option("--root <каталог>", "Корневой каталог проекта")
+    .option("--config <файл>", "Файл конфигурации относительно root")
+    .option("--mode <имя>", "Режим окружения")
+    .option("--debug", "Показать подробности ошибок")
+    .option("--project", "Загрузить плагины проекта для справки")
+    .option("-v, --version", "Показать версию")
     .addHelpText(
       "after",
-      "\nUse arch help --project for plugin commands (executes project config).\nConfig changes require restarting Arch.",
+      "\nКоманды плагинов: arch help --project (исполняет конфигурацию проекта).\nПосле изменения конфигурации перезапустите Arch.",
     );
 }
 
@@ -26,19 +28,23 @@ export function projectHelp(
   )) {
     program.command(definition.name).description(definition.description);
   }
-  return program.helpInformation();
+  return localizeHelp(program.helpInformation());
 }
 
 export function commandHelp(definition: CommandDefinition): string {
-  return createCommandParser(definition.options)
+  const help = createCommandParser(definition.options)
     .name(`arch ${definition.name}`)
     .description(definition.description)
-    .addHelpText("after", "\nGlobal: --root --config --mode --help --debug")
+    .addHelpText(
+      "after",
+      "\nОбщие параметры: --root --config --mode --help --debug",
+    )
     .helpInformation();
+  return localizeHelp(help);
 }
 
 const program = createHelpProgram();
-program.command("build").description("Build production assets");
-program.command("dev").description("Start development server");
-program.command("preview").description("Preview existing build");
-export const globalHelp = program.helpInformation();
+program.command("build").description("Собрать проект для production");
+program.command("dev").description("Запустить сервер разработки");
+program.command("preview").description("Запустить предпросмотр готовой сборки");
+export const globalHelp = localizeHelp(program.helpInformation());

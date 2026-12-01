@@ -3,7 +3,7 @@ import type { ArchPlugin } from "@micro-arch/core";
 import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, {
-  error: "Must not be empty or whitespace",
+  error: "Значение не должно быть пустым или состоять из пробелов",
 });
 
 const sharedFilterSchema = z.strictObject({
@@ -61,20 +61,20 @@ export const federationSchema = z.strictObject({
 // cloning or freezing plugin state here would change third-party plugin behavior.
 const pluginSchema = z.custom<ArchPlugin>(
   (value) => typeof value === "object" && value !== null,
-  { error: "Expected an Arch plugin object" },
+  { error: "Ожидался объект плагина Arch" },
 );
 
 const configureCallbackSchema = z.custom<
   NonNullable<RsbuildOptions["configure"]>
 >((value) => typeof value === "function", {
-  error: "Expected a configuration callback",
+  error: "Ожидалась функция настройки",
 });
 
 export const archConfigSchema = z.strictObject({
   app: z.strictObject({
     name: nonEmptyString.regex(
       /^[A-Za-z_$][\w$-]*$/,
-      "Invalid federation application name",
+      "Недопустимое имя приложения федерации",
     ),
     entry: nonEmptyString.default("./src/index.ts"),
   }),

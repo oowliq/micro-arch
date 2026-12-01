@@ -18,7 +18,7 @@ export function createRegistry() {
   };
   const ensureRegistrationOpen = () => {
     if (sealed) {
-      throw new ArchError("Plugin registration is closed");
+      throw new ArchError("Регистрация плагинов уже завершена");
     }
   };
   return {
@@ -62,7 +62,7 @@ export function createRegistry() {
           value = (await item.run(value, context)) as T;
         } catch (cause) {
           throw new ArchError(
-            `Extension ${point.id} failed (${item.owner})`,
+            `Ошибка расширения ${point.id} (плагин ${item.owner})`,
             1,
             { cause },
           );

@@ -6,7 +6,7 @@ export function diagnostics() {
     setup(api) {
       api.commands.register({
         name: "diagnostics",
-        description: "Display project identity without starting the bundler",
+        description: "Показать сведения о проекте без запуска сборщика",
         options: { verbose: { type: "boolean", default: false } },
         load: () => import("./command"),
       });

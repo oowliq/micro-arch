@@ -9,19 +9,22 @@ export function createRsbuildPlugin(
     apiVersion: 1,
     setup(api) {
       const server = {
-        port: { type: "number", description: "Fixed server port" },
-        host: { type: "string", description: "Server host" },
+        port: { type: "number", description: "Фиксированный порт сервера" },
+        host: { type: "string", description: "Адрес сервера" },
       } as const;
       const output = {
-        "out-dir": { type: "string", description: "Build output directory" },
+        "out-dir": {
+          type: "string",
+          description: "Каталог результатов сборки",
+        },
       } as const;
       for (const name of ["build", "dev", "preview"] as const) {
         api.commands.register({
           name,
           description: {
-            build: "Build production assets",
-            dev: "Start development server",
-            preview: "Preview existing build",
+            build: "Собрать проект для production",
+            dev: "Запустить сервер разработки",
+            preview: "Запустить предпросмотр готовой сборки",
           }[name],
           options:
             name === "build"

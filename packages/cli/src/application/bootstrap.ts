@@ -1,3 +1,4 @@
+import { commandLineError } from "./localization.js";
 import { Command } from "commander";
 import { ArchError } from "@micro-arch/core";
 
@@ -30,7 +31,7 @@ export function bootstrap(argv: readonly string[]) {
   for (const option of parser.options) {
     parser.on(`option:${option.name()}`, () => {
       if (seen.has(option.name())) {
-        throw new ArchError(`Duplicate option --${option.name()}`);
+        throw new ArchError(`Параметр указан повторно --${option.name()}`);
       }
       seen.add(option.name());
     });
@@ -45,13 +46,6 @@ export function bootstrap(argv: readonly string[]) {
       args: remaining.slice(1),
     };
   } catch (cause) {
-    if (cause instanceof ArchError) {
-      throw cause;
-    }
-    throw new ArchError(
-      cause instanceof Error ? cause.message : "Invalid global options",
-      2,
-      { cause },
-    );
+    throw commandLineError(cause);
   }
 }

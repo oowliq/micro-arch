@@ -5,3 +5,4 @@ export * from "./hooks.js";
 export * from "./plugin.js";
 export * from "./session.js";
 export * from "./config-loader.js";
+export * from "./logger.js";

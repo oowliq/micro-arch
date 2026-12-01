@@ -1,3 +1,4 @@
+import { createArchLogger } from "../packages/core/dist/index.js";
 import {
   mkdtemp,
   readFile,
@@ -19,7 +20,9 @@ async function command(args: string[], cwd: string) {
     p.exited,
   ]);
   if (code) {
-    throw new Error(`${args.join(" ")} failed (${code})\n${out}\n${err}`);
+    throw new Error(
+      `${args.join(" ")} завершилась с кодом ${code}\n${out}\n${err}`,
+    );
   }
   return out;
 }
@@ -43,7 +46,7 @@ try {
         n ===
         `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`,
     );
-    assert(filename, `Missing tarball ${pkg.name}`);
+    assert(filename, `Не найден архив ${pkg.name}`);
     dependencies[pkg.name] =
       `file:${join(packed, filename).replaceAll("\\", "/")}`;
   }
@@ -90,7 +93,7 @@ try {
     );
     assert(
       powershellHelp.includes("preview"),
-      "PowerShell shim must launch Arch",
+      "PowerShell-launcher должен запускать Arch",
     );
   }
   await mkdir(join(consumer, "src"));
@@ -116,7 +119,7 @@ try {
   ).join("");
   assert(
     output.includes("packed-mode-value"),
-    "Installed bin must disable Bun automatic env loading",
+    "Установленный CLI должен отключать автоматическую загрузку env в Bun",
   );
   await writeFile(
     join(consumer, "plugin.ts"),
@@ -186,8 +189,8 @@ export default defineConfig({
     ],
     consumer,
   );
-  console.log(
-    "Package smoke passed: 4 tarballs, installed bin, custom env mode, build, declarations.",
+  createArchLogger({ scope: "micro-arch / проверка пакетов" }).success(
+    "Проверены 4 архива: установка, запуск CLI, режим окружения, сборка и декларации типов.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

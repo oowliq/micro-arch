@@ -1,10 +1,7 @@
 import { createResourceStack } from "./resources.js";
 import type { Registry } from "./plugin.js";
-export interface Logger {
-  info(message: string): void;
-  warn(message: string): void;
-  error(message: string): void;
-}
+import type { Logger } from "./logger.js";
+export type { Logger } from "./logger.js";
 export interface CommandContext<T = unknown> {
   readonly root: string;
   readonly command: string;
@@ -49,7 +46,7 @@ export function createSession<T>(input: SessionInput<T>) {
           try {
             await hook(context, error);
           } catch {
-            context.logger.error("Error hook failed");
+            context.logger.error("Ошибка обработчика onCommandError");
           }
         }
       } finally {
@@ -60,7 +57,9 @@ export function createSession<T>(input: SessionInput<T>) {
             failed = true;
             primaryError = error;
           } else {
-            context.logger.error("Resource cleanup also failed");
+            context.logger.error(
+              "Дополнительно произошла ошибка освобождения ресурсов",
+            );
           }
         }
       }

@@ -237,7 +237,11 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      consola:
+        specifier: 3.4.2
+        version: 3.4.2
 
   packages/plugin-module-federation:
     dependencies:
@@ -248,8 +252,8 @@ importers:
         specifier: workspace:*
         version: link:../plugin-rsbuild
       '@module-federation/rsbuild-plugin':
-        specifier: 2.9.5
-        version: 2.9.5(@rsbuild/core@2.3.7(@module-federation/runtime-tools@2.9.5))(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)
+        specifier: 2.9.4
+        version: 2.9.4(@rsbuild/core@2.3.6(@module-federation/runtime-tools@2.9.4))(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)
 
   packages/plugin-rsbuild:
     dependencies:
@@ -257,8 +261,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@rsbuild/core':
-        specifier: 2.3.7
-        version: 2.3.7(@module-federation/runtime-tools@2.9.5)
+        specifier: 2.3.6
+        version: 2.3.6(@module-federation/runtime-tools@2.9.4)
 
 packages:
 
@@ -340,16 +344,16 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@module-federation/bridge-react-webpack-plugin@2.9.5':
-    resolution: {integrity: sha512-VZp6YfOT2l860lenO3CeWEOvQCulovfPZ2Cwh3FmgGh3pe56t2AwEvPdxJSNLGAZH3uwBQyVQ5O0xeUcHqzZWg==}
+  '@module-federation/bridge-react-webpack-plugin@2.9.4':
+    resolution: {integrity: sha512-4MrzrlNgWp3P1alCqoAO4l3YuHuqO8MhtVgyJOaeMM0VCpXjV+G+sqpQBj21qXXvXi3O+cp8hDMQrSm69SIUUg==}
 
-  '@module-federation/cli@2.9.5':
-    resolution: {integrity: sha512-DoJ1m1YhN3gmt1ii8V2t9JnBeTvT+ECfu8s/++r7IO6BJWIb+vYYxpiFVj2o2zvsJI7F0oJEpZSimQMhuqcHBA==}
+  '@module-federation/cli@2.9.4':
+    resolution: {integrity: sha512-yR3WqIJdqkQ4QgK/nUoZkJ9EDJiGuvy8NhQ+vtCUIpUTgvfH/TabYQgpyovpKLkcGfmqsRPWSSEuRaVdUG2PlQ==}
     engines: {node: '>=16.0.0'}
     hasBin: true
 
-  '@module-federation/dts-plugin@2.9.5':
-    resolution: {integrity: sha512-9r4IDulCsUP1/WUlsrJFy+Q8RcvGVZOZMd2ypC6VjE7+HCvwODs/FKtNbmxWlbcnwKDFjqVgFJJe7jwVu1f+Hw==}
+  '@module-federation/dts-plugin@2.9.4':
+    resolution: {integrity: sha512-vh2cVdYx356nFXdLDXsW4F5Eh4NWRZp92hfeX1v3kYEikQ0VsXaxVIY6i0zdDouOcT/+YNIahP9OEOI2agOXEg==}
     peerDependencies:
       typescript: ^4.9.0 || ^5.0.0 || ^6.0.0 || ^7.0.0
       vue-tsc: '>=1.0.24'
@@ -357,8 +361,8 @@ packages:
       vue-tsc:
         optional: true
 
-  '@module-federation/enhanced@2.9.5':
-    resolution: {integrity: sha512-8pefr4MNMfsqOALZD8tr3ZJigdTka5prsNHPGYpt1s/YZ5MZ3Zb5Yr4tr+6t24OPqgpC92e/RxR+SCBg6bkvQA==}
+  '@module-federation/enhanced@2.9.4':
+    resolution: {integrity: sha512-iSWql3EzwJPm2sZh+cxkjX6PSNFG16EpNQNhXYaPoez+7JrxvlBWM2IOLy0wxDrNaEHur6qDc4kzqgbEpVt7QQ==}
     hasBin: true
     peerDependencies:
       typescript: ^4.9.0 || ^5.0.0 || ^6.0.0 || ^7.0.0
@@ -372,30 +376,30 @@ packages:
       webpack:
         optional: true
 
-  '@module-federation/error-codes@2.9.5':
-    resolution: {integrity: sha512-DKWEsUUBfC6Ob3KuJ8iiYszFJfuLx3oYYvQlCRNWhViT5qV3FMEvZloNdSh7sb0E1tUFAtFlLhJckbv7uerZIA==}
+  '@module-federation/error-codes@2.9.4':
+    resolution: {integrity: sha512-4JjaxBlQisDfkCTnMC4BaHphJRnlIYeobBNCgYSQY8xSnh1Y6rFFBHX7gyObDTJk66IrAB765G7xA9VYCcLB/g==}
 
-  '@module-federation/inject-external-runtime-core-plugin@2.9.5':
-    resolution: {integrity: sha512-jwxBjljIzScTWtG9Av2GBc98MCAXGQUW9J+6OUdGMM+K6tJR1greGlNKmT468qbVunTB0l3v+mM3XlgPKH6nVQ==}
+  '@module-federation/inject-external-runtime-core-plugin@2.9.4':
+    resolution: {integrity: sha512-bexL22nQejbPnwswIyJ+tF8vGOMG+U9rw8trcbv3Ojd0Is5LOHVOoUqxH2W9G1lV6leO8/4V6Nj2C0sVskT5TQ==}
     peerDependencies:
-      '@module-federation/runtime-tools': 2.9.5
+      '@module-federation/runtime-tools': 2.9.4
 
-  '@module-federation/managers@2.9.5':
-    resolution: {integrity: sha512-7Yfouwqp0N31BtlsAVEgdhuyrJx8Wnswa5uFGae+ReWyWUypY/s5oyk+kodquu3Wee2aHei6bXkfPQ6Sek20mg==}
+  '@module-federation/managers@2.9.4':
+    resolution: {integrity: sha512-lUrZ0NNloZ29xqafwNah82a/1RgW+RRgpbPGnKaXUptENpGiH9Ky3wqmAGSrQCNtv2o9N+UbzLjGVyT4T+qJpA==}
 
-  '@module-federation/manifest@2.9.5':
-    resolution: {integrity: sha512-RGUJQ7bX2cRiaKulaSnpXuZ4sY9KUD5vyUZDynB9UCalZXsCDVVa/EQGbAS4yMU1zEWcWOKfdi2ziAc6MnOB9Q==}
+  '@module-federation/manifest@2.9.4':
+    resolution: {integrity: sha512-FdyFa0YSL8a25dhA73/FjKaPSnbbNZMmtZGt7ffYhUr/9qsR2vUEQoba0pLYQSDRvGfcxzz58nUsO/YteAMl+g==}
 
-  '@module-federation/node@2.7.55':
-    resolution: {integrity: sha512-4llUvJf4XZuOWFDdza8eaq4BA1h12dhSE1zzTj0klKgt6iXCXOxC0TTAClPXSTEHokJQ0wXolLJrmZ56kVHHOA==}
+  '@module-federation/node@2.7.54':
+    resolution: {integrity: sha512-TTo29ZEo9D31E2K3Hlg95K2l/TvmCtvGYfLYSNsDNCX6XbcfRuKquohZ/CsudqdomnQ7xh+XU1leRr5YmhhPzg==}
     peerDependencies:
       webpack: ^5.40.0
     peerDependenciesMeta:
       webpack:
         optional: true
 
-  '@module-federation/rsbuild-plugin@2.9.5':
-    resolution: {integrity: sha512-7mvx5s1zGNW7qIjRSR0zumaFPiW7OfmMrr2N46CQSL54J7WvFIcnXLAsdW4dEfySPoEQfa5lTf/ccadsEP/4fA==}
+  '@module-federation/rsbuild-plugin@2.9.4':
+    resolution: {integrity: sha512-coNfVgk+MW0RW+7wxHa2SlV6tDDm4KNIMoRshUQNoskC1dneXJCX8/HAUeEYylMZTPclUt19iuIvNjihl8Qn3w==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       '@rsbuild/core': ^1.3.21 || ^2.0.0-0
@@ -403,8 +407,8 @@ packages:
       '@rsbuild/core':
         optional: true
 
-  '@module-federation/rspack@2.9.5':
-    resolution: {integrity: sha512-7zV79k+13kg0IvWHNbNaVEgXzs9pCeySzUD+jWVbpqCc/MRKpRhq5QqK1HyVPBKa4MXoN6ka/QP7TTnavTZOhg==}
+  '@module-federation/rspack@2.9.4':
+    resolution: {integrity: sha512-UHMma0QU2jB/PnePSnx/7/SHAlHBWGTUCqGHFNfKBk+fVh9zd7Z7jzi5m6EypXmjk3XkqxFGgbZNpr3qjaT6Og==}
     peerDependencies:
       '@rspack/core': ^0.7.0 || ^1.0.0 || ^2.0.0-0
       typescript: ^4.9.0 || ^5.0.0 || ^6.0.0 || ^7.0.0
@@ -415,23 +419,23 @@ packages:
       vue-tsc:
         optional: true
 
-  '@module-federation/runtime-core@2.9.5':
-    resolution: {integrity: sha512-q/Wu0nfVWvs98VRhtrkqNQumMcMEQiPgN4HtvJvlqqc1pPXEbfq7QC+jLUtszJcHbx9Vct1j4pIINDJUXC0LRQ==}
+  '@module-federation/runtime-core@2.9.4':
+    resolution: {integrity: sha512-i2uEHkJGliwRmjb5ZOzWkA9xzTPwYjPMReqO0ZnIkpp0JuHaE4nDme9vacMnU2P4qRC2xzhGD0/Tb7uGUsUMtg==}
 
-  '@module-federation/runtime-tools@2.9.5':
-    resolution: {integrity: sha512-VrUuFqqKKGI+jrGedRWsEjlWESLm5NZkGQBM8n/ZRWmEhj1DHxauXcM6JzsSNkGIUK9Hkj220ZteY1h6knU78Q==}
+  '@module-federation/runtime-tools@2.9.4':
+    resolution: {integrity: sha512-dnC11AMYl5v4VLs3B6ubbDR64MfDX5LQxgffYDN7Dwha+2dyePwkA1BifIDxXekNahezw/0z184A4oarzki9gg==}
 
-  '@module-federation/runtime@2.9.5':
-    resolution: {integrity: sha512-TcxsyuwfEJ04ePEFQOliGE6N5pngF6zlGe43MgXoR8/DxLSiaMoFze+tTL4MJT5kNZ8V0WyqOPuirck+JXx8/w==}
+  '@module-federation/runtime@2.9.4':
+    resolution: {integrity: sha512-iU5CqFNkmNVZHprp/glbaSn46q4/6PhSlMefrrzCBPMpoTd/pul+d+JbzQVHRtLv4w44SoGS+kFe3x9JF1BGog==}
 
-  '@module-federation/sdk@2.9.5':
-    resolution: {integrity: sha512-tCmUb3uWD6I1NUVlocspj0Skl4WfA4jEUcF2RyybQkUUjRFY9moJaMbN7Y/g0MMivrvuG2zst4qpthP7bHAGpQ==}
+  '@module-federation/sdk@2.9.4':
+    resolution: {integrity: sha512-o7VGOEXtM3ITWrYtFOiaB3y/ssFv6mLs5TBx6QEgwXVzm3URgVgqh1KR1husFa94GTheP4Ei8hq4/B6xMQpT8g==}
 
-  '@module-federation/third-party-dts-extractor@2.9.5':
-    resolution: {integrity: sha512-VHFtNBQUHKxjqtShd6ENul47LjYui7JQssDOoiqK0uldsykNm0iZ3mIYwlUy7TCCQiVwbwTlwH5ZU3JxjfMyZQ==}
+  '@module-federation/third-party-dts-extractor@2.9.4':
+    resolution: {integrity: sha512-eD8jYf7tiF1gg9v503xL4+VKIgza6RmQSQXUlYiFlR25h9JMQY1u6mmLWxJ4zuxYsd0lK51DaCJk7MyRBF3/ww==}
 
-  '@module-federation/webpack-bundler-runtime@2.9.5':
-    resolution: {integrity: sha512-rjebTWm/ue7mqCQWaRlUJdsGHU0fD5JV96eUwl3L+n55c9mA3gprAsAJ5Bmdxcqz+fDTpdb/Hs+W9BedwUx5Fg==}
+  '@module-federation/webpack-bundler-runtime@2.9.4':
+    resolution: {integrity: sha512-EL9XPf2voqB7p/Cb/PiNu+xy1BhL3fXNEMayoNGNE/L7Q/TdZemyVnj3Y1RKUYTm8QXaAcWkVbIgWIsdYiE7xQ==}
 
   '@napi-rs/wasm-runtime@1.2.7':
     resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
@@ -440,8 +444,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
 
-  '@rsbuild/core@2.3.7':
-    resolution: {integrity: sha512-IvJZFEeVGcjeSiSHfMlRxJbyL5+xLGcvkNmD34wmIXo85n0va6b8cnqShmprdUKjvXyzE4dPPB9trRunaUY+mA==}
+  '@rsbuild/core@2.3.6':
+    resolution: {integrity: sha512-IVuWh/0DO6XT8075eCAzxWIcVGA7c4xKggf/VEePq3yXqEiU302n6OVGD7uCxQwPaB4R9ViX4cAqalcQV/sxKQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -738,6 +742,10 @@ packages:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
 
+  consola@3.4.2:
+    resolution: {integrity: sha512-5IKcdX0nnYavi6G7TtOhwkYzyjfJlatbjMjuLSfE2kYT5pMDOilZ4OvMhi637CcDICTmz3wARPoyhqyX1Y+XvA==}
+    engines: {node: ^14.18.0 || >=16.10.0}
+
   encoding@0.1.13:
     resolution: {integrity: sha512-ETBauow1T35Y/WZMkio9jiM0Z5xjHHmJ4XmjZOq1l/dXz3lr2sRn87nJy20RupqSh1F2m3HHPSp8ShIPQJrJ3A==}
 
@@ -904,14 +912,14 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@module-federation/bridge-react-webpack-plugin@2.9.5':
+  '@module-federation/bridge-react-webpack-plugin@2.9.4':
     dependencies:
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/sdk': 2.9.4
 
-  '@module-federation/cli@2.9.5(typescript@7.0.2)':
+  '@module-federation/cli@2.9.4(typescript@7.0.2)':
     dependencies:
-      '@module-federation/dts-plugin': 2.9.5(typescript@7.0.2)
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/dts-plugin': 2.9.4(typescript@7.0.2)
+      '@module-federation/sdk': 2.9.4
       commander: 11.1.0
       jiti: 2.4.2
     transitivePeerDependencies:
@@ -920,12 +928,12 @@ snapshots:
       - utf-8-validate
       - vue-tsc
 
-  '@module-federation/dts-plugin@2.9.5(typescript@7.0.2)':
+  '@module-federation/dts-plugin@2.9.4(typescript@7.0.2)':
     dependencies:
-      '@module-federation/error-codes': 2.9.5
-      '@module-federation/managers': 2.9.5
-      '@module-federation/sdk': 2.9.5
-      '@module-federation/third-party-dts-extractor': 2.9.5
+      '@module-federation/error-codes': 2.9.4
+      '@module-federation/managers': 2.9.4
+      '@module-federation/sdk': 2.9.4
+      '@module-federation/third-party-dts-extractor': 2.9.4
       adm-zip: 0.6.1
       isomorphic-ws: 5.0.0(ws@8.21.3)
       typescript: 7.0.2
@@ -935,19 +943,19 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@module-federation/enhanced@2.9.5(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)':
+  '@module-federation/enhanced@2.9.4(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)':
     dependencies:
-      '@module-federation/bridge-react-webpack-plugin': 2.9.5
-      '@module-federation/cli': 2.9.5(typescript@7.0.2)
-      '@module-federation/dts-plugin': 2.9.5(typescript@7.0.2)
-      '@module-federation/error-codes': 2.9.5
-      '@module-federation/inject-external-runtime-core-plugin': 2.9.5(@module-federation/runtime-tools@2.9.5)
-      '@module-federation/managers': 2.9.5
-      '@module-federation/manifest': 2.9.5(typescript@7.0.2)
-      '@module-federation/rspack': 2.9.5(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)
-      '@module-federation/runtime-tools': 2.9.5
-      '@module-federation/sdk': 2.9.5
-      '@module-federation/webpack-bundler-runtime': 2.9.5
+      '@module-federation/bridge-react-webpack-plugin': 2.9.4
+      '@module-federation/cli': 2.9.4(typescript@7.0.2)
+      '@module-federation/dts-plugin': 2.9.4(typescript@7.0.2)
+      '@module-federation/error-codes': 2.9.4
+      '@module-federation/inject-external-runtime-core-plugin': 2.9.4(@module-federation/runtime-tools@2.9.4)
+      '@module-federation/managers': 2.9.4
+      '@module-federation/manifest': 2.9.4(typescript@7.0.2)
+      '@module-federation/rspack': 2.9.4(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)
+      '@module-federation/runtime-tools': 2.9.4
+      '@module-federation/sdk': 2.9.4
+      '@module-federation/webpack-bundler-runtime': 2.9.4
       schema-utils: 4.5.0
       tapable: 2.3.0
     optionalDependencies:
@@ -957,32 +965,32 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@module-federation/error-codes@2.9.5': {}
+  '@module-federation/error-codes@2.9.4': {}
 
-  '@module-federation/inject-external-runtime-core-plugin@2.9.5(@module-federation/runtime-tools@2.9.5)':
+  '@module-federation/inject-external-runtime-core-plugin@2.9.4(@module-federation/runtime-tools@2.9.4)':
     dependencies:
-      '@module-federation/runtime-tools': 2.9.5
+      '@module-federation/runtime-tools': 2.9.4
 
-  '@module-federation/managers@2.9.5':
+  '@module-federation/managers@2.9.4':
     dependencies:
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/sdk': 2.9.4
 
-  '@module-federation/manifest@2.9.5(typescript@7.0.2)':
+  '@module-federation/manifest@2.9.4(typescript@7.0.2)':
     dependencies:
-      '@module-federation/dts-plugin': 2.9.5(typescript@7.0.2)
-      '@module-federation/managers': 2.9.5
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/dts-plugin': 2.9.4(typescript@7.0.2)
+      '@module-federation/managers': 2.9.4
+      '@module-federation/sdk': 2.9.4
     transitivePeerDependencies:
       - bufferutil
       - typescript
       - utf-8-validate
       - vue-tsc
 
-  '@module-federation/node@2.7.55(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)':
+  '@module-federation/node@2.7.54(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)':
     dependencies:
-      '@module-federation/enhanced': 2.9.5(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)
-      '@module-federation/runtime': 2.9.5
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/enhanced': 2.9.4(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)
+      '@module-federation/runtime': 2.9.4
+      '@module-federation/sdk': 2.9.4
       encoding: 0.1.13
       node-fetch: 2.7.0(encoding@0.1.13)
       tapable: 2.3.0
@@ -993,13 +1001,13 @@ snapshots:
       - utf-8-validate
       - vue-tsc
 
-  '@module-federation/rsbuild-plugin@2.9.5(@rsbuild/core@2.3.7(@module-federation/runtime-tools@2.9.5))(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)':
+  '@module-federation/rsbuild-plugin@2.9.4(@rsbuild/core@2.3.6(@module-federation/runtime-tools@2.9.4))(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)':
     dependencies:
-      '@module-federation/enhanced': 2.9.5(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)
-      '@module-federation/node': 2.7.55(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/enhanced': 2.9.4(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)
+      '@module-federation/node': 2.7.54(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)
+      '@module-federation/sdk': 2.9.4
     optionalDependencies:
-      '@rsbuild/core': 2.3.7(@module-federation/runtime-tools@2.9.5)
+      '@rsbuild/core': 2.3.6(@module-federation/runtime-tools@2.9.4)
     transitivePeerDependencies:
       - '@rspack/core'
       - bufferutil
@@ -1008,47 +1016,47 @@ snapshots:
       - vue-tsc
       - webpack
 
-  '@module-federation/rspack@2.9.5(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24))(typescript@7.0.2)':
+  '@module-federation/rspack@2.9.4(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)':
     dependencies:
-      '@module-federation/bridge-react-webpack-plugin': 2.9.5
-      '@module-federation/dts-plugin': 2.9.5(typescript@7.0.2)
-      '@module-federation/inject-external-runtime-core-plugin': 2.9.5(@module-federation/runtime-tools@2.9.5)
-      '@module-federation/managers': 2.9.5
-      '@module-federation/manifest': 2.9.5(typescript@7.0.2)
-      '@module-federation/runtime-tools': 2.9.5
-      '@module-federation/sdk': 2.9.5
-      '@rspack/core': 2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24)
+      '@module-federation/bridge-react-webpack-plugin': 2.9.4
+      '@module-federation/dts-plugin': 2.9.4(typescript@7.0.2)
+      '@module-federation/inject-external-runtime-core-plugin': 2.9.4(@module-federation/runtime-tools@2.9.4)
+      '@module-federation/managers': 2.9.4
+      '@module-federation/manifest': 2.9.4(typescript@7.0.2)
+      '@module-federation/runtime-tools': 2.9.4
+      '@module-federation/sdk': 2.9.4
+      '@rspack/core': 2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24)
     optionalDependencies:
       typescript: 7.0.2
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@module-federation/runtime-core@2.9.5':
+  '@module-federation/runtime-core@2.9.4':
     dependencies:
-      '@module-federation/error-codes': 2.9.5
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/error-codes': 2.9.4
+      '@module-federation/sdk': 2.9.4
 
-  '@module-federation/runtime-tools@2.9.5':
+  '@module-federation/runtime-tools@2.9.4':
     dependencies:
-      '@module-federation/runtime': 2.9.5
-      '@module-federation/webpack-bundler-runtime': 2.9.5
+      '@module-federation/runtime': 2.9.4
+      '@module-federation/webpack-bundler-runtime': 2.9.4
 
-  '@module-federation/runtime@2.9.5':
+  '@module-federation/runtime@2.9.4':
     dependencies:
-      '@module-federation/error-codes': 2.9.5
-      '@module-federation/runtime-core': 2.9.5
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/error-codes': 2.9.4
+      '@module-federation/runtime-core': 2.9.4
+      '@module-federation/sdk': 2.9.4
 
-  '@module-federation/sdk@2.9.5': {}
+  '@module-federation/sdk@2.9.4': {}
 
-  '@module-federation/third-party-dts-extractor@2.9.5': {}
+  '@module-federation/third-party-dts-extractor@2.9.4': {}
 
-  '@module-federation/webpack-bundler-runtime@2.9.5':
+  '@module-federation/webpack-bundler-runtime@2.9.4':
     dependencies:
-      '@module-federation/error-codes': 2.9.5
-      '@module-federation/runtime': 2.9.5
-      '@module-federation/sdk': 2.9.5
+      '@module-federation/error-codes': 2.9.4
+      '@module-federation/runtime': 2.9.4
+      '@module-federation/sdk': 2.9.4
 
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@2.0.0-beta.4)(@emnapi/runtime@2.0.0-beta.4)':
     dependencies:
@@ -1057,9 +1065,9 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@rsbuild/core@2.3.7(@module-federation/runtime-tools@2.9.5)':
+  '@rsbuild/core@2.3.6(@module-federation/runtime-tools@2.9.4)':
     dependencies:
-      '@rspack/core': 2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24)
+      '@rspack/core': 2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24)
       '@swc/helpers': 0.5.24
     transitivePeerDependencies:
       - '@module-federation/runtime-tools'
@@ -1127,11 +1135,11 @@ snapshots:
       '@rspack/binding-win32-ia32-msvc': 2.3.5
       '@rspack/binding-win32-x64-msvc': 2.3.5
 
-  '@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.24)':
+  '@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24)':
     dependencies:
       '@rspack/binding': 2.3.5
     optionalDependencies:
-      '@module-federation/runtime-tools': 2.9.5
+      '@module-federation/runtime-tools': 2.9.4
       '@swc/helpers': 0.5.24
 
   '@swc/helpers@0.5.24': {}
@@ -1255,6 +1263,8 @@ snapshots:
   commander@11.1.0: {}
 
   commander@15.1.0: {}
+
+  consola@3.4.2: {}
 
   encoding@0.1.13:
     dependencies:

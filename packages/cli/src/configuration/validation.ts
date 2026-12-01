@@ -1,5 +1,5 @@
 import { ArchError } from "@micro-arch/core";
-import type { z } from "zod";
+import { z } from "zod";
 import { archConfigSchema } from "./schema.js";
 import type { ArchConfig } from "./types.js";
 
@@ -19,14 +19,16 @@ function formatIssue(
 }
 
 export function parseConfig(value: unknown): z.output<typeof archConfigSchema> {
-  const result = archConfigSchema.safeParse(value);
+  const result = archConfigSchema.safeParse(value, {
+    error: z.locales.ru().localeError,
+  });
 
   if (!result.success) {
     // Report schema paths and expectations, never dump supplied values or env.
     const details = result.error.issues
       .map((issue) => formatIssue(issue))
       .join("\n");
-    throw new ArchError(`Invalid arch.config.ts:\n${details}`);
+    throw new ArchError(`Ошибки в arch.config.ts:\n${details}`);
   }
 
   return result.data;

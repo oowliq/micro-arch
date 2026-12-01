@@ -38,6 +38,8 @@ test("build produces MF manifest; preview serves existing output and releases po
         );
       } finally {
         const stopped = await stop(p, signal);
+        expect(stopped.out).toContain("Адрес сервера:");
+        expect(stopped.out).not.toContain("Local:");
         if (process.platform !== "win32") {
           expect(stopped.code).toBe(signal === "SIGINT" ? 130 : 143);
         }
@@ -123,7 +125,7 @@ test("configure cannot remove managed federation plugin", async () => {
   try {
     const r = await start(f.root, ["build"]).result();
     expect(r.code).toBe(2);
-    expect(r.err).toContain("federation");
+    expect(r.err).toMatch(/federation|федераци/i);
   } finally {
     await f.close();
   }
@@ -283,7 +285,7 @@ export default {
   try {
     const r = await start(f.root, ["build"]).result();
     expect(r.code).toBe(2);
-    expect(r.err).toContain("federation");
+    expect(r.err).toMatch(/federation|федераци/i);
   } finally {
     await f.close();
   }
@@ -318,7 +320,7 @@ export default {
   try {
     const r = await start(f.root, ["build"]).result();
     expect(r.code).toBe(2);
-    expect(r.err).toContain("federation");
+    expect(r.err).toMatch(/federation|федераци/i);
   } finally {
     await f.close();
   }
@@ -348,5 +350,48 @@ export default {
   } finally {
     await f.close();
     await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("build logs use Russian statuses, file summary and preserve compiler diagnostics", async () => {
+  const project = await fixture(
+    'export default { app: { name: "logging" }, federation: false };',
+  );
+  try {
+    const success = await start(project.root, ["build"]).result();
+    expect(success.code).toBe(0);
+    expect(success.out).toContain("Сборка началась");
+    expect(success.out).toContain("Сборка завершена");
+    expect(success.out).toContain("Файлы сборки");
+    expect(success.out).not.toContain("build started");
+    expect(success.out).not.toContain("\u001b");
+    await writeFile(
+      join(project.root, "src/index.ts"),
+      'const text = "10s "; export const broken = ;',
+    );
+    const failure = await start(project.root, ["build"]).result();
+    expect(failure.code).toBe(1);
+    expect(failure.err).toContain("ОШИБКА");
+    expect(failure.err).toContain("index.ts");
+    expect(failure.err).toContain("broken");
+    expect(failure.err).toContain("10s ");
+    expect(failure.err).not.toContain("10 с");
+  } finally {
+    await project.close();
+  }
+});
+
+test("Rsbuild silent level also suppresses the custom file summary", async () => {
+  const project = await fixture(`export default {
+    app: { name: 'silent' }, federation: false,
+    rsbuild: { configure(config) { config.logLevel = 'silent'; } },
+  };`);
+  try {
+    const result = await start(project.root, ["build"]).result();
+    expect(result.code).toBe(0);
+    expect(result.out).toBe("");
+    expect(result.err).toBe("");
+  } finally {
+    await project.close();
   }
 });

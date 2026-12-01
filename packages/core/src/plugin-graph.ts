@@ -13,11 +13,11 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, ArchPlugin> {
       typeof plugin.setup !== "function"
     ) {
       throw new ArchError(
-        `Invalid plugin metadata / apiVersion: ${plugin?.id}`,
+        `Некорректное описание плагина или apiVersion: ${plugin?.id}`,
       );
     }
     if (pluginsById.has(plugin.id)) {
-      throw new ArchError(`Duplicate plugin: ${plugin.id}`);
+      throw new ArchError(`Повторяющийся плагин: ${plugin.id}`);
     }
     for (const relationship of ["requires", "before", "after"] as const) {
       const references = plugin[relationship];
@@ -26,7 +26,7 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, ArchPlugin> {
         (!Array.isArray(references) ||
           references.some((id) => typeof id !== "string"))
       ) {
-        throw new ArchError(`Invalid ${plugin.id}.${relationship}`);
+        throw new ArchError(`Некорректное поле ${plugin.id}.${relationship}`);
       }
     }
     pluginsById.set(plugin.id, plugin);
@@ -49,7 +49,7 @@ export function resolvePlugins(
     for (const dependencyId of plugin.requires ?? []) {
       if (!pluginsById.has(dependencyId)) {
         throw new ArchError(
-          `${plugin.id} requires missing plugin ${dependencyId}`,
+          `Плагину ${plugin.id} требуется отсутствующий плагин ${dependencyId}`,
         );
       }
       requiredBefore?.add(dependencyId);
@@ -81,7 +81,7 @@ export function resolvePlugins(
         .filter((plugin) => !registeredIds.has(plugin.id))
         .map((plugin) => plugin.id);
       throw new ArchError(
-        `Plugin dependency cycle: ${unresolvedIds.join(" → ")}`,
+        `Циклическая зависимость плагинов: ${unresolvedIds.join(" → ")}`,
       );
     }
     registeredIds.add(nextPlugin.id);
