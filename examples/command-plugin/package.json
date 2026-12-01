@@ -1,0 +1,8 @@
+{
+  "name": "@micro-arch-example/command-plugin",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "micro-arch": "workspace:*"
+  }
+}

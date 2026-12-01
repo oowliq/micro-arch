@@ -13,10 +13,15 @@
     "typecheck": "tsc --noEmit",
     "build:packages": "bun scripts/build-packages.ts",
     "test:browser": "bun test tests/browser",
-    "verify:package": "bun scripts/verify-package.ts"
+    "verify:package": "bun scripts/verify-package.ts",
+    "format": "prettier --write packages scripts tests examples .github *.json *.yaml",
+    "format:check": "prettier --check packages scripts tests examples .github *.json *.yaml",
+    "check": "pnpm build:packages && pnpm typecheck && pnpm format:check && pnpm test && pnpm test:browser && pnpm verify:package"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
-    "@types/bun": "1.4.5"
+    "@types/bun": "1.4.5",
+    "playwright": "1.65.1",
+    "prettier": "3.10.1",
+    "typescript": "7.0.2"
   }
 }

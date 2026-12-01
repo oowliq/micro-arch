@@ -2,30 +2,41 @@
 
 Обновлено: 2026-12-01.
 
-## Выполнено
+## Реализовано
 
-- Пользователь выбрал компактное ядро, плагины и стандартный пресет.
-- Подтверждена ориентация на Module Federation 2.
-- Архитектурный документ прошёл проверку отдельным агентом; уточнено владение полной схемой конфигурации в facade.
-- Пользователь утвердил дизайн MVP.
-- Созданы README.md, AGENTS.md и план реализации.
+Ветка `feat/mvp`, базовая ветка `master`. Monorepo из пяти пакетов: core, cli, rsbuild, federation, пользовательский facade micro-arch.
 
-## Фактическое состояние
+Работают arch.config.ts (объект/async factory), runtime-валидация, plugin graph, команды/aliases/options, lifecycle hooks, cleanup, lazy backend, build/dev/preview, MF2 manifest, пользовательская команда. Добавлены host/remote примеры, CI и проверка tarballs вне workspace.
 
-В проекте только Markdown-документы. Код, workspace, зависимости, тесты и CI ещё не созданы. Git не инициализирован на момент подготовки документов; коммитов нет.
+Исходный дизайн утверждён пользователем. Реализация проходит итоговое независимое ревью; его замечания будут учтены перед завершением.
 
-Документацией подтверждены программные команды Rsbuild и официальный MF2 Rsbuild-плагин. Реальных запусков под Bun и browser smoke пока не было. Никаких заявлений о пройденных программных тестах нет.
+## Фактические проверки
+
+Локально macOS arm64, Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.7, MF Rsbuild plugin 2.9.5:
+
+- Сборка JS/declarations всех пяти пакетов и typecheck проходят.
+- 26 unit/compatibility/integration tests проходят: CLI, config, plugins, lifecycle, env, CORS, native hooks, build/server, SIGINT/SIGTERM и bounded shutdown.
+- Chromium: host загружает remote через manifest/chunks в dev и production preview; 2 browser tests проходят.
+- Package smoke: пять tarballs установлены в чистый проект вне workspace; bin, build, custom env mode и type inference проходят.
+- Prettier check проходит.
+
+## Уточнения при реализации
+
+- Bun предварительно загружает .env, поэтому bin использует `bun --no-env-file`. При прямом запуске JS передавайте этот флаг сами.
+- MF-плагин при cors=false сам включал wildcard. Базовый config использует `cors: { origin: [] }`; пример remote явно разрешает origin host.
+- Нативные hooks проверяются после initConfigs, до открытия портов/компиляции; явные CLI overrides не обходятся отложенными настройками.
+- output.dir ограничен подкаталогом root, чтобы штатная очистка сборки не затрагивала корень проекта.
+- Plugin instances не замораживаются вместе с resolved config.
+- Рабочее окружение изначально не содержало Bun/pnpm: для этой сессии инструменты установлены в `/tmp/micro-arch-tools/node_modules/.bin`. Это временный путь, не зависимость проекта. Для новой сессии нужны обычные Bun/pnpm в PATH.
+
+## Ограничения
+
+- GitHub CI настроен для Ubuntu/macOS, удалённо ещё не запускался. Локально проверена только macOS arm64.
+- Windows и Node.js runtime CLI не поддерживаются в MVP.
+- Два upstream peer warning: optional WASM graph использует @emnapi/core/runtime 2.0.0-beta.4, а @napi-rs/wasm-runtime 1.2.7 объявляет более узкий диапазон. Native macOS arm64 работает; WASM fallback не проверялся.
+- Пакеты не опубликованы; npm scope availability не проверена. Remote не настроен, push не выполнялся.
+- SSR, деплой, multi-project orchestration, сквозной remote HMR и federation type generation не входят в MVP.
 
 ## Следующий шаг
 
-Проверить план docs/superpowers/plans/2026-12-01-micro-arch-mvp.md и выбрать исполнение. Начать с доказательства совместимости Bun/Rsbuild/MF2, затем реализовать ядро и CLI. План пока не выполнен.
-
-## Открытые технические проверки
-
-- Совместимый набор версий Bun, pnpm, TypeScript, Rsbuild и MF2.
-- API запрета автоматической смены порта, остановки серверов, env mode, manifest и отключения генерации federation-типов в выбранных версиях.
-- Упаковка executable и TS declarations; запуск пакетов вне monorepo.
-- Реальная загрузка remote браузером в dev и preview, CORS и asset URLs.
-- Доступность рабочих названий npm-пакетов перед публикацией. Публикация сейчас не требуется.
-
-Изменение runtime на Node.js нельзя делать молча при проблеме совместимости: это изменение утверждённого решения.
+Завершить итоговое ревью и связанные regression fixes. После этого проверить полный `pnpm check`, обновить этот файл и зафиксировать итоговый коммит.

@@ -1,0 +1,13 @@
+{
+  "name": "@micro-arch-example/remote",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "arch dev",
+    "build": "arch build",
+    "preview": "arch preview"
+  },
+  "dependencies": {
+    "micro-arch": "workspace:*"
+  }
+}

@@ -1,0 +1,140 @@
+import { test, expect } from 'bun:test';
+import { join } from 'node:path';
+import { writeFile, readdir, readFile } from 'node:fs/promises';
+import { fixture, start, ready, stop } from './support';
+const config = `export default {app:{name:'fixture'},server:{host:'127.0.0.1',port:31982},federation:{exposes:{'./value':'./src/index.ts'}}};`;
+test('build produces MF manifest; preview serves existing output and releases port', async () => {
+  const f = await fixture(config);
+  try {
+    const build = await start(f.root, ['build']).result();
+    expect(build.code).toBe(0);
+    expect(await Bun.file(join(f.root, 'dist/mf-manifest.json')).exists()).toBe(true);
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+      const p = start(f.root, ['preview']);
+      try {
+        await ready(31982, p);
+        const response = await fetch('http://127.0.0.1:31982/mf-manifest.json', {
+          headers: { Origin: 'https://untrusted.invalid' },
+        });
+        expect(response.ok).toBe(true);
+        expect(response.headers.get('access-control-allow-origin')).not.toBe('*');
+      } finally {
+        expect((await stop(p, signal)).code).toBe(signal === 'SIGINT' ? 130 : 143);
+      }
+    }
+  } finally {
+    await f.close();
+  }
+}, 30000);
+test('preview never builds missing output and dev refuses occupied port', async () => {
+  const f = await fixture(config);
+  try {
+    expect((await start(f.root, ['preview']).result()).code).toBe(1);
+    expect(await Bun.file(join(f.root, 'dist/mf-manifest.json')).exists()).toBe(false);
+    const occupied = Bun.serve({
+      port: 31982,
+      hostname: '127.0.0.1',
+      fetch: () => new Response('occupied'),
+    });
+    try {
+      const p = await start(f.root, ['dev']).result();
+      expect(p.code).toBe(1);
+    } finally {
+      occupied.stop(true);
+    }
+    const p = start(f.root, ['dev']);
+    try {
+      await ready(31982, p);
+      expect((await fetch('http://127.0.0.1:31982/mf-manifest.json')).ok).toBe(true);
+    } finally {
+      expect((await stop(p)).code).toBe(143);
+    }
+  } finally {
+    await f.close();
+  }
+}, 30000);
+test('custom env mode chooses public value without embedding private variables', async () => {
+  const f = await fixture(
+    `export default {app:{name:'env'},federation:false};`,
+    `document.body.textContent=import.meta.env.PUBLIC_MESSAGE;console.log(import.meta.env.SECRET_TOKEN);`,
+  );
+  try {
+    await writeFile(
+      join(f.root, '.env'),
+      'PUBLIC_MESSAGE=base\nSECRET_TOKEN=private-sentinel-937\n',
+    );
+    await writeFile(join(f.root, '.env.staging'), 'PUBLIC_MESSAGE=staging-sentinel-937\n');
+    const r = await start(f.root, ['build', '--mode', 'staging']).result();
+    expect(r.code).toBe(0);
+    const dir = join(f.root, 'dist/static/js');
+    const content = (
+      await Promise.all((await readdir(dir)).map((n) => readFile(join(dir, n), 'utf8')))
+    ).join('');
+    expect(content).toContain('staging-sentinel-937');
+    expect(content).not.toContain('private-sentinel-937');
+  } finally {
+    await f.close();
+  }
+}, 20000);
+test('configure cannot remove managed federation plugin', async () => {
+  const f = await fixture(`export default {app:{name:'x'},rsbuild:{configure(c){c.plugins=[];}}};`);
+  try {
+    const r = await start(f.root, ['build']).result();
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('federation');
+  } finally {
+    await f.close();
+  }
+});
+test('late native hook cannot change explicit CLI port', async () => {
+  const f = await fixture(
+    `export default {app:{name:'x'},federation:false,rsbuild:{configure(c){c.plugins=[{name:'late',setup(api){api.modifyRsbuildConfig(c=>{c.server.port=31984;});}}];}}};`,
+  );
+  try {
+    const p = start(f.root, ['dev', '--port', '31983']);
+    try {
+      const result = await Promise.race([
+        p.result(),
+        Bun.sleep(2000).then(() => ({ code: -1, err: 'still running' })),
+      ]);
+      expect(result.code).toBe(2);
+    } finally {
+      if (p.p.exitCode === null) await stop(p);
+    }
+  } finally {
+    await f.close();
+  }
+}, 10000);
+
+test('duplicate federation plugin and changed root fail before emitting assets', async () => {
+  for (const body of ['c.plugins.push(c.plugins[0])', 'c.root="/tmp/other-root"']) {
+    const f = await fixture(`export default {app:{name:'x'},rsbuild:{configure(c){${body};}}};`);
+    try {
+      const r = await start(f.root, ['build']).result();
+      expect(r.code).toBe(2);
+      expect(await Bun.file(join(f.root, 'dist/index.html')).exists()).toBe(false);
+    } finally {
+      await f.close();
+    }
+  }
+});
+
+test('startup hook failure closes partially started dev server', async () => {
+  const f = await fixture(
+    `export default {app:{name:'broken'},server:{host:'127.0.0.1',port:31985},federation:false,rsbuild:{configure(c){c.plugins=[{name:'broken',setup(api){api.onAfterStartDevServer(()=>{throw new Error('startup failed');});}}];}}};`,
+  );
+  const p = start(f.root, ['dev']);
+  try {
+    const result = await Promise.race([p.result(), Bun.sleep(2000).then(() => ({ code: -1 }))]);
+    expect(result.code).toBe(1);
+    const probe = Bun.serve({
+      port: 31985,
+      hostname: '127.0.0.1',
+      fetch: () => new Response('ok'),
+    });
+    probe.stop(true);
+  } finally {
+    if (p.p.exitCode === null) await stop(p);
+    await f.close();
+  }
+}, 10000);
