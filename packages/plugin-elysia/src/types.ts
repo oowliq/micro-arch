@@ -1,6 +1,11 @@
 import type { Elysia, AnyElysia } from "elysia";
 import type { Logger } from "@micro-arch/core";
 
+export interface BackendProxy {
+  readonly from: string;
+  readonly to: string;
+}
+
 export interface ServerContext {
   readonly command: "dev" | "preview" | "start";
   readonly mode: string;

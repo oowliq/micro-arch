@@ -84,6 +84,7 @@ import { defineConfig } from "@micro-arch/cli";
 export default defineConfig({
   app: { scope: "admin", name: "catalog" },
   server: { port: 3001 },
+  backends: [{ from: "/api", to: "http://localhost:8080" }],
   federation: {
     exposes: { "./mount": "./src/mount.ts" },
     remotes: [
@@ -101,6 +102,7 @@ export default defineConfig({
 - `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` и разрешите origin host через CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
+- `backends`: массив HTTP-прокси `{ from, to }` для dev, preview и standalone production. Например, `/api/users?q=1` → `http://localhost:8080/users?q=1`. Префикс `from` заменяется путём из `to`, не зависит от `basePath`; побеждает самый длинный префикс. Подробности и runtime env — [SERVER.md](docs/SERVER.md#backend-прокси).
 - `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; генерация и скачивание federation-типов отключены в MVP.
 - `shared` задаётся явно. React-плагин встроен в стандартный backend.

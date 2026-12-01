@@ -1,6 +1,6 @@
 # Elysia в Micro Arch
 
-Согласовано в чате: конфигурация только через arch.config.ts; server.configure расширяет Elysia; dev и production обслуживает Elysia; build выпускает серверный entrypoint. Пользовательский server.ts не нужен. Прокси/API будут расширениями, их декларативная схема сейчас не добавляется.
+Согласовано в чате: конфигурация только через arch.config.ts; server.configure расширяет Elysia; dev и production обслуживает Elysia; build выпускает серверный entrypoint. Пользовательский server.ts не нужен. Последующее согласованное расширение добавляет декларативные HTTP-прокси `backends`: [контракт](2026-12-01-backends-design.md). Пользовательские API по-прежнему задаются через `server.configure`.
 
 ## Реализация
 

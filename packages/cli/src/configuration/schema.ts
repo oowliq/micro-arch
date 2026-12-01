@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeBackends } from "@micro-arch/plugin-elysia";
 import type { ServerOptions } from "@micro-arch/plugin-elysia";
 import type { ArchPlugin } from "@micro-arch/core";
 import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
@@ -148,6 +149,22 @@ const basePathSchema = z
 
 export const archConfigSchema = z.strictObject({
   basePath: basePathSchema,
+  backends: z
+    .array(z.strictObject({ from: z.string(), to: z.string() }))
+    .default([])
+    .transform((value, context) => {
+      try {
+        return normalizeBackends(value);
+      } catch (error) {
+        context.issues.push({
+          code: "custom",
+          message:
+            error instanceof Error ? error.message : "Некорректные backends",
+          input: value,
+        });
+        return z.NEVER;
+      }
+    }),
   app: z.strictObject({
     scope: identitySegmentSchema,
     name: identitySegmentSchema,

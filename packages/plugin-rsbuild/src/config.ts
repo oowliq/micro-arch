@@ -1,4 +1,7 @@
-import type { ServerConfiguration } from "@micro-arch/plugin-elysia";
+import type {
+  BackendProxy,
+  ServerConfiguration,
+} from "@micro-arch/plugin-elysia";
 import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
 import type { CommandContext, Registry } from "@micro-arch/core";
 export interface RsbuildOptions {
@@ -9,6 +12,7 @@ export interface RsbuildOptions {
 }
 export interface BuildConfig {
   basePath: string;
+  backends?: readonly BackendProxy[];
   app: { scope: string; name: string; entry: string };
   server: ServerConfiguration;
   output: { dir: string; assetPrefix: string };

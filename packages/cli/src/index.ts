@@ -20,3 +20,4 @@ export {
   type Logger,
   type ArchLogger,
 } from "@micro-arch/core";
+export type { BackendProxy } from "@micro-arch/plugin-elysia";

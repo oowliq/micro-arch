@@ -5,6 +5,8 @@ import {
   type Server,
 } from "node:http";
 import { ArchError } from "@micro-arch/core";
+import { createBackendHandler } from "./backends.js";
+import type { BackendProxy } from "./types.js";
 import { createApplication } from "./application.js";
 import type { ServerConfiguration, ServerContext } from "./types.js";
 
@@ -22,7 +24,9 @@ export async function startDevelopment(
   context: ServerContext,
   bridge: DevelopmentBridge,
   websocketPath: string,
+  backends?: readonly BackendProxy[],
 ) {
+  const proxy = createBackendHandler(backends, context.logger);
   const app = await createApplication(options, context);
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
@@ -122,6 +126,10 @@ export async function startDevelopment(
     app.all(
       "*",
       async ({ request }: { request: Request }) => {
+        const proxied = await proxy(request);
+        if (proxied) {
+          return proxied;
+        }
         const url = new URL(request.url);
         const response = await fetch(
           new Request(`${origin}${url.pathname}${url.search}`, request),

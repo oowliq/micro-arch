@@ -84,7 +84,7 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 Финальный `pnpm check` прошёл на macOS arm64: Bun format, Biome lint, сборка пяти пакетов, typecheck, 61 unit/compatibility/integration tests, 5 Chromium scenarios и установка/сборка/декларации пяти tarballs. Отдельно проверены HMR без перезагрузки документа, перенос dist без исходников/node_modules, runtime env/port, async configure и factory с локальными build-only импортами. Независимое ревью выявило и помогло исправить включение сборщика в production, игнорирование runtime-порта и обработку локальных bindings factory; исходные repro подтверждены исправленными.
 
-Прокси доступны как будущие пользовательские Elysia handlers/plugins, отдельная декларативная схема пока не добавлена. Расширенные CORS-политики задаются Elysia-плагинами; автоматически сохраняются статические headers и строковый allowlist Rsbuild. Нативные addons/вычисляемые импорты и дополнительные файлы требуют проверки поставки. HTTPS через внешний proxy; сквозной remote HMR и multi-project orchestration не заявляются. Windows требует CI и остаётся неподтверждённым. Коммит и push этой работы не выполнялись; исходные незакоммиченные изменения сохранены.
+Позднее добавлены декларативные HTTP-прокси `backends`, см. раздел ниже. Расширенные CORS-политики задаются Elysia-плагинами; автоматически сохраняются статические headers и строковый allowlist Rsbuild. Нативные addons/вычисляемые импорты и дополнительные файлы требуют проверки поставки. HTTPS через внешний proxy; сквозной remote HMR и multi-project orchestration не заявляются. Windows требует CI и остаётся неподтверждённым. Коммит и push этой работы не выполнялись; исходные незакоммиченные изменения сохранены.
 
 Публичный контракт и ограничения: [SERVER.md](SERVER.md).
 
@@ -109,3 +109,13 @@ Host/remote используют async bootstrap и TSX. Host через lazy/Su
 Проверено на macOS arm64: регрессионные config/root browser tests падали до исправления. Новый browser набор проверяет root и /nvbo/layout в dev/preview, отсутствие изменения URL, JS/CSS/dynamic import, соседний префикс и production 404 для missing JS. Существующие cross-origin и same-origin federation и React Fast Refresh проходят. Дополнительная интеграция проверяет native server.base, CDN и HTML override реальной сборкой. Windows CI не запускался. Сквозной remote HMR не заявляется.
 
 Заключительный pnpm check прошёл: 18/18 задач, 64 unit/compatibility/integration tests, 10 Chromium scenarios, format/lint/typecheck, сборка и проверка пяти tarballs. Коммит и push этой работы не выполнялись.
+
+## Backend-прокси
+
+Добавлено верхнеуровневое `backends: [{ from, to }]` с общей реализацией HTTP-прокси в Elysia для dev, preview и самостоятельного production. Префикс from заменяется путём из to, query сохраняется, выбирается самый длинный префикс по границе сегмента. Пути независимы от basePath, пользовательские маршруты имеют приоритет. CLI строго валидирует и нормализует конфиг, standalone повторно проверяет runtime backends. Тип BackendProxy экспортируется CLI и серверным пакетом; Core не менялся.
+
+Передаются сырые тела запросов и ответов, включая сжатые данные, cookies и статусы. Hop-by-hop headers удаляются, redirect не выполняется и не переписывается. Недоступный upstream даёт 502, таймаут — 504 до начала ответа. WebSocket backend не входит в контракт (501); HMR сохраняется отдельно. Подробнее: [SERVER.md](SERVER.md#backend-прокси).
+
+Проверено на macOS arm64: failing config/proxy tests до реализации; реальные dev/preview и перенесённый standalone без исходников с runtime URL из env; приоритет API, boundary paths, raw POST, cookies, redirect, 404, gzip и недоступный upstream. Независимое ревью выявило лишний slash при точном префиксе и потерю Content-Encoding неизвестного кодирования. Оба исправлены с воспроизведёнными RED→GREEN тестами; прокси сохраняет исходные representation bytes и headers через Bun fetch decompress:false.
+
+Заключительный pnpm check после исправлений прошёл: 18/18 задач, 72 unit/compatibility/integration tests, 10 Chromium scenarios, format/lint/typecheck, сборка и проверка пяти tarballs. Windows CI не запускался. Коммит и push не выполнялись.

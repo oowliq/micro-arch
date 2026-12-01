@@ -216,3 +216,27 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
     ).toThrow(/basePath/);
   }
 });
+
+test("backends config defaults, normalizes and freezes proxy mappings", () => {
+  const app = { scope: "test", name: "proxy" };
+  expect(resolveArchConfig({ app }, {}, ctx).backends).toEqual([]);
+  const config = resolveArchConfig(
+    { app, backends: [{ from: "/api/", to: "http://localhost:8080/v1/" }] },
+    {},
+    ctx,
+  );
+  expect(config.backends).toEqual([
+    { from: "/api", to: "http://localhost:8080/v1" },
+  ]);
+  expect(Object.isFrozen(config.backends[0])).toBe(true);
+  for (const backends of [
+    [{ from: "relative", to: "http://localhost" }],
+    [{ from: "/api", to: "http://localhost", typo: true }],
+    [
+      { from: "/api", to: "http://localhost" },
+      { from: "/api/", to: "http://localhost" },
+    ],
+  ]) {
+    expect(() => validateConfig({ app, backends })).toThrow(/backends/);
+  }
+});

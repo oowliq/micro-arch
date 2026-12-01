@@ -177,6 +177,7 @@ async function initializeBackend(context: BuildContext) {
         },
         server,
         normalized.dev.client.path ?? "/rsbuild-hmr",
+        context.config.backends,
       );
       close = async () => {
         try {

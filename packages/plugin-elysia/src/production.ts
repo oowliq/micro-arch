@@ -1,4 +1,6 @@
 import { createArchLogger, ArchError, type Logger } from "@micro-arch/core";
+import { createBackendHandler } from "./backends.js";
+import type { BackendProxy } from "./types.js";
 import { createApplication } from "./application.js";
 import { createAssetHandler } from "./static.js";
 import type { ProductionMetadata, ServerOptions } from "./types.js";
@@ -9,7 +11,10 @@ export interface ProductionOverrides {
   command?: "preview" | "start";
   logger?: Logger;
 }
-type Configuration = { server?: ServerOptions };
+type Configuration = {
+  server?: ServerOptions;
+  backends?: readonly BackendProxy[];
+};
 export type ProductionConfigExport =
   | Configuration
   | ((context: {
@@ -36,15 +41,21 @@ export async function startProduction(
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !host.trim()) {
     throw new ArchError("Некорректный host/port сервера");
   }
+  const proxy = createBackendHandler(input.backends, logger);
   const app = await createApplication(input.server ?? {}, {
     command,
     mode: metadata.mode,
     logger,
   });
   const assets = await createAssetHandler(directory, metadata);
-  app.all("*", ({ request }: { request: Request }) => assets(request), {
-    parse: "none",
-  });
+  app.all(
+    "*",
+    async ({ request }: { request: Request }) =>
+      (await proxy(request)) ?? assets(request),
+    {
+      parse: "none",
+    },
+  );
   try {
     app.listen({ hostname: host, port, reusePort: false });
   } catch (cause) {
