@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "arch dev",
     "build": "arch build",
-    "preview": "arch preview"
+    "preview": "arch preview",
+    "types": "arch types"
   },
   "dependencies": {
     "@micro-arch/cli": "workspace:*",

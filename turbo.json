@@ -16,7 +16,7 @@
       "dependsOn": ["^build"],
       "persistent": true,
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*"]
+      "passThroughEnv": ["PUBLIC_*", "ARCH_TYPES_DISABLED"]
     },
     "//#integration": {
       "dependsOn": [
@@ -57,12 +57,12 @@
     "@micro-arch-example/host#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*"]
+      "passThroughEnv": ["PUBLIC_*", "ARCH_TYPES_DISABLED"]
     },
     "@micro-arch-example/remote#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*"]
+      "passThroughEnv": ["PUBLIC_*", "ARCH_TYPES_DISABLED"]
     }
   }
 }

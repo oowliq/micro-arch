@@ -105,7 +105,7 @@ export default defineConfig({
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `backends`: массив HTTP-прокси `{ from, to }` для dev, preview и standalone production. Например, `/api/users?q=1` → `http://localhost:8080/users?q=1`. Префикс `from` заменяется путём из `to`, не зависит от `basePath`; побеждает самый длинный префикс. Подробности и runtime env — [SERVER.md](docs/SERVER.md#backend-прокси).
 - `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.
-- `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; генерация и скачивание federation-типов отключены в MVP.
+- `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; типы exposes генерируются при наличии `tsconfig.json`, а типы remotes скачиваются автоматически.
 - `shared` задаётся явно. React-плагин встроен в стандартный backend.
 - Допускается async factory `defineConfig(async ({ root, command, mode }) => ({ ... }))`.
 - `preset` — массив Arch-плагинов, полностью заменяющий стандартный набор. Без него подключаются Rsbuild, Elysia и MF (кроме `federation: false`). `preset: []` отключает стандартный набор.
@@ -115,18 +115,52 @@ export default defineConfig({
 
 ## Команды
 
-| Команда               | Назначение                          | Опции                           |
-| --------------------- | ----------------------------------- | ------------------------------- |
-| `arch build`          | Собрать production assets           | `--out-dir`                     |
-| `arch dev`            | Запустить dev server                | `--port`, `--host`              |
-| `arch preview`        | Обслуживать существующую сборку     | `--port`, `--host`, `--out-dir` |
-| `arch help --project` | Показать команды проекта и плагинов | загружает конфигурацию          |
+| Команда               | Назначение                                 | Опции                           |
+| --------------------- | ------------------------------------------ | ------------------------------- |
+| `arch build`          | Собрать production assets                  | `--out-dir`                     |
+| `arch dev`            | Запустить dev server                       | `--port`, `--host`              |
+| `arch preview`        | Обслуживать существующую сборку            | `--port`, `--host`, `--out-dir` |
+| `arch types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)          |
+| `arch help --project` | Показать команды проекта и плагинов        | загружает конфигурацию          |
 
 Общие опции: `--root`, `--config`, `--mode`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `arch <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
 
 `--mode` выбирает `.env.<mode>`: по умолчанию `development` для dev и `production` для остальных команд. Имена `development`/`production` также определяют режим компилятора; пользовательский mode, например `staging`, сохраняет development-компиляцию для dev и production для build/preview.
 
 CLI читает env из root проекта **до импорта `arch.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/arch.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
+
+## Типы микрофронтов
+
+`arch dev` и `arch build` получают декларации remotes в `@mf-types`. Если проект экспортирует `exposes` и содержит `tsconfig.json`, MF генерирует `@mf-types.zip` и `@mf-types.d.ts`, публикует их вместе с assets и указывает в manifest. Для генерации установите TypeScript в проекте. Архивы типов нужно размещать вместе со сборкой remote.
+
+Для entry от корня сайта задайте origin, доступный CLI:
+
+```ts
+federation: {
+  typesOrigin: "https://apps.example.com",
+  remotes: ["@admin/catalog"],
+}
+```
+
+CLI скачает manifest с `https://apps.example.com/admin/catalog/mf-manifest.json`. Браузерный entry останется `/admin/catalog/mf-manifest.json`. Абсолютным entry `typesOrigin` не нужен. Origin не должен содержать путь, query, fragment или учётные данные.
+
+Подключите скачанные декларации в своём `tsconfig.json` (сохраните остальные paths):
+
+```json
+{
+  "compilerOptions": {
+    "paths": { "*": ["./@mf-types/*"] }
+  }
+}
+```
+
+Добавьте `@mf-types/` в `.gitignore`. CLI не редактирует tsconfig. Для прямого импорта `@admin/catalog/Widget` используются декларации из архива; типизация динамического `loadRemote` отдельно не добавляется.
+
+В `.env`, `.env.<mode>` или окружении процесса задайте `ARCH_TYPES_DISABLED=true` (также поддерживается `1`), чтобы отключить автоматическую генерацию **и скачивание** типов. Значения `false`, `0` и пустая строка не отключают. Флаг не публикуется в браузер.
+
+`arch types` вручную получает типы remotes и генерирует свои exposes даже при `ARCH_TYPES_DISABLED=true`. Команда не запускает сборщик/сервер, не создаёт JS/manifest и не очищает `output.dir`; архивы exposes записываются туда же, куда при сборке. Поддерживаются `--root`, `--config`, `--mode`; mode по умолчанию production. При `federation: false` команды нет. Preview и help типов не создают.
+
+Ошибка получения remote-типов в dev/build — предупреждение; `arch types` завершается с ошибкой. Генерация exposes требует корректного TypeScript-проекта. Типы потребителя обновляются при запуске dev/build либо вручную через `arch types`; постоянная синхронизация изменений remote не включена.
 
 ## Удалённые env
 

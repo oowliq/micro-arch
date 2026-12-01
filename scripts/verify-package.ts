@@ -69,6 +69,7 @@ try {
       private: true,
       type: "module",
       dependencies: { ...dependencies, react: "19.3.1", "react-dom": "19.3.1" },
+      devDependencies: { typescript: "7.0.2" },
     }),
   );
   await writeFile(
@@ -243,8 +244,34 @@ export default defineConfig({
     ],
     consumer,
   );
+  await writeFile(
+    join(consumer, "src/contracts.ts"),
+    "export interface Product { name: string; }",
+  );
+  await writeFile(
+    join(consumer, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        target: "ES2022",
+        module: "Preserve",
+        moduleResolution: "Bundler",
+        rootDir: "src",
+        noEmit: true,
+      },
+      include: ["src/contracts.ts"],
+    }),
+  );
+  await writeFile(
+    join(consumer, "arch.config.ts"),
+    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app: {scope:'test',name:'packaged'}, federation: {exposes: {'./contracts':'./src/contracts.ts'}}});",
+  );
+  await command([installedBin, "types"], consumer);
+  assert(
+    await Bun.file(join(consumer, "dist/@mf-types.zip")).exists(),
+    "Установленный CLI должен генерировать federation-типы без сборки",
+  );
   createArchLogger({ scope: "micro-arch / проверка пакетов" }).success(
-    "Проверены 6 архивов: установка, запуск CLI, режим окружения, сборка и декларации типов.",
+    "Проверены 6 архивов: установка, запуск CLI, режим окружения, сборка, arch types и декларации типов.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

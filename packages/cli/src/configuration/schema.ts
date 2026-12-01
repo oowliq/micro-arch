@@ -112,6 +112,31 @@ const remotesSchema = z
   );
 
 export const federationSchema = z.strictObject({
+  typesOrigin: nonEmptyString
+    .refine(
+      (value) => {
+        try {
+          const url = new URL(value);
+
+          return (
+            ["http:", "https:"].includes(url.protocol) &&
+            !url.username &&
+            !url.password &&
+            !url.search &&
+            !url.hash &&
+            (value === url.origin || value === `${url.origin}/`)
+          );
+        } catch {
+          return false;
+        }
+      },
+      {
+        error:
+          "Укажите HTTP(S) origin без пути, учётных данных, query и fragment",
+      },
+    )
+    .transform((value) => new URL(value).origin)
+    .optional(),
   exposes: z.record(z.string().startsWith("./"), nonEmptyString).default({}),
   remotes: remotesSchema.default([]),
   shared: z

@@ -177,3 +177,7 @@ Rsbuild поддерживает программные build/startDevServer/pre
 - CommandDefinition параметризован типом конфигурации для отдельно экспортируемых typed handlers.
 - Bin запускает Bun с --no-env-file: .env и custom mode выбирает CLI до импорта конфига; глобальные help/version обходят env и конфиг.
 - CORS по умолчанию {origin:[]}, чтобы upstream MF-плагин не добавлял wildcard.
+
+## Типы микрофронтов
+
+Последующее расширение включает типы remotes/exposes при dev/build, `ARCH_TYPES_DISABLED` и отдельную команду `arch types`. Относительные entry разрешаются для скачивания через выбранный пользователем `federation.typesOrigin`. Это заменяет первоначальное ограничение MVP без federation-типов. См. [контракт типов](2026-12-01-federation-types-design.md).

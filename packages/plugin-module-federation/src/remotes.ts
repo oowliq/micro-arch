@@ -5,16 +5,23 @@ export function federationContainerName(name: string): string {
   return `arch_${Buffer.from(name, "utf8").toString("hex")}`;
 }
 
+export function resolveFederationRemote(remote: FederationRemote): {
+  name: string;
+  entry: string;
+} {
+  if (typeof remote === "string") {
+    return { name: remote, entry: `/${remote.slice(1)}/mf-manifest.json` };
+  }
+
+  return remote;
+}
+
 export function resolveFederationRemotes(
   remotes: readonly FederationRemote[] = [],
 ): Record<string, string> {
   return Object.fromEntries(
     remotes.map((remote) => {
-      const name = typeof remote === "string" ? remote : remote.name;
-      const entry =
-        typeof remote === "string"
-          ? `/${name.slice(1)}/mf-manifest.json`
-          : remote.entry;
+      const { name, entry } = resolveFederationRemote(remote);
 
       return [name, `${federationContainerName(name)}@${entry}`];
     }),

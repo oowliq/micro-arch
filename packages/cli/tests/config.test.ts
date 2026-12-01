@@ -6,6 +6,35 @@ import { join } from "node:path";
 const root = join(tmpdir(), "arch config root");
 const ctx = { root, command: "build", mode: "production" };
 
+test("typesOrigin accepts only HTTP origins without leaking invalid values", () => {
+  const app = { scope: "test", name: "types" };
+  const config = resolveArchConfig(
+    { app, federation: { typesOrigin: "https://example.com/" } },
+    {},
+    ctx,
+  );
+
+  expect(config.federation).toMatchObject({
+    typesOrigin: "https://example.com",
+  });
+
+  for (const typesOrigin of [
+    "/",
+    "ftp://example.com",
+    "https://example.com/path",
+    "https://example.com?token=private-sentinel",
+    "https://user:private-sentinel@example.com",
+  ]) {
+    try {
+      validateConfig({ app, federation: { typesOrigin } });
+      throw new Error("Expected invalid origin");
+    } catch (error) {
+      expect(String(error)).toContain("federation.typesOrigin");
+      expect(String(error)).not.toContain("private-sentinel");
+    }
+  }
+});
+
 test("config applies defaults and explicit overrides without undefined erasure", () => {
   const c = resolveArchConfig(
     { app: { scope: "test", name: "catalog" }, server: { port: 4000 } },

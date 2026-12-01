@@ -21,6 +21,6 @@ Host регистрирует `/api/health` через `server.configure` в о�
 
 Официальный `@rsbuild/plugin-react` входит в Micro Arch и автоматически подключается backend при build/dev. В проектах нет его зависимости или ручной регистрации; `rsbuild.configure` у remote нужен только для CORS.
 
-`src/index.ts` асинхронно импортирует `bootstrap.tsx`, чтобы shared runtime был готов до рендеринга. Host загружает remote через `React.lazy` и `Suspense`. `remotes.d.ts` описывает контракт вручную: генерация federation-типов по-прежнему отключена.
+`src/index.ts` асинхронно импортирует `bootstrap.tsx`, чтобы shared runtime был готов до рендеринга. Host загружает remote через `React.lazy` и `Suspense`. `tsconfig.json` подключает скачанные типы из `@mf-types`; `remotes.d.ts` оставлен как минимальный контракт для проверки репозитория до первого запуска remote. Полная проверка сгенерированных типов без заглушек есть в интеграционных тестах. После запуска remote выполните `pnpm --filter @micro-arch-example/host types`; для отдельной генерации архива remote — `pnpm --filter @micro-arch-example/remote types`. Автоматическая генерация и скачивание включены в dev/build; отключение — `ARCH_TYPES_DISABLED=true` в `.env`.
 
 Локальный Fast Refresh сохраняет состояние компонента. Сквозное обновление remote внутри открытого host не гарантируется: после изменений remote при необходимости перезагрузите host. SSR не добавлен.
