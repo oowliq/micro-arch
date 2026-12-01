@@ -1,5 +1,6 @@
 # Micro Arch MVP Implementation Plan
 
+> Исторический документ исходного MVP. Актуальная структура из четырёх пакетов, Zod/Commander и инструменты описаны в docs/REFACTOR.md и README.md.
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Реализовать расширяемый CLI Micro Arch с build/dev/preview на Rsbuild и Module Federation 2.
@@ -37,7 +38,7 @@
 - packages/rsbuild/src/{plugin,extension,config,backend,index}.ts и commands/{build,dev,preview}.ts — backend и команды.
 - packages/federation/src/{plugin,config,index}.ts — MF contributor.
 - packages/micro-arch/src/{bin,config,preset,index}.ts — composition root и пользовательский API.
-- packages/*/tests/*.test.ts — unit и contract tests рядом с владельцем.
+- packages/_/tests/_.test.ts — unit и contract tests рядом с владельцем.
 - tests/integration/, tests/fixtures/, examples/{host,remote,command-plugin}/ — интеграция и пользовательские примеры.
 - scripts/{build-packages,verify-package}.ts — сборка и проверка пакетов.
 
@@ -45,7 +46,7 @@ Public exports только через index или явно объявленн�
 
 ## Task 1: Подтвердить совместимость и настроить workspace
 
-**Files:** package.json, pnpm-workspace.yaml, pnpm-lock.yaml, tsconfig.json, .gitignore, packages/*/package.json, packages/*/tsconfig.json, tests/compat/rsbuild-mf.test.ts, scripts/build-packages.ts.
+**Files:** package.json, pnpm-workspace.yaml, pnpm-lock.yaml, tsconfig.json, .gitignore, packages/_/package.json, packages/_/tsconfig.json, tests/compat/rsbuild-mf.test.ts, scripts/build-packages.ts.
 
 **Interfaces:** общий script typecheck; build:packages; Bun test runner. Backend-зависимости устанавливаются в владеющие пакеты. build:packages выпускает JS и declarations без bundling backend.
 
@@ -150,7 +151,7 @@ BuildContext содержит resolved backend sections, root/command/mode, expl
 
 ## Task 9: Упаковка, CI и передача
 
-**Files:** scripts/verify-package.ts, tests/package/consumer/*, .github/workflows/ci.yml, README.md, docs/STATUS.md, package.json, packages/*/package.json.
+**Files:** scripts/verify-package.ts, tests/package/consumer/_, .github/workflows/ci.yml, README.md, docs/STATUS.md, package.json, packages/_/package.json.
 
 **Interfaces:** `pnpm verify:package` пакует все runtime-пакеты, устанавливает их tarballs в чистый temporary project вне workspace, проверяет bin и type imports. Без npm publish и сетевой зависимости от неопубликованных имён scope.
 

@@ -7,21 +7,29 @@
     "bun": "1.4.5"
   },
   "scripts": {
-    "test": "bun test packages tests/compat tests/integration",
-    "test:unit": "bun test packages",
-    "test:integration": "bun test tests/compat tests/integration",
-    "typecheck": "tsc --noEmit",
-    "build:packages": "bun scripts/build-packages.ts",
-    "test:browser": "bun test tests/browser",
-    "verify:package": "bun scripts/verify-package.ts",
-    "format": "prettier --write packages scripts tests examples .github *.json *.yaml",
-    "format:check": "prettier --check packages scripts tests examples .github *.json *.yaml",
-    "check": "pnpm build:packages && pnpm typecheck && pnpm format:check && pnpm test && pnpm test:browser && pnpm verify:package"
+    "build": "turbo run build --filter=\"./packages/*\"",
+    "build:packages": "turbo run build --filter=\"./packages/*\"",
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck workspace-typecheck",
+    "workspace-typecheck": "tsc --noEmit",
+    "test": "turbo run test integration",
+    "test:unit": "turbo run test",
+    "test:integration": "turbo run integration",
+    "integration": "bun test tests/compat tests/integration",
+    "test:browser": "turbo run browser",
+    "browser": "bun test tests/browser",
+    "verify:package": "turbo run package-smoke",
+    "package-smoke": "bun scripts/verify-package.ts",
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
+    "lint": "biome lint . --error-on-warnings",
+    "check": "pnpm format:check && pnpm lint && turbo run build typecheck workspace-typecheck test integration browser package-smoke --filter=\"!@micro-arch-example/*\""
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@types/bun": "1.4.5",
     "playwright": "1.65.1",
-    "prettier": "3.10.1",
+    "turbo": "2.11.13",
     "typescript": "7.0.2"
   }
 }

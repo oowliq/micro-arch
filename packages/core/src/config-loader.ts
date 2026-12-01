@@ -1,5 +1,5 @@
-import { pathToFileURL } from 'node:url';
-import { ArchError } from './errors.js';
+import { pathToFileURL } from "node:url";
+import { ArchError } from "./errors.js";
 export interface ConfigContext {
   root: string;
   command: string;
@@ -13,10 +13,15 @@ export interface ConfigLoader<TInput, TResolved> {
     context: ConfigContext,
   ): TResolved;
 }
-export async function loadConfig<T>(path: string, context: ConfigContext): Promise<T> {
+export async function loadConfig<T>(
+  path: string,
+  context: ConfigContext,
+): Promise<T> {
   try {
     const mod = await import(pathToFileURL(path).href);
-    return typeof mod.default === 'function' ? await mod.default(context) : mod.default;
+    return typeof mod.default === "function"
+      ? await mod.default(context)
+      : mod.default;
   } catch (cause) {
     throw new ArchError(`Cannot load config: ${path}`, 2, { cause });
   }

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": ["tsconfig.json"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "persistent": true,
+      "cache": false,
+      "passThroughEnv": ["PUBLIC_*"]
+    },
+    "//#integration": {
+      "dependsOn": [
+        "@micro-arch/core#build",
+        "@micro-arch/plugin-rsbuild#build",
+        "@micro-arch/plugin-module-federation#build",
+        "@micro-arch/cli#build"
+      ],
+      "cache": false
+    },
+    "//#browser": {
+      "dependsOn": [
+        "@micro-arch/core#build",
+        "@micro-arch/plugin-rsbuild#build",
+        "@micro-arch/plugin-module-federation#build",
+        "@micro-arch/cli#build"
+      ],
+      "cache": false
+    },
+    "//#package-smoke": {
+      "dependsOn": [
+        "@micro-arch/core#build",
+        "@micro-arch/plugin-rsbuild#build",
+        "@micro-arch/plugin-module-federation#build",
+        "@micro-arch/cli#build"
+      ],
+      "cache": false
+    },
+    "//#workspace-typecheck": {
+      "dependsOn": [
+        "@micro-arch/core#build",
+        "@micro-arch/plugin-rsbuild#build",
+        "@micro-arch/plugin-module-federation#build",
+        "@micro-arch/cli#build"
+      ],
+      "cache": false
+    },
+    "@micro-arch-example/host#build": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["PUBLIC_*"]
+    },
+    "@micro-arch-example/remote#build": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["PUBLIC_*"]
+    }
+  }
+}

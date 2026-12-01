@@ -1,0 +1,27 @@
+{
+  "name": "@micro-arch/plugin-rsbuild",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@micro-arch/core": "workspace:*",
+    "@rsbuild/core": "2.3.7"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests"
+  }
+}

@@ -1,6 +1,7 @@
 # Micro Arch: архитектура MVP
 
-Статус: утверждён пользователем 2026-12-01, MVP реализован. Актуальные проверки — в ../../STATUS.md.
+> Исторический документ исходного MVP. Актуальная структура из четырёх пакетов, Zod/Commander и инструменты описаны в docs/REFACTOR.md и README.md.
+> Статус: утверждён пользователем 2026-12-01, MVP реализован. Актуальные проверки — в ../../STATUS.md.
 
 ## Назначение и решения
 
@@ -49,16 +50,16 @@ Core предоставляет generic ConfigLoader<TInput, TResolved> и Sessi
 Пример проектируемого API, не существующий код:
 
 ```ts
-import { defineConfig } from 'micro-arch';
-import { diagnostics } from './tools/diagnostics';
+import { defineConfig } from "micro-arch";
+import { diagnostics } from "./tools/diagnostics";
 
 export default defineConfig({
-  app: { name: 'catalog', entry: './src/index.ts' },
-  server: { port: 3001, host: 'localhost' },
-  output: { dir: 'dist', assetPrefix: 'auto' },
+  app: { name: "catalog", entry: "./src/index.ts" },
+  server: { port: 3001, host: "localhost" },
+  output: { dir: "dist", assetPrefix: "auto" },
   federation: {
-    exposes: { './mount': './src/mount.ts' },
-    remotes: { account: 'account@http://localhost:3002/mf-manifest.json' },
+    exposes: { "./mount": "./src/mount.ts" },
+    remotes: { account: "account@http://localhost:3002/mf-manifest.json" },
     shared: {},
   },
   plugins: [diagnostics({ verbose: true })],
@@ -87,15 +88,15 @@ mode по умолчанию development для dev и production для build/p
 
 ```ts
 export default definePlugin({
-  id: 'acme:diagnostics',
+  id: "acme:diagnostics",
   apiVersion: 1,
   requires: [],
   setup(api) {
     api.commands.register({
-      name: 'diagnostics',
-      description: 'Проверить настройки проекта',
-      options: { verbose: { type: 'boolean', default: false } },
-      load: () => import('./command'),
+      name: "diagnostics",
+      description: "Проверить настройки проекта",
+      options: { verbose: { type: "boolean", default: false } },
+      load: () => import("./command"),
     });
   },
 });
@@ -157,12 +158,12 @@ preview: обслуживает уже собранный output.dir; не за�
 ## Источники
 
 Проверено через Context7 2026-12-01:
+
 - Rsbuild JavaScript API: https://github.com/web-infra-dev/rsbuild/blob/main/website/docs/en/api/javascript-api/core.mdx
 - Rsbuild instance API: https://github.com/web-infra-dev/rsbuild/blob/main/website/docs/en/api/javascript-api/instance.mdx
 - Официальная MF/Rsbuild integration: https://github.com/module-federation/core/blob/main/apps/website-new/docs/en/integrations/build-tool/rsbuild.mdx
 
 Rsbuild поддерживает программные build/startDevServer/preview. MF предоставляет pluginModuleFederation из @module-federation/rsbuild-plugin. Проверен набор Bun 1.4.5 / Rsbuild 2.3.7 / MF Rsbuild plugin 2.9.5 на macOS arm64: build/dev/preview, Chromium host/remote, tarballs вне workspace. Удалённый CI не запускался.
-
 
 ## Уточнения проверенной реализации
 

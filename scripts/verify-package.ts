@@ -1,98 +1,193 @@
-import { mkdtemp, readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
-import assert from 'node:assert/strict';
+import {
+  mkdtemp,
+  readFile,
+  writeFile,
+  mkdir,
+  rm,
+  readdir,
+} from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
 const repo = process.cwd();
-const temp = await mkdtemp(join(tmpdir(), 'arch-package-'));
+const temp = await mkdtemp(join(tmpdir(), "arch package "));
 async function command(args: string[], cwd: string) {
-  const p = Bun.spawn(args, { cwd, stdout: 'pipe', stderr: 'pipe' });
+  const p = Bun.spawn(args, { cwd, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([
     new Response(p.stdout).text(),
     new Response(p.stderr).text(),
     p.exited,
   ]);
-  if (code) throw new Error(`${args.join(' ')} failed (${code})\n${out}\n${err}`);
+  if (code) {
+    throw new Error(`${args.join(" ")} failed (${code})\n${out}\n${err}`);
+  }
   return out;
 }
 try {
-  const packed = join(temp, 'packed');
-  const consumer = join(temp, 'consumer');
+  const packed = join(temp, "packed");
+  const consumer = join(temp, "consumer");
   await mkdir(packed);
   await mkdir(consumer);
   const dependencies: Record<string, string> = {};
-  for (const name of ['core', 'cli', 'rsbuild', 'federation', 'micro-arch']) {
-    const dir = resolve('packages', name);
-    const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
-    await command(['pnpm', 'pack', '--pack-destination', packed], dir);
+  for (const name of [
+    "core",
+    "plugin-rsbuild",
+    "plugin-module-federation",
+    "cli",
+  ]) {
+    const dir = resolve("packages", name);
+    const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+    await command(["pnpm", "pack", "--pack-destination", packed], dir);
     const filename = (await readdir(packed)).find(
-      (n) => n === pkg.name.replace('@', '').replace('/', '-') + '-' + pkg.version + '.tgz',
+      (n) =>
+        n ===
+        `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`,
     );
     assert(filename, `Missing tarball ${pkg.name}`);
-    dependencies[pkg.name] = 'file:' + join(packed, filename);
+    dependencies[pkg.name] =
+      `file:${join(packed, filename).replaceAll("\\", "/")}`;
   }
   await writeFile(
-    join(consumer, 'package.json'),
+    join(consumer, "package.json"),
     JSON.stringify({
-      name: 'package-smoke',
+      name: "package-smoke",
       private: true,
-      type: 'module',
+      type: "module",
       dependencies,
     }),
   );
   await writeFile(
-    join(consumer, 'pnpm-workspace.yaml'),
-    'overrides:\n' +
+    join(consumer, "pnpm-workspace.yaml"),
+    "overrides:\n" +
       Object.entries(dependencies)
-        .map(([name, path]) => `  ${JSON.stringify(name)}: ${JSON.stringify(path)}`)
-        .join('\n') +
-      '\n',
+        .map(
+          ([name, path]) =>
+            `  ${JSON.stringify(name)}: ${JSON.stringify(path)}`,
+        )
+        .join("\n") +
+      "\n",
   );
-  await command(['pnpm', 'install', '--ignore-scripts'], consumer);
-  const installedBin = join(consumer, 'node_modules/.bin/arch');
-  const help = await command([installedBin, '--help'], consumer);
-  assert(help.includes('preview'));
-  await mkdir(join(consumer, 'src'));
+  await command(["pnpm", "install", "--ignore-scripts"], consumer);
+  const installedBin = join(
+    consumer,
+    "node_modules/.bin",
+    process.platform === "win32" ? "arch.cmd" : "arch",
+  );
+  const help = await command([installedBin, "--help"], consumer);
+  assert(help.includes("preview"));
+  if (process.platform === "win32") {
+    const powershellHelp = await command(
+      [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        join(consumer, "node_modules/.bin/arch.ps1"),
+        "--help",
+      ],
+      consumer,
+    );
+    assert(
+      powershellHelp.includes("preview"),
+      "PowerShell shim must launch Arch",
+    );
+  }
+  await mkdir(join(consumer, "src"));
   await writeFile(
-    join(consumer, 'src/index.ts'),
-    'document.body.textContent=import.meta.env.PUBLIC_TEST;',
+    join(consumer, "src/index.ts"),
+    "document.body.textContent=import.meta.env.PUBLIC_TEST;",
   );
-  await writeFile(join(consumer, '.env'), 'PUBLIC_TEST=base\n');
-  await writeFile(join(consumer, '.env.smoke'), 'PUBLIC_TEST=packed-mode-value\n');
+  await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
-    join(consumer, 'arch.config.ts'),
-    "import {defineConfig} from 'micro-arch';export default defineConfig({app:{name:'packaged'},federation:false});",
+    join(consumer, ".env.smoke"),
+    "PUBLIC_TEST=packed-mode-value\n",
   );
-  await command([installedBin, 'build', '--mode', 'smoke'], consumer);
-  const js = join(consumer, 'dist/static/js');
+  await writeFile(
+    join(consumer, "arch.config.ts"),
+    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app:{name:'packaged'},federation:false});",
+  );
+  await command([installedBin, "build", "--mode", "smoke"], consumer);
+  const js = join(consumer, "dist/static/js");
   const output = (
-    await Promise.all((await readdir(js)).map((n) => readFile(join(js, n), 'utf8')))
-  ).join('');
+    await Promise.all(
+      (await readdir(js)).map((n) => readFile(join(js, n), "utf8")),
+    )
+  ).join("");
   assert(
-    output.includes('packed-mode-value'),
-    'Installed bin must disable Bun automatic env loading',
+    output.includes("packed-mode-value"),
+    "Installed bin must disable Bun automatic env loading",
   );
   await writeFile(
-    join(consumer, 'plugin.ts'),
-    `import {defineConfig,definePlugin,type CommandContext,type ResolvedArchConfig} from 'micro-arch';async function typed(ctx:CommandContext<ResolvedArchConfig>){const port:number=ctx.config.server.port;}definePlugin({id:'separate',apiVersion:1,setup(api){api.commands.register({name:'typed',description:'typed',options:{},load:async()=>({run:typed})});}});export default defineConfig({app:{name:'typed'},plugins:[definePlugin({id:'typed',apiVersion:1,setup(api){api.commands.register({name:'typed',description:'typed',options:{count:{type:'number',default:1}},load:async()=>({run:async(ctx,options)=>{const count:number=options.count;ctx.logger.info(String(count));}})});}})]});`,
+    join(consumer, "plugin.ts"),
+    `
+import {
+  defineConfig,
+  definePlugin,
+  type CommandContext,
+  type ResolvedArchConfig,
+} from "@micro-arch/cli";
+async function typed(ctx: CommandContext<ResolvedArchConfig>) {
+  const port: number = ctx.config.server.port;
+}
+definePlugin({
+  id: "separate",
+  apiVersion: 1,
+  setup(api) {
+    api.commands.register({
+      name: "typed",
+      description: "typed",
+      options: {},
+      load: async () => ({ run: typed }),
+    });
+  },
+});
+export default defineConfig({
+  app: { name: "typed" },
+  plugins: [
+    definePlugin({
+      id: "typed",
+      apiVersion: 1,
+      setup(api) {
+        api.commands.register({
+          name: "typed",
+          description: "typed",
+          options: { count: { type: "number", default: 1 } },
+          load: async () => ({
+            run: async (ctx, options) => {
+              const count: number = options.count;
+              ctx.logger.info(String(count));
+            },
+          }),
+        });
+      },
+    }),
+  ],
+});
+`,
   );
   await command(
     [
-      join(repo, 'node_modules/.bin/tsc'),
-      '--noEmit',
-      '--strict',
-      '--skipLibCheck',
-      '--target',
-      'ES2022',
-      '--module',
-      'Preserve',
-      '--moduleResolution',
-      'Bundler',
-      'plugin.ts',
+      join(
+        repo,
+        "node_modules/.bin",
+        process.platform === "win32" ? "tsc.cmd" : "tsc",
+      ),
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--target",
+      "ES2022",
+      "--module",
+      "Preserve",
+      "--moduleResolution",
+      "Bundler",
+      "plugin.ts",
     ],
     consumer,
   );
   console.log(
-    'Package smoke passed: 5 tarballs, installed bin, custom env mode, build, declarations.',
+    "Package smoke passed: 4 tarballs, installed bin, custom env mode, build, declarations.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

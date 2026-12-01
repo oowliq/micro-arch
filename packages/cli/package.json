@@ -9,13 +9,26 @@
     }
   },
   "files": [
+    "bin",
     "dist"
   ],
   "dependencies": {
-    "@micro-arch/core": "workspace:*"
+    "@micro-arch/core": "workspace:*",
+    "@micro-arch/plugin-rsbuild": "workspace:*",
+    "@micro-arch/plugin-module-federation": "workspace:*",
+    "zod": "4.6.7",
+    "commander": "15.1.0"
   },
   "engines": {
     "bun": ">=1.4.5"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests"
+  },
+  "bin": {
+    "arch": "bin/arch.js"
+  }
 }

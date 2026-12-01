@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "micro-arch": "workspace:*"
+    "@micro-arch/cli": "workspace:*"
   }
 }

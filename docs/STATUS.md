@@ -1,48 +1,59 @@
 # Состояние Micro Arch
 
-Обновлено: 2026-12-01.
+Обновлено: 2026-12-01. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
 ## Реализовано
 
-MVP завершён в локальной ветке `feat/mvp`, базовая ветка `master`. Monorepo: core, cli, rsbuild, federation, пользовательский facade micro-arch.
+MVP: конфигурация объектом или async factory, plugin graph, регистрация команд и aliases, lifecycle hooks, cleanup, lazy backend, build/dev/preview на Rsbuild, Module Federation 2 с manifest. Есть host/remote примеры, сторонняя команда, CI и установка tarballs в отдельный проект.
 
-Работают arch.config.ts (объект/async factory), runtime-валидация, plugin graph, команды/aliases/options, lifecycle hooks, cleanup, lazy backend, build/dev/preview, MF2 manifest и пользовательская команда. Добавлены host/remote примеры, CI и проверка tarballs вне workspace.
+После исходного MVP выполнен рефакторинг по запросу пользователя:
 
-Независимое ревью выполнено. Все замечания воспроизведены и исправлены, отложенных замечаний нет. Итоговый код зафиксирован в `02d4c00`, исходный фундамент — `dae126d`, интеграции и примеры — `7f69a21`.
+- Четыре пакета: `@micro-arch/core`, `@micro-arch/cli`, `@micro-arch/plugin-rsbuild`, `@micro-arch/plugin-module-federation`. Facade объединён с CLI; executable по-прежнему `arch`.
+- Zod проверяет конфигурацию и вложенные параметры shared. Сообщения содержат пути ошибок, без дампа значений.
+- Commander разбирает globals/options и создаёт справку. Arch сохраняет собственные контракты команд, точные имена options, запрет повторов и ленивую загрузку handlers.
+- Core разделён на контракты, граф плагинов, реестр, проверку команд, lifecycle и стек ресурсов. Rsbuild отдельно отображает настройки, применяет contributors/configure и управляет backend.
+- Bun fmt заменил Prettier; Biome используется только для lint. Turborepo заменил ручной скрипт сборки графом задач.
+- Launcher существует до первой сборки: pnpm определяет Bun при создании bin shim даже без dist.
+- Форматирование применяется ко всему репозиторию; длинные строковые fixtures раскрыты в читаемый многострочный код.
 
 ## Фактические проверки
 
-Локально: macOS arm64, Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.7, MF Rsbuild plugin 2.9.5.
+Локальная платформа: macOS arm64. Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.7, MF Rsbuild plugin 2.9.5, Commander 15.1.0, Zod 4.6.7, Turbo 2.11.13, Biome 2.6.9.
 
 - `pnpm install --frozen-lockfile` проходит.
-- Полный `pnpm check` проходит после исправлений ревью.
-- Сборка JS/declarations пяти пакетов, typecheck и Prettier проходят.
-- 33 unit/compatibility/integration tests проходят: CLI, config, plugins, lifecycle, env, CORS, native hooks, build/server, SIGINT/SIGTERM, bounded shutdown, symlink safety, typed handlers и собственные options плагинов.
-- 2 Chromium tests проходят: host загружает remote через manifest/chunks в dev и production preview.
-- Package smoke: пять tarballs установлены в чистый проект вне workspace; bin, build, custom env mode и type inference проходят.
+- `pnpm check` проходит: Bun format check, Biome lint, сборка, typecheck, unit/integration, Chromium и package smoke.
+- 42 unit/compatibility/integration tests на macOS: CLI, config, plugins, lifecycle, env, CORS, native hooks, build/server, SIGINT/SIGTERM, shutdown timeout, symlink safety, typed handlers и plugin options.
+- 2 Chromium tests: host получает remote через manifest/chunks в dev и production preview.
+- Четыре tarballs устанавливаются вне workspace; проверены установленный executable, build, custom env mode и declarations/type inference.
+- Проверены сборка после удаления dist, повторная сборка из кеша Turbo и команда diagnostics через workspace bin.
+- Независимое ревью выявило и помогло исправить обработку options с префиксом `no-` и фильтрацию `PUBLIC_*` в Turbo. Регрессии parser покрыты тестами; разрешённая переменная подтверждена через Turbo dry run.
 
-## Уточнения реализации
+## Инварианты и инструменты
 
-- Bin использует `bun --no-env-file`, чтобы предварительная загрузка env самим Bun не нарушала custom mode. При прямом запуске JS передавайте флаг сами.
-- Базовый CORS — `{ origin: [] }`: иначе upstream MF-плагин при cors=false добавляет wildcard. Remote явно разрешает origin host.
+- Core не импортирует Commander, Zod, Rsbuild или MF. Публичный config принадлежит CLI, backend-типы — плагинам.
+- Bin использует `bun --no-env-file`; прямой запуск JS тоже требует этого флага.
+- Базовый CORS — `{ origin: [] }`; remote явно разрешает origin host.
 - Output проверяется по canonical paths, включая symlink и native overrides. Запрещены внешние каталоги, root и каталог, содержащий source entry.
-- Native config проверяется после initConfigs и в post onBeforeCreateCompiler. Federation регистрирует обязательный plugin и native validator через `protectPlugin`; адаптер Rsbuild не импортирует MF.
-- Публичные configure/contributor contexts не раскрывают registry. Plugin instances не замораживаются вместе с resolved config.
-- Command options неизменяемы и не пересекаются с backend overrides. Generic CommandDefinition поддерживает отдельно экспортируемые typed handlers.
-- Release-age pnpm — 1440 минут. Исключения только для текущих закреплённых версий начального графа зависимостей.
-- Setup actions закреплены commit SHA и проверены по manifests; используют node24.
-- В этой сессии Bun/pnpm установлены в `/tmp/micro-arch-tools/node_modules/.bin`. Это временный путь, не зависимость проекта. Для новой сессии нужны обычные Bun/pnpm в PATH.
+- Native config проверяется после initConfigs и в post onBeforeCreateCompiler. Federation регистрирует обязательный plugin/native validator через `protectPlugin`; Rsbuild не импортирует MF.
+- Публичные configure/contributor contexts не раскрывают registry. Resolved config не замораживает plugin instances.
+- Cleanup выполняется один раз в обратном порядке; исходная ошибка не теряется при ошибках cleanup.
+- Turbo кеширует сборку библиотек, typecheck и unit tests. Integration/browser/package smoke и app dev/build не кешируются. Для app dev/build разрешён passthrough `PUBLIC_*`; дополнительные shell-переменные нужно явно добавить в turbo.json, если они нужны конфигурации.
+- Bun 1.4.5 предоставляет `bun fmt`. У проверенного бинарника нет `bun lint`, поэтому используется Biome с отключённым форматтером.
+- Release-age pnpm — 1440 минут, с точечными исключениями закреплённых версий начального графа.
 
 ## Ограничения
 
-- GitHub CI настроен для Ubuntu/macOS, удалённо ещё не запускался. Локально проверена только macOS arm64.
-- Windows и Node.js runtime CLI не поддерживаются в MVP.
-- Два upstream peer warning: optional WASM graph использует @emnapi/core/runtime 2.0.0-beta.4, а @napi-rs/wasm-runtime 1.2.7 объявляет более узкий диапазон. Native macOS arm64 работает; WASM fallback не проверялся.
-- Пакеты не опубликованы; npm scope availability не проверена. Remote не настроен, push не выполнялся.
+- Windows x64 добавлена как обязательная целевая платформа. CI настроен для Ubuntu/macOS/Windows 2025, но Windows-прогон пока не выполнен. Локально проверена только macOS arm64; CLI под Node.js не поддерживается. На Windows два POSIX-only signal tests пропускаются, остальные проверки остаются включёнными.
+- В upstream остаются два peer warning optional WASM graph для `@emnapi/core/runtime`; native macOS arm64 работает, WASM fallback не проверялся.
+- Пакеты не опубликованы; доступность npm scope не проверена. Remote origin настроен; изменения этой работы не отправлялись.
 - SSR, деплой, multi-project orchestration, сквозной remote HMR и federation type generation не входят в MVP.
 
-## Следующий шаг
+## Контекст следующей сессии
 
-Можно запускать примеры по README. Следующие продуктовые задачи — по запросу пользователя. Автоматически публиковать, push или сливать ветку не нужно. Перед публикацией проверить доступность имён пакетов и выполнить удалённый CI.
+Начинать с README, AGENTS и [REFACTOR.md](REFACTOR.md). Исходные spec/plan и IMPLEMENTATION.md — история MVP; при расхождении пакетных имён и инструментов актуален REFACTOR.md. Не повторять первоначальное проектирование и не публиковать пакеты автоматически.
 
-Принятые при реализации решения сохранены в [IMPLEMENTATION.md](IMPLEMENTATION.md).
+## Подготовка Windows
+
+Добавлены Windows CI, LF через .gitattributes, native temp paths в unit tests, .cmd и PowerShell .ps1 consumer smoke, каталог установки с пробелами и junction для проверки output escape. Проверки остановки различают POSIX signals и принудительное завершение на Windows; обработчики SIGINT/SIGTERM отдельно проверяются через события на всех платформах. Реальный Ctrl+C в Windows-консоли ещё не проверен.
+
+При smoke выявлено, что используемый pnpm воспринимает `%20` в file URL как часть имени файла. Tarball dependencies используют file: пути с нормализованными разделителями без URL-кодирования; установка в каталог с пробелами проверяется явно.

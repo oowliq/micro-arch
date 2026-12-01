@@ -1,0 +1,24 @@
+import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
+import type { CommandContext, Registry } from "@micro-arch/core";
+export interface RsbuildOptions {
+  configure?: (
+    config: RsbuildConfig,
+    context: CommandContext<BuildConfig>,
+  ) => undefined | RsbuildConfig | Promise<undefined | RsbuildConfig>;
+}
+export interface BuildConfig {
+  app: { name: string; entry: string };
+  server: { port: number; host: string };
+  output: { dir: string; assetPrefix: string };
+  rsbuild: RsbuildOptions;
+}
+export interface BuildContext extends CommandContext<BuildConfig> {
+  registry: Registry;
+  overrides: Readonly<Record<string, unknown>>;
+}
+export type { RsbuildConfig };
+
+export type NativeValidator = (configs: Rspack.Configuration[]) => void;
+export interface ContributionContext extends CommandContext<BuildConfig> {
+  protectPlugin(plugin: RsbuildPlugin, validateNative?: NativeValidator): void;
+}

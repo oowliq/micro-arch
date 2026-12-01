@@ -8,6 +8,6 @@
     "preview": "arch preview"
   },
   "dependencies": {
-    "micro-arch": "workspace:*"
+    "@micro-arch/cli": "workspace:*"
   }
 }

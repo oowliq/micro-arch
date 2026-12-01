@@ -1,11 +1,14 @@
-import { defineConfig } from 'micro-arch';
+import { defineConfig } from "@micro-arch/cli";
 export default defineConfig({
-  app: { name: 'remote' },
-  server: { host: '127.0.0.1', port: 3001 },
-  federation: { exposes: { './mount': './src/mount.ts' } },
+  app: { name: "remote" },
+  server: { host: "127.0.0.1", port: 3001 },
+  federation: { exposes: { "./mount": "./src/mount.ts" } },
   rsbuild: {
     configure(config) {
-      config.server!.cors = { origin: ['http://127.0.0.1:3000'] };
+      config.server = {
+        ...config.server,
+        cors: { origin: ["http://127.0.0.1:3000"] },
+      };
     },
   },
 });

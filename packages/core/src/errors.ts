@@ -5,6 +5,6 @@ export class ArchError extends Error {
     options?: ErrorOptions,
   ) {
     super(message, options);
-    this.name = 'ArchError';
+    this.name = "ArchError";
   }
 }

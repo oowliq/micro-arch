@@ -1,1 +1,1 @@
-import('remote/mount').then(({ mount }) => mount(document.body));
+import("remote/mount").then(({ mount }) => mount(document.body));

@@ -1,6 +1,6 @@
-import type { CommandContext } from './session.js';
+import type { CommandContext } from "./session.js";
 export type OptionDefinition = {
-  type: 'string' | 'boolean' | 'number';
+  type: "string" | "boolean" | "number";
   description?: string;
   required?: boolean;
   default?: string | boolean | number;
@@ -10,9 +10,10 @@ type Value<T extends OptionDefinition> = {
   string: string;
   number: number;
   boolean: boolean;
-}[T['type']];
+}[T["type"]];
 export type Options<D extends OptionDefinitions> = {
-  readonly [K in keyof D]: D[K] extends { required: true } | { default: unknown }
+  readonly [K in keyof D]: D[K] extends
+    { required: true } | { default: unknown }
     ? Value<D[K]>
     : Value<D[K]> | undefined;
 };
@@ -20,19 +21,24 @@ export type CommandHandler<T = unknown> = (
   ctx: CommandContext<T>,
   options: Readonly<Record<string, unknown>>,
 ) => Promise<void>;
-export interface CommandDefinition<D extends OptionDefinitions = OptionDefinitions, T = unknown> {
+export interface CommandDefinition<
+  D extends OptionDefinitions = OptionDefinitions,
+  T = unknown,
+> {
   name: string;
   aliases?: readonly string[];
   description: string;
   options: D;
-  load: () => Promise<{ run: (ctx: CommandContext<T>, options: Options<D>) => Promise<void> }>;
+  load: () => Promise<{
+    run: (ctx: CommandContext<T>, options: Options<D>) => Promise<void>;
+  }>;
 }
 export const globalFlags = new Set([
-  'root',
-  'config',
-  'mode',
-  'help',
-  'version',
-  'debug',
-  'project',
+  "root",
+  "config",
+  "mode",
+  "help",
+  "version",
+  "debug",
+  "project",
 ]);

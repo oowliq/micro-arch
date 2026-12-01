@@ -1,6 +1,7 @@
 # MVP implementation record
 
-Date: 2026-12-01. Branch: feat/mvp. Final implementation commit: 02d4c00.
+> Исторический документ исходного MVP. Актуальная структура из четырёх пакетов, Zod/Commander и инструменты описаны в docs/REFACTOR.md и README.md.
+> Date: 2026-12-01. Branch: feat/mvp. Final implementation commit: 02d4c00.
 
 Native implementation and independent final review. All review findings reproduced and fixed; no deferred findings. Full pnpm check passes (33 unit/integration tests, 2 Chromium tests, external package installation). See STATUS.md for current limitations.
 
