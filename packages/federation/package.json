@@ -1,0 +1,23 @@
+{
+  "name": "@micro-arch/federation",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@micro-arch/core": "workspace:*",
+    "@micro-arch/rsbuild": "workspace:*",
+    "@module-federation/rsbuild-plugin": "2.9.5"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@micro-arch/core",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {},
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "license": "UNLICENSED"
+}

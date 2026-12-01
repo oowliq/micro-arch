@@ -1,0 +1,3 @@
+export interface ExtensionPoint<T, C = unknown> { readonly id: string; readonly __type?: (value: T, context: C) => T }
+export const extensionPoint = <T, C = unknown>(id: string): ExtensionPoint<T, C> => ({ id });
+export type Contributor<T, C> = (value: T, context: C) => T | Promise<T>;

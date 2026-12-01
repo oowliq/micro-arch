@@ -1,0 +1,22 @@
+{
+  "name": "micro-arch-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "bun": "1.4.5"
+  },
+  "scripts": {
+    "test": "bun test packages tests/compat tests/integration",
+    "test:unit": "bun test packages",
+    "test:integration": "bun test tests/compat tests/integration",
+    "typecheck": "tsc --noEmit",
+    "build:packages": "bun scripts/build-packages.ts",
+    "test:browser": "bun test tests/browser",
+    "verify:package": "bun scripts/verify-package.ts"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "@types/bun": "1.4.5"
+  }
+}
