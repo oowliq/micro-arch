@@ -1,10 +1,10 @@
-# Elysia в Micro Arch
+# Elysia в Micro Chef
 
-Согласовано в чате: конфигурация только через arch.config.ts; server.configure расширяет Elysia; dev и production обслуживает Elysia; build выпускает серверный entrypoint. Пользовательский server.ts не нужен. Последующее согласованное расширение добавляет декларативные HTTP-прокси `backends`: [контракт](2026-12-01-backends-design.md). Пользовательские API по-прежнему задаются через `server.configure`.
+Согласовано в чате: конфигурация только через chef.config.ts; server.configure расширяет Elysia; dev и production обслуживает Elysia; build выпускает серверный entrypoint. Пользовательский server.ts не нужен. Последующее согласованное расширение добавляет декларативные HTTP-прокси `backends`: [контракт](2026-12-01-backends-design.md). Пользовательские API по-прежнему задаются через `server.configure`.
 
 ## Реализация
 
-Общий серверный контракт принадлежит @micro-arch/server. @micro-arch/plugin-elysia реализует ArchPlugin и регистрирует ServerProvider, владеет Elysia lifecycle, типом server.configure, production runtime и упаковкой. Core независим от HTTP/backend. Rsbuild остаётся владельцем компиляции и MF2, использует общий контракт без зависимости от Elysia. Стандартный пресет включает createElysiaPlugin(); пользовательский preset полностью заменяет набор, plugins дополняет его; детали — в 2026-12-01-server-plugin-design.md.
+Общий серверный контракт принадлежит @micro-chef/server. @micro-chef/plugin-elysia реализует ChefPlugin и регистрирует ServerProvider, владеет Elysia lifecycle, типом server.configure, production runtime и упаковкой. Core независим от HTTP/backend. Rsbuild остаётся владельцем компиляции и MF2, использует общий контракт без зависимости от Elysia. Стандартный пресет включает createElysiaPlugin(); пользовательский preset полностью заменяет набор, plugins дополняет его; детали — в 2026-12-01-server-plugin-design.md.
 
 Dev: нативный Elysia под Bun, внутренний node:http на loopback с middleware Rsbuild и подключённым WebSocket. HTTP/HMR проходят через публичный порт Elysia. Это мост между Node HTTP middleware и Web Request/Response; внутренний порт динамический, публичный — строгий. Пользовательские маршруты имеют приоритет перед fallback фронта.
 
@@ -12,7 +12,7 @@ Production: dist сохраняет frontend assets; dist/server/index.js сод
 
 Preview импортирует готовый серверный entrypoint, применяет явные host/port overrides и не создаёт Rsbuild. Прямой запуск: bun --no-env-file dist/server/index.js. CLI владеет сигналами в preview; самостоятельный entrypoint — своими сигналами.
 
-server.configure(app, context) допускает sync/async, возврат расширенного Elysia или void. Контекст: command, mode, logger. Функция регистрирует маршруты/плагины; listen/stop принадлежат Arch.
+server.configure(app, context) допускает sync/async, возврат расширенного Elysia или void. Контекст: command, mode, logger. Функция регистрирует маршруты/плагины; listen/stop принадлежат Chef.
 
 ## Проверки
 

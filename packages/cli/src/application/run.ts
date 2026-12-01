@@ -1,16 +1,16 @@
 import { resolve } from "node:path";
 import {
-  ArchError,
-  createArchLogger,
+  ChefError,
+  createChefLogger,
   createRegistry,
   createSession,
   loadConfig,
   resolvePlugins,
-  type ArchPlugin,
+  type ChefPlugin,
   type ConfigContext,
   type Registry,
   type Logger,
-} from "@micro-arch/core";
+} from "@micro-chef/core";
 import { bootstrap } from "./bootstrap";
 import { parseCommandOptions } from "./options";
 import { globalHelp, projectHelp, commandHelp } from "./help";
@@ -29,12 +29,12 @@ export interface CliServices<
     overrides: Readonly<Record<string, unknown>>,
     context: ConfigContext,
   ): Configuration;
-  preset(input: Input): readonly ArchPlugin[];
+  preset(input: Input): readonly ChefPlugin[];
   logger?: Logger;
 }
 
 function setupPlugins(
-  plugins: readonly ArchPlugin[],
+  plugins: readonly ChefPlugin[],
   registry: Registry,
 ): void {
   for (const plugin of resolvePlugins(plugins)) {
@@ -47,14 +47,14 @@ function setupPlugins(
         "then" in returned &&
         typeof returned.then === "function"
       ) {
-        throw new ArchError("setup должен выполняться синхронно");
+        throw new ChefError("setup должен выполняться синхронно");
       }
     } catch (cause) {
-      if (cause instanceof ArchError) {
+      if (cause instanceof ChefError) {
         throw cause;
       }
 
-      throw new ArchError(`Не удалось настроить плагин: ${plugin.id}`, 2, {
+      throw new ChefError(`Не удалось настроить плагин: ${plugin.id}`, 2, {
         cause,
       });
     }
@@ -70,7 +70,7 @@ export async function runCli<
   argv: readonly string[],
   services: CliServices<Input, Configuration>,
 ): Promise<number> {
-  let logger = services.logger ?? createArchLogger();
+  let logger = services.logger ?? createChefLogger();
   let debug = false;
   let signals: ReturnType<typeof installSignals> | undefined;
   const environment = createEnvironment();
@@ -78,7 +78,7 @@ export async function runCli<
   try {
     const { globals, command, args } = bootstrap(argv);
     debug = globals.debug ?? false;
-    logger = services.logger ?? createArchLogger({ debug });
+    logger = services.logger ?? createChefLogger({ debug });
     const writeOutput = (logger.raw ?? logger.info).bind(logger);
 
     if (globals.version) {
@@ -89,7 +89,7 @@ export async function runCli<
 
     if (!command) {
       if (args.length) {
-        throw new ArchError("Укажите команду");
+        throw new ChefError("Укажите команду");
       }
 
       writeOutput(globalHelp);
@@ -107,7 +107,7 @@ export async function runCli<
 
     const context = {
       root,
-      configFile: resolve(root, globals.config ?? "arch.config.ts"),
+      configFile: resolve(root, globals.config ?? "chef.config.ts"),
       command,
       mode: globals.mode ?? (command === "dev" ? "development" : "production"),
     };
@@ -132,7 +132,7 @@ export async function runCli<
 
     if (command === "help" && globals.project) {
       if (args.length) {
-        throw new ArchError("Лишний аргумент команды справки");
+        throw new ChefError("Лишний аргумент команды справки");
       }
 
       writeOutput(projectHelp(registry.commands.values()));
@@ -143,7 +143,7 @@ export async function runCli<
     const registered = registry.commands.get(command);
 
     if (!registered) {
-      throw new ArchError(`Неизвестная команда: ${command}`);
+      throw new ChefError(`Неизвестная команда: ${command}`);
     }
 
     if (globals.help) {
@@ -153,7 +153,7 @@ export async function runCli<
     }
 
     const options = parseCommandOptions(args, registered.definition.options);
-    const overrides = registered.owner === "arch:rsbuild" ? options : {};
+    const overrides = registered.owner === "chef:rsbuild" ? options : {};
     const config = services.resolve(input, overrides, context);
     const session = createSession({
       ...context,
@@ -179,7 +179,7 @@ export async function runCli<
     }
 
     logger.error(
-      error instanceof ArchError
+      error instanceof ChefError
         ? error.message
         : `Не удалось выполнить команду: ${error instanceof Error ? error.message : String(error)}`,
     );
@@ -192,7 +192,7 @@ export async function runCli<
       }
     }
 
-    return error instanceof ArchError ? error.exitCode : 1;
+    return error instanceof ChefError ? error.exitCode : 1;
   } finally {
     environment.dispose();
     signals?.dispose();

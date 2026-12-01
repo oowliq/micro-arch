@@ -8,7 +8,7 @@ test("Rsbuild has no dependency or source import on Elysia", async () => {
     await readFile(join(root, "package.json"), "utf8"),
   );
 
-  expect(manifest.dependencies).not.toHaveProperty("@micro-arch/plugin-elysia");
+  expect(manifest.dependencies).not.toHaveProperty("@micro-chef/plugin-elysia");
   const source = join(root, "src");
 
   for (const file of await readdir(source, { recursive: true })) {

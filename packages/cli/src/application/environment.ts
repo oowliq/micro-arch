@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "dotenv";
 import { expand } from "dotenv-expand";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 
 /** Read local files without changing the environment until all files succeed. */
 export async function loadEnvironment(
@@ -10,7 +10,7 @@ export async function loadEnvironment(
   mode: string,
 ): Promise<Record<string, string>> {
   if (mode === "local") {
-    throw new ArchError('Режим "local" зарезервирован для файлов .env.local');
+    throw new ChefError('Режим "local" зарезервирован для файлов .env.local');
   }
 
   const parsed: Record<string, string> = {};
@@ -35,7 +35,7 @@ export async function loadEnvironment(
         continue;
       }
 
-      throw new ArchError(`Не удалось прочитать файл окружения: ${path}`, 2, {
+      throw new ChefError(`Не удалось прочитать файл окружения: ${path}`, 2, {
         cause,
       });
     }

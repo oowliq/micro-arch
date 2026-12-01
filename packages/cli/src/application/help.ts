@@ -1,12 +1,12 @@
 import { localizeHelp } from "./localization";
 import { Command } from "commander";
-import type { CommandDefinition } from "@micro-arch/core";
+import type { CommandDefinition } from "@micro-chef/core";
 import { createCommandParser } from "./options";
 
 function createHelpProgram(): Command {
-  return new Command("arch")
+  return new Command("chef")
     .helpOption("-h, --help", "Показать справку")
-    .description("Micro Arch — инструменты для микрофронтендов")
+    .description("Micro Chef — инструменты для микрофронтендов")
     .option("--root <каталог>", "Корневой каталог проекта")
     .option("--config <файл>", "Файл конфигурации относительно root")
     .option("--mode <имя>", "Режим окружения")
@@ -15,7 +15,7 @@ function createHelpProgram(): Command {
     .option("-v, --version", "Показать версию")
     .addHelpText(
       "after",
-      "\nКоманды плагинов: arch help --project (исполняет конфигурацию проекта).\nПосле изменения конфигурации перезапустите Arch.",
+      "\nКоманды плагинов: chef help --project (исполняет конфигурацию проекта).\nПосле изменения конфигурации перезапустите Chef.",
     );
 }
 
@@ -35,7 +35,7 @@ export function projectHelp(
 
 export function commandHelp(definition: CommandDefinition): string {
   const help = createCommandParser(definition.options)
-    .name(`arch ${definition.name}`)
+    .name(`chef ${definition.name}`)
     .description(definition.description)
     .addHelpText(
       "after",

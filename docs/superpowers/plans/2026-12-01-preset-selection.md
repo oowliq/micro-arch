@@ -4,7 +4,7 @@
 
 - [x] Добавить падающие проверки preset/default/empty/removed serverPlugin.
 - [x] Ввести ограниченный ExtensionExecutor после setup, сделать createRsbuildPlugin() самостоятельной фабрикой; проверить отсутствие утечки registry и CLI overrides.
-- [x] Реализовать ArchPreset, createDefaultPreset/resolveProjectPlugins, schema и AST-проекцию.
+- [x] Реализовать ChefPreset, createDefaultPreset/resolveProjectPlugins, schema и AST-проекцию.
 - [x] Проверить общий plugin graph, lazy команды, явный сервер через preset и отдельный plugins, standalone и упаковку.
 - [x] Выполнить code-simplifier, независимое ревью и полный pnpm check; обновить документы/STATUS и финальный diff.
 

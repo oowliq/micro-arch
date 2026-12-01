@@ -5,9 +5,9 @@ import { join } from "node:path";
 import {
   createRegistry,
   createSession,
-  createArchLogger,
-} from "@micro-arch/core";
-import { serverProviderPoint, type ServerProvider } from "@micro-arch/server";
+  createChefLogger,
+} from "@micro-chef/core";
+import { serverProviderPoint, type ServerProvider } from "@micro-chef/server";
 import { run as build } from "../src/commands/build";
 import { run as dev } from "../src/commands/dev";
 import { run as preview } from "../src/commands/preview";
@@ -15,7 +15,7 @@ import type { BuildConfig } from "../src/config";
 
 // Real Rsbuild compiles the fixture; the custom provider owns server operations.
 test("Rsbuild delegates build, dev and preview to a replacement provider", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch-provider-"));
+  const root = await mkdtemp(join(tmpdir(), "chef-provider-"));
   const calls: string[] = [];
 
   try {
@@ -114,7 +114,7 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
         config,
         registry,
         signal: controller.signal,
-        logger: createArchLogger({ stdout() {}, stderr() {} }),
+        logger: createChefLogger({ stdout() {}, stderr() {} }),
       });
       const run = { build, dev, preview }[command];
 

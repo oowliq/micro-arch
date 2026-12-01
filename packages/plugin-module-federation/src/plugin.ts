@@ -1,16 +1,16 @@
-import { ArchError, definePlugin } from "@micro-arch/core";
+import { ChefError, definePlugin } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
   type BuildConfig,
-} from "@micro-arch/plugin-rsbuild";
+} from "@micro-chef/plugin-rsbuild";
 import { federationContainerName, resolveFederationRemotes } from "./remotes";
 import type { FederationOptions } from "./config";
 
 export function createFederationPlugin(options: FederationOptions) {
   return definePlugin({
-    id: "arch:federation",
+    id: "chef:federation",
     apiVersion: 1,
-    requires: ["arch:rsbuild"],
+    requires: ["chef:rsbuild"],
 
     setup(api) {
       api.commands.register<Record<string, never>, BuildConfig>({
@@ -49,7 +49,7 @@ export function createFederationPlugin(options: FederationOptions) {
                 },
                 consumeTypes: false,
               },
-          // Arch owns type downloads; the separate MF websocket broker is unnecessary.
+          // Chef owns type downloads; the separate MF websocket broker is unnecessary.
           dev: false,
         });
 
@@ -68,7 +68,7 @@ export function createFederationPlugin(options: FederationOptions) {
               federation.length !== 1 ||
               native.output?.uniqueName !== applicationName
             ) {
-              throw new ArchError(
+              throw new ChefError(
                 "Нативный плагин удалил, продублировал или переименовал управляемую федерацию",
               );
             }
@@ -76,7 +76,7 @@ export function createFederationPlugin(options: FederationOptions) {
         });
 
         const typeConsumer: typeof plugin = {
-          name: "arch:federation-types",
+          name: "chef:federation-types",
           setup(api) {
             if (typesDisabled) {
               return;
@@ -91,7 +91,7 @@ export function createFederationPlugin(options: FederationOptions) {
               } catch (error) {
                 ctx.signal.throwIfAborted();
                 api.logger.warn(
-                  error instanceof ArchError
+                  error instanceof ChefError
                     ? error.message
                     : "Не удалось получить типы микрофронтов",
                 );

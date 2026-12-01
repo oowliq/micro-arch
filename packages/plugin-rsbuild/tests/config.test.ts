@@ -1,10 +1,10 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, expect } from "bun:test";
-import { createRegistry } from "@micro-arch/core";
+import { createRegistry } from "@micro-chef/core";
 import { composeConfig } from "../src/backend";
 
-const root = join(tmpdir(), "arch backend root");
+const root = join(tmpdir(), "chef backend root");
 const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
   root,
   command: "build",

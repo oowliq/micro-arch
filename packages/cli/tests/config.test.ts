@@ -1,14 +1,14 @@
 import { test, expect } from "bun:test";
-import { resolveArchConfig, validateConfig } from "../src/config";
+import { resolveChefConfig, validateConfig } from "../src/config";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const root = join(tmpdir(), "arch config root");
+const root = join(tmpdir(), "chef config root");
 const ctx = { root, command: "build", mode: "production" };
 
 test("typesOrigin accepts only HTTP origins without leaking invalid values", () => {
   const app = { scope: "test", name: "types" };
-  const config = resolveArchConfig(
+  const config = resolveChefConfig(
     { app, federation: { typesOrigin: "https://example.com/" } },
     {},
     ctx,
@@ -36,7 +36,7 @@ test("typesOrigin accepts only HTTP origins without leaking invalid values", () 
 });
 
 test("config applies defaults and explicit overrides without undefined erasure", () => {
-  const c = resolveArchConfig(
+  const c = resolveChefConfig(
     { app: { scope: "test", name: "catalog" }, server: { port: 4000 } },
     { port: 5000, host: undefined },
     ctx,
@@ -68,7 +68,7 @@ test("config rejects unknown keys, invalid types, names, ports and paths", () =>
   ).toThrow(/server.port/);
 });
 test("federation false and custom output remain explicit", () => {
-  const c = resolveArchConfig(
+  const c = resolveChefConfig(
     {
       app: { scope: "test", name: "x", entry: "./client/main.ts" },
       federation: false,
@@ -128,7 +128,7 @@ test("scoped identity is required even with federation disabled", () => {
 });
 
 test("scoped remotes accept names and explicit entries with a scoped asset base", () => {
-  const configuration = resolveArchConfig(
+  const configuration = resolveChefConfig(
     {
       app: { scope: "admin", name: "mfe" },
       federation: {
@@ -160,7 +160,7 @@ test("scoped remotes accept names and explicit entries with a scoped asset base"
     ],
   });
   expect(
-    resolveArchConfig(
+    resolveChefConfig(
       { app: { scope: "admin", name: "mfe" }, output: { assetPrefix: "auto" } },
       {},
       ctx,
@@ -220,7 +220,7 @@ test("manifest entries require the JSON suffix recognized by federation runtime"
 
 test("basePath defaults to root and normalizes trailing slashes", () => {
   expect(
-    resolveArchConfig({ app: { scope: "test", name: "x" } }, {}, ctx).basePath,
+    resolveChefConfig({ app: { scope: "test", name: "x" } }, {}, ctx).basePath,
   ).toBe("");
 
   for (const [input, expected] of [
@@ -230,7 +230,7 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
     ["/nvbo/layout/", "/nvbo/layout"],
   ]) {
     expect(
-      resolveArchConfig(
+      resolveChefConfig(
         { app: { scope: "test", name: "x" }, basePath: input },
         {},
         ctx,
@@ -259,8 +259,8 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
 test("backends config defaults, normalizes and freezes proxy mappings", () => {
   const app = { scope: "test", name: "proxy" };
 
-  expect(resolveArchConfig({ app }, {}, ctx).backends).toEqual([]);
-  const config = resolveArchConfig(
+  expect(resolveChefConfig({ app }, {}, ctx).backends).toEqual([]);
+  const config = resolveChefConfig(
     { app, backends: [{ from: "/api/", to: "http://localhost:8080/v1/" }] },
     {},
     ctx,

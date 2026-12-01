@@ -2,7 +2,7 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import type { EnvLoaderContext } from "../configuration/environment";
 
 const environmentSchema = z.record(
@@ -16,7 +16,7 @@ const environmentSchema = z.record(
 export async function loadRemoteEnvironment(
   context: EnvLoaderContext,
 ): Promise<Record<string, string> | undefined> {
-  const path = join(context.root, "arch.env.ts");
+  const path = join(context.root, "chef.env.ts");
 
   context.signal.throwIfAborted();
 
@@ -24,14 +24,14 @@ export async function loadRemoteEnvironment(
     const file = await lstat(path);
 
     if (!file.isFile() && !file.isSymbolicLink()) {
-      throw new ArchError("Ожидался файл");
+      throw new ChefError("Ожидался файл");
     }
   } catch (cause) {
     if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") {
       return;
     }
 
-    throw new ArchError(`Не удалось прочитать загрузчик окружения: ${path}`);
+    throw new ChefError(`Не удалось прочитать загрузчик окружения: ${path}`);
   }
 
   let values: unknown;
@@ -40,7 +40,7 @@ export async function loadRemoteEnvironment(
     const module = await import(pathToFileURL(path).href);
 
     if (typeof module.default !== "function") {
-      throw new ArchError("Ожидалась функция загрузки окружения");
+      throw new ChefError("Ожидалась функция загрузки окружения");
     }
 
     context.signal.throwIfAborted();
@@ -48,14 +48,14 @@ export async function loadRemoteEnvironment(
   } catch {
     context.signal.throwIfAborted();
     // User errors can include credentials or response bodies, even in their stack/cause.
-    throw new ArchError(`Не удалось выполнить загрузчик окружения: ${path}`);
+    throw new ChefError(`Не удалось выполнить загрузчик окружения: ${path}`);
   }
 
   context.signal.throwIfAborted();
   try {
     return environmentSchema.parse(values);
   } catch {
-    throw new ArchError(
+    throw new ChefError(
       `Загрузчик ${path} должен вернуть Record<string, string> с непустыми именами без = и NUL, значениями без NUL`,
     );
   }

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { backendsSchema } from "@micro-arch/server";
-import type { ServerOptions } from "@micro-arch/plugin-elysia";
-import type { ArchPlugin } from "@micro-arch/core";
-import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
+import { backendsSchema } from "@micro-chef/server";
+import type { ServerOptions } from "@micro-chef/plugin-elysia";
+import type { ChefPlugin } from "@micro-chef/core";
+import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, {
   error: "Значение не должно быть пустым или состоять из пробелов",
@@ -67,7 +67,7 @@ const remoteEntrySchema = nonEmptyString.refine(
     }
 
     try {
-      const url = new URL(entry, "https://arch.invalid");
+      const url = new URL(entry, "https://chef.invalid");
 
       if (
         !["http:", "https:"].includes(url.protocol) ||
@@ -149,9 +149,9 @@ export const federationSchema = z.strictObject({
 
 // Keep plugin instances intact. Core validates their metadata before setup;
 // cloning or freezing plugin state here would change third-party plugin behavior.
-const pluginSchema = z.custom<ArchPlugin>(
+const pluginSchema = z.custom<ChefPlugin>(
   (value) => typeof value === "object" && value !== null,
-  { error: "Ожидался объект плагина Arch" },
+  { error: "Ожидался объект плагина Chef" },
 );
 
 const configureCallbackSchema = z.custom<
@@ -177,7 +177,7 @@ const basePathSchema = z
   .transform((value) => value.replace(/\/+$/, ""))
   .default("");
 
-export const archConfigSchema = z.strictObject({
+export const chefConfigSchema = z.strictObject({
   basePath: basePathSchema,
   backends: backendsSchema,
   app: z.strictObject({

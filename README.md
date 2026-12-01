@@ -1,12 +1,12 @@
-# Micro Arch
+# Микро Шеф (Micro Chef)
 
-Модульный CLI для микрофронтендов на Rsbuild и Module Federation 2. Проект описывает настройки в `arch.config.ts`; стандартный пресет собирает техническую конфигурацию и предоставляет `arch build`, `arch dev`, `arch preview`. Arch-плагины могут добавлять собственные команды.
+Модульный CLI для микрофронтендов на Rsbuild и Module Federation 2. Проект описывает настройки в `chef.config.ts`; стандартный пресет собирает техническую конфигурацию и предоставляет `chef build`, `chef dev`, `chef preview`. Chef-плагины могут добавлять собственные команды.
 
-MVP реализован. Пакеты ещё не опубликованы; имена `@micro-arch/*` рабочие. Проверенный локально стек: Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.6, MF-плагин 2.9.4, macOS arm64.
+MVP реализован. Пакеты ещё не опубликованы; имена `@micro-chef/*` рабочие. Проверенный локально стек: Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.6, MF-плагин 2.9.4, macOS arm64.
 
 ## Разработка репозитория
 
-Нужны Bun 1.4.5, pnpm 12.25.1 и Node.js 22 (≥22.18), 24 (≥24.11) или ≥26 для pnpm/инструментов (CLI Arch выполняется под Bun).
+Нужны Bun 1.4.5, pnpm 12.25.1 и Node.js 22 (≥22.18), 24 (≥24.11) или ≥26 для pnpm/инструментов (CLI Chef выполняется под Bun).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -23,8 +23,8 @@ pnpm verify:package
 Оба примера можно запустить одним `pnpm dev` через Turborepo. Или в двух терминалах:
 
 ```sh
-pnpm --filter @micro-arch-example/remote dev
-pnpm --filter @micro-arch-example/host dev
+pnpm --filter @micro-chef-example/remote dev
+pnpm --filter @micro-chef-example/host dev
 ```
 
 Откройте `http://127.0.0.1:3000/`: host загрузит модуль remote с порта 3001. Для production preview сначала выполните `build` для обоих примеров, затем `preview` в отдельных терминалах. [Подробнее о примерах](examples/README.md).
@@ -37,14 +37,14 @@ pnpm --filter @micro-arch-example/host dev
 - **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает шесть пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
 - **tsdown 0.23.7** — сборка всех шести пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
 - **TypeScript** — отдельная проверка типов (`tsc --noEmit`).
-- **Zod** — runtime-валидация `arch.config.ts`: ошибки содержат путь поля, а не дамп входных значений.
+- **Zod** — runtime-валидация `chef.config.ts`: ошибки содержат путь поля, а не дамп входных значений.
 - **Commander** — глобальные и командные options, типы значений и справка. Плагины регистрируют команды через независимый контракт Core.
 
-Старый импорт `micro-arch` заменён на `@micro-arch/cli`; `@micro-arch/rsbuild` — на `@micro-arch/plugin-rsbuild`; `@micro-arch/federation` — на `@micro-arch/plugin-module-federation`. Имя executable осталось `arch`.
+Команда CLI — `chef`, конфигурация — `chef.config.ts`, необязательный загрузчик окружения — `chef.env.ts`. Публичный API импортируется из `@micro-chef/cli`; пакеты используют scope `@micro-chef`, типы — префикс `Chef`, переменные окружения CLI — `CHEF_`. Старые имена не поддерживаются.
 
 ## Логи
 
-Текст сообщений Micro Arch, справка и ошибки конфигурации — на русском; метки статуса — INFO, SUCCESS, WARN, ERROR, DEBUG. Единый логгер на Consola используется CLI, Arch-плагинами, Rsbuild и инфраструктурной консолью Rspack:
+Текст сообщений Micro Chef, справка и ошибки конфигурации — на русском; метки статуса — INFO, SUCCESS, WARN, ERROR, DEBUG. Единый логгер на Consola используется CLI, Chef-плагинами, Rsbuild и инфраструктурной консолью Rspack:
 
 ```text
 INFO @admin/catalog › Сборка началась…
@@ -54,7 +54,7 @@ INFO @admin/catalog › Адрес сервера: http://localhost:3000/
 
 Цвета включаются для интерактивного терминала. В CI, pipe и при `NO_COLOR` вывод обычный, без ANSI и анимации. Ошибки/предупреждения идут в stderr, обычные события — в stdout. `--debug` включает подробности и полную цепочку источников; обычно префикс содержит только уровень и имя приложения. Help/version выводятся без префикса.
 
-В плагинах используйте `ctx.logger.info`, `warn`, `error`; дополнительно доступны `debug`, `success`, `child` у стандартного логгера. Для собственного экземпляра есть `createArchLogger` из `@micro-arch/cli` или `@micro-arch/core`. Rsbuild-плагины используют `api.logger`. Настройка Rsbuild `logLevel` сохраняет действие, включая сводку файлов и адреса серверов.
+В плагинах используйте `ctx.logger.info`, `warn`, `error`; дополнительно доступны `debug`, `success`, `child` у стандартного логгера. Для собственного экземпляра есть `createChefLogger` из `@micro-chef/cli` или `@micro-chef/core`. Rsbuild-плагины используют `api.logger`. Настройка Rsbuild `logLevel` сохраняет действие, включая сводку файлов и адреса серверов.
 
 Служебные статусы сборщика переведены, исходные code frames и произвольная диагностика сторонних плагинов сохраняются без изменения. Прямые вызовы `console` внутри стороннего кода глобально не перехватываются. [Устройство логгера](docs/LOGGING.md).
 
@@ -65,11 +65,11 @@ Windows x64 — обязательная целевая платформа. Ну
 ```powershell
 pnpm install --frozen-lockfile
 pnpm build
-pnpm --filter @micro-arch-example/host exec arch diagnostics --verbose
+pnpm --filter @micro-chef-example/host exec chef diagnostics --verbose
 pnpm dev
 ```
 
-WSL и Git Bash для этих команд не требуются по устройству CLI. pnpm создаёт `arch.cmd` и `arch.ps1`; package smoke проверяет оба launcher, включая запуск из каталога с пробелами. CI на `windows-2025` выполняет сборку, типы, lint, integration/browser и packaging. До первого успешного Windows CI запуск на этой ОС остаётся неподтверждённым.
+WSL и Git Bash для этих команд не требуются по устройству CLI. pnpm создаёт `chef.cmd` и `chef.ps1`; package smoke проверяет оба launcher, включая запуск из каталога с пробелами. CI на `windows-2025` выполняет сборку, типы, lint, integration/browser и packaging. До первого успешного Windows CI запуск на этой ОС остаётся неподтверждённым.
 
 Для штатной остановки сервера используйте Ctrl+C. Принудительное завершение через Task Manager или process.kill не гарантирует cleanup. POSIX-тесты доставки SIGINT/SIGTERM запускаются только на Linux/macOS; логика обработчиков проверяется отдельно на всех ОС.
 
@@ -77,10 +77,10 @@ WSL и Git Bash для этих команд не требуются по уст
 
 ## Конфигурация проекта
 
-После подключения локального пакета `@micro-arch/cli`:
+После подключения локального пакета `@micro-chef/cli`:
 
 ```ts
-import { defineConfig } from "@micro-arch/cli";
+import { defineConfig } from "@micro-chef/cli";
 
 export default defineConfig({
   app: { scope: "admin", name: "catalog" },
@@ -108,30 +108,30 @@ export default defineConfig({
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; типы exposes генерируются при наличии `tsconfig.json`, а типы remotes скачиваются автоматически.
 - `shared` задаётся явно. React-плагин встроен в стандартный backend.
 - Допускается async factory `defineConfig(async ({ root, command, mode }) => ({ ... }))`.
-- `preset` — массив Arch-плагинов, полностью заменяющий стандартный набор. Без него подключаются Rsbuild, Elysia и MF (кроме `federation: false`). `preset: []` отключает стандартный набор.
-- `plugins` — дополнительные Arch-плагины к выбранному пресету. Все плагины проходят общий граф зависимостей и проверку конфликтов. Дополнительные поля верхнего уровня отклоняются.
+- `preset` — массив Chef-плагинов, полностью заменяющий стандартный набор. Без него подключаются Rsbuild, Elysia и MF (кроме `federation: false`). `preset: []` отключает стандартный набор.
+- `plugins` — дополнительные Chef-плагины к выбранному пресету. Все плагины проходят общий граф зависимостей и проверку конфликтов. Дополнительные поля верхнего уровня отклоняются.
 
-Пути вычисляются от `--root` или cwd. `--config` задаёт файл относительно root, не меняет root и не запускает поиск в родительских папках. Конфигурация загружается один раз, её изменение требует перезапуска Arch.
+Пути вычисляются от `--root` или cwd. `--config` задаёт файл относительно root, не меняет root и не запускает поиск в родительских папках. Конфигурация загружается один раз, её изменение требует перезапуска Chef.
 
 ## Команды
 
 | Команда               | Назначение                                 | Опции                           |
 | --------------------- | ------------------------------------------ | ------------------------------- |
-| `arch build`          | Собрать production assets                  | `--out-dir`                     |
-| `arch dev`            | Запустить dev server                       | `--port`, `--host`              |
-| `arch preview`        | Обслуживать существующую сборку            | `--port`, `--host`, `--out-dir` |
-| `arch types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)          |
-| `arch help --project` | Показать команды проекта и плагинов        | загружает конфигурацию          |
+| `chef build`          | Собрать production assets                  | `--out-dir`                     |
+| `chef dev`            | Запустить dev server                       | `--port`, `--host`              |
+| `chef preview`        | Обслуживать существующую сборку            | `--port`, `--host`, `--out-dir` |
+| `chef types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)          |
+| `chef help --project` | Показать команды проекта и плагинов        | загружает конфигурацию          |
 
-Общие опции: `--root`, `--config`, `--mode`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `arch <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
+Общие опции: `--root`, `--config`, `--mode`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `chef <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
 
 `--mode` выбирает `.env.<mode>`: по умолчанию `development` для dev и `production` для остальных команд. Имена `development`/`production` также определяют режим компилятора; пользовательский mode, например `staging`, сохраняет development-компиляцию для dev и production для build/preview.
 
-CLI читает env из root проекта **до импорта `arch.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/arch.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
+CLI читает env из root проекта **до импорта `chef.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/chef.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
 
 ## Типы микрофронтов
 
-`arch dev` и `arch build` получают декларации remotes в `@mf-types`. Если проект экспортирует `exposes` и содержит `tsconfig.json`, MF генерирует `@mf-types.zip` и `@mf-types.d.ts`, публикует их вместе с assets и указывает в manifest. Для генерации установите TypeScript в проекте. Архивы типов нужно размещать вместе со сборкой remote.
+`chef dev` и `chef build` получают декларации remotes в `@mf-types`. Если проект экспортирует `exposes` и содержит `tsconfig.json`, MF генерирует `@mf-types.zip` и `@mf-types.d.ts`, публикует их вместе с assets и указывает в manifest. Для генерации установите TypeScript в проекте. Архивы типов нужно размещать вместе со сборкой remote.
 
 Для entry от корня сайта задайте origin, доступный CLI:
 
@@ -156,19 +156,19 @@ CLI скачает manifest с `https://apps.example.com/admin/catalog/mf-manife
 
 Добавьте `@mf-types/` в `.gitignore`. CLI не редактирует tsconfig. Для прямого импорта `@admin/catalog/Widget` используются декларации из архива; типизация динамического `loadRemote` отдельно не добавляется.
 
-В `.env`, `.env.<mode>` или окружении процесса задайте `ARCH_TYPES_DISABLED=true` (также поддерживается `1`), чтобы отключить автоматическую генерацию **и скачивание** типов. Значения `false`, `0` и пустая строка не отключают. Флаг не публикуется в браузер.
+В `.env`, `.env.<mode>` или окружении процесса задайте `CHEF_TYPES_DISABLED=true` (также поддерживается `1`), чтобы отключить автоматическую генерацию **и скачивание** типов. Значения `false`, `0` и пустая строка не отключают. Флаг не публикуется в браузер.
 
-`arch types` вручную получает типы remotes и генерирует свои exposes даже при `ARCH_TYPES_DISABLED=true`. Команда не запускает сборщик/сервер, не создаёт JS/manifest и не очищает `output.dir`; архивы exposes записываются туда же, куда при сборке. Поддерживаются `--root`, `--config`, `--mode`; mode по умолчанию production. При `federation: false` команды нет. Preview и help типов не создают.
+`chef types` вручную получает типы remotes и генерирует свои exposes даже при `CHEF_TYPES_DISABLED=true`. Команда не запускает сборщик/сервер, не создаёт JS/manifest и не очищает `output.dir`; архивы exposes записываются туда же, куда при сборке. Поддерживаются `--root`, `--config`, `--mode`; mode по умолчанию production. При `federation: false` команды нет. Preview и help типов не создают.
 
-Ошибка получения remote-типов в dev/build — предупреждение; `arch types` завершается с ошибкой. Генерация exposes требует корректного TypeScript-проекта. Типы потребителя обновляются при запуске dev/build либо вручную через `arch types`; постоянная синхронизация изменений remote не включена.
+Ошибка получения remote-типов в dev/build — предупреждение; `chef types` завершается с ошибкой. Генерация exposes требует корректного TypeScript-проекта. Типы потребителя обновляются при запуске dev/build либо вручную через `chef types`; постоянная синхронизация изменений remote не включена.
 
 ## Удалённые env
 
-Необязательный `arch.env.ts` в root проекта экспортирует async-загрузчик. CLI вызывает его после локальных env, до импорта `arch.config.ts`. Результат перекрывает и `.env`, и окружение процесса; в браузер автоматически передаются только `PUBLIC_*`.
+Необязательный `chef.env.ts` в root проекта экспортирует async-загрузчик. CLI вызывает его после локальных env, до импорта `chef.config.ts`. Результат перекрывает и `.env`, и окружение процесса; в браузер автоматически передаются только `PUBLIC_*`.
 
 ```ts
-// arch.env.ts
-import type { EnvLoader } from "@micro-arch/cli";
+// chef.env.ts
+import type { EnvLoader } from "@micro-chef/cli";
 
 const loadEnv: EnvLoader = async ({ mode, signal }) => {
   const serviceUrl = process.env.ENV_SERVICE_URL;
@@ -197,7 +197,7 @@ export default loadEnv;
 ## Плагины
 
 ```ts
-import { definePlugin } from "@micro-arch/cli";
+import { definePlugin } from "@micro-chef/cli";
 
 export const diagnostics = () =>
   definePlugin({
@@ -214,20 +214,20 @@ export const diagnostics = () =>
   });
 ```
 
-Handler экспортирует `async run(ctx, options)`. В `ctx` доступны `root`, `command`, `mode`, `app`, readonly `config`, `logger`, `signal`, `onDispose`. Регистрируйте cleanup сразу после создания ресурса. Для типизации полной конфигурации используйте `CommandContext<ResolvedArchConfig>`; обычные команды могут обходиться общим `ctx.app`.
+Handler экспортирует `async run(ctx, options)`. В `ctx` доступны `root`, `command`, `mode`, `app`, readonly `config`, `logger`, `signal`, `onDispose`. Регистрируйте cleanup сразу после создания ресурса. Для типизации полной конфигурации используйте `CommandContext<ResolvedChefConfig>`; обычные команды могут обходиться общим `ctx.app`.
 
 `requires` задаёт обязательные зависимости; `before`/`after` — порядок между присутствующими плагинами. Дубликаты id/команд/aliases и циклы запрещены. Setup синхронный и только регистрирует возможности. Hooks: `beforeCommand`, `afterCommand`, `onCommandError`. Регистрация закрывается после setup.
 
-Arch-плагин расширяет CLI и lifecycle. Rsbuild-плагин расширяет сборку. Для второго используйте `rsbuild.configure` или `api.extensions.contribute(rsbuildConfigPoint, ...)` из `@micro-arch/plugin-rsbuild`. Полный пример отдельной команды — [examples/command-plugin](examples/command-plugin/plugin.ts).
+Chef-плагин расширяет CLI и lifecycle. Rsbuild-плагин расширяет сборку. Для второго используйте `rsbuild.configure` или `api.extensions.contribute(rsbuildConfigPoint, ...)` из `@micro-chef/plugin-rsbuild`. Полный пример отдельной команды — [examples/command-plugin](examples/command-plugin/plugin.ts).
 
 ## Пресеты
 
-Пресет — обычный массив `ArchPlugin`, тип `ArchPreset` экспортируется из CLI. Можно импортировать фабрику своего пресета или собрать набор прямо в конфигурации:
+Пресет — обычный массив `ChefPlugin`, тип `ChefPreset` экспортируется из CLI. Можно импортировать фабрику своего пресета или собрать набор прямо в конфигурации:
 
 ```ts
-import { defineConfig } from "@micro-arch/cli";
-import { createRsbuildPlugin } from "@micro-arch/plugin-rsbuild";
-import { createElysiaPlugin } from "@micro-arch/plugin-elysia";
+import { defineConfig } from "@micro-chef/cli";
+import { createRsbuildPlugin } from "@micro-chef/plugin-rsbuild";
+import { createElysiaPlugin } from "@micro-chef/plugin-elysia";
 
 export default defineConfig({
   app: { scope: "admin", name: "catalog" },
@@ -236,9 +236,9 @@ export default defineConfig({
 });
 ```
 
-Этот набор не включает MF. Пользовательский пресет полностью определяет состав; верхнеуровневая `federation` автоматически подключает MF только в стандартном пресете. Для явного стандартного набора доступен `createDefaultPreset({ federation: false })` из `@micro-arch/cli`; его параметры принадлежат этому вызову. Фабрики пользовательских пресетов возвращают массив; асинхронную фабрику можно дождаться внутри async `defineConfig`.
+Этот набор не включает MF. Пользовательский пресет полностью определяет состав; верхнеуровневая `federation` автоматически подключает MF только в стандартном пресете. Для явного стандартного набора доступен `createDefaultPreset({ federation: false })` из `@micro-chef/cli`; его параметры принадлежат этому вызову. Фабрики пользовательских пресетов возвращают массив; асинхронную фабрику можно дождаться внутри async `defineConfig`.
 
-Сервер выбирается зарегистрированным провайдером, отдельного поля `serverPlugin` нет. Удалённый ключ отклоняется. `server` задаёт настройки, а не реализацию сервера. [Контракт серверного плагина](docs/SERVER.md#серверный-arch-плагин).
+Сервер выбирается зарегистрированным провайдером, отдельного поля `serverPlugin` нет. Удалённый ключ отклоняется. `server` задаёт настройки, а не реализацию сервера. [Контракт серверного плагина](docs/SERVER.md#серверный-chef-плагин).
 
 ## Расширенная настройка
 
@@ -257,12 +257,12 @@ rsbuild: {
 
 ## React
 
-Поддержка React встроена в Micro Arch: CLI сам подключает `@rsbuild/plugin-react`, JSX/TSX и локальный Fast Refresh. Устанавливать или регистрировать этот плагин в проекте не нужно. Приложение объявляет свои runtime-зависимости `react` и `react-dom`; для TypeScript — `@types/react` и `@types/react-dom`. Проверенный набор: React/React DOM 19.3.1, встроенный React-плагин 2.1.1 с Rsbuild 2.3.6.
+Поддержка React встроена в Micro Chef: CLI сам подключает `@rsbuild/plugin-react`, JSX/TSX и локальный Fast Refresh. Устанавливать или регистрировать этот плагин в проекте не нужно. Приложение объявляет свои runtime-зависимости `react` и `react-dom`; для TypeScript — `@types/react` и `@types/react-dom`. Проверенный набор: React/React DOM 19.3.1, встроенный React-плагин 2.1.1 с Rsbuild 2.3.6.
 
 Минимальный конфиг React-приложения без federation:
 
 ```ts
-import { defineConfig } from "@micro-arch/cli";
+import { defineConfig } from "@micro-chef/cli";
 
 export default defineConfig({
   app: { scope: "admin", name: "catalog", entry: "./src/index.tsx" },
@@ -276,25 +276,25 @@ export default defineConfig({
 
 ## Сервер
 
-Стандартный пресет подключает Arch-плагин Elysia; другой сервер определяется составом плагинов в `preset` и `plugins`. Elysia настраивается через `server.configure(app, context)` в `arch.config.ts`. `arch dev` обслуживает фронт с HMR; `arch build` выпускает frontend и `dist/server/index.js`; `arch preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
+Стандартный пресет подключает Chef-плагин Elysia; другой сервер определяется составом плагинов в `preset` и `plugins`. Elysia настраивается через `server.configure(app, context)` в `chef.config.ts`. `chef dev` обслуживает фронт с HMR; `chef build` выпускает frontend и `dist/server/index.js`; `chef preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
 
 ## Архитектура и ограничения
 
 | Пакет                                  | Ответственность                                                      |
 | -------------------------------------- | -------------------------------------------------------------------- |
-| `@micro-arch/core`                     | Контракты, граф плагинов, реестр команд, lifecycle и ресурсы         |
-| `@micro-arch/cli`                      | Launcher `arch`, Commander, Zod, `defineConfig` и стандартный пресет |
-| `@micro-arch/server`                   | Серверный контракт, выбор провайдера и общий lifecycle ожидания      |
-| `@micro-arch/plugin-elysia`            | Arch-плагин Elysia, server.configure, dev-мост и production runtime  |
-| `@micro-arch/plugin-rsbuild`           | Build/dev/preview, композиция Rsbuild и проверки настроек            |
-| `@micro-arch/plugin-module-federation` | MF2 contributor, manifest и защита управляемого плагина              |
+| `@micro-chef/core`                     | Контракты, граф плагинов, реестр команд, lifecycle и ресурсы         |
+| `@micro-chef/cli`                      | Launcher `chef`, Commander, Zod, `defineConfig` и стандартный пресет |
+| `@micro-chef/server`                   | Серверный контракт, выбор провайдера и общий lifecycle ожидания      |
+| `@micro-chef/plugin-elysia`            | Chef-плагин Elysia, server.configure, dev-мост и production runtime  |
+| `@micro-chef/plugin-rsbuild`           | Build/dev/preview, композиция Rsbuild и проверки настроек            |
+| `@micro-chef/plugin-module-federation` | MF2 contributor, manifest и защита управляемого плагина              |
 
-Core не импортирует backend или HTTP-контракты. Rsbuild зависит от `@micro-arch/server` и не импортирует Elysia. Elysia регистрирует `ServerProvider` через `setup`; реализация сервера и сборщик загружаются только при выполнении соответствующей команды.
+Core не импортирует backend или HTTP-контракты. Rsbuild зависит от `@micro-chef/server` и не импортирует Elysia. Elysia регистрирует `ServerProvider` через `setup`; реализация сервера и сборщик загружаются только при выполнении соответствующей команды.
 
 SSR, деплой, оркестрация нескольких проектов, сквозной remote HMR и другие сборщики не входят в MVP. Windows x64 входит в целевые платформы вместе с Linux/macOS; в CI добавлен Windows runner. Фактический Windows-прогон пока не выполнен, поэтому совместимость ещё не подтверждена. CLI выполняется под Bun, не под Node.js. В текущем upstream-графе остаются два peer warning для optional WASM dependencies `@emnapi/core/runtime`; native macOS arm64 и browser smoke проверены.
 
 - [AGENTS.md](AGENTS.md) — контекст и правила работы.
 - [Рефакторинг](docs/REFACTOR.md) — актуальная структура и инструменты.
-- [Архитектура](docs/superpowers/specs/2026-12-01-micro-arch-design.md) — принятые решения.
-- [План](docs/superpowers/plans/2026-12-01-micro-arch-mvp.md) — этапы и проверки.
+- [Архитектура](docs/superpowers/specs/2026-12-01-micro-chef-design.md) — принятые решения.
+- [План](docs/superpowers/plans/2026-12-01-micro-chef-mvp.md) — этапы и проверки.
 - [STATUS.md](docs/STATUS.md) — фактический прогресс и ограничения.

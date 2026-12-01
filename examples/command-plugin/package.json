@@ -1,8 +1,8 @@
 {
-  "name": "@micro-arch-example/command-plugin",
+  "name": "@micro-chef-example/command-plugin",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@micro-arch/cli": "workspace:*"
+    "@micro-chef/cli": "workspace:*"
   }
 }

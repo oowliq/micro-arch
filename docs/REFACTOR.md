@@ -1,19 +1,19 @@
-# Переработка инфраструктуры Micro Arch
+# Переработка инфраструктуры Micro Chef
 
 Дата: 2026-12-01. Основание: пользователь попросил читаемый код, зрелые библиотеки, Turborepo и понятные имена пакетов. Размер зависимостей CLI не является ограничением.
 
 ## Целевая структура
 
-- `@micro-arch/core` — контракты плагинов, граф, регистрация и lifecycle. Отдельные модули для каждой ответственности.
-- `@micro-arch/cli` — executable `arch`, публичный defineConfig, Zod-схемы, Commander-приложение и стандартный пресет. Прежний промежуточный пакет micro-arch объединяется с CLI.
-- `@micro-arch/plugin-rsbuild` — три сборочные команды, композиция Rsbuild, инварианты и безопасный output.
-- `@micro-arch/plugin-module-federation` — MF2 contributor и его проверки.
+- `@micro-chef/core` — контракты плагинов, граф, регистрация и lifecycle. Отдельные модули для каждой ответственности.
+- `@micro-chef/cli` — executable `chef`, публичный defineConfig, Zod-схемы, Commander-приложение и стандартный пресет. Прежний промежуточный пакет micro-chef объединяется с CLI.
+- `@micro-chef/plugin-rsbuild` — три сборочные команды, композиция Rsbuild, инварианты и безопасный output.
+- `@micro-chef/plugin-module-federation` — MF2 contributor и его проверки.
 
 Bun 1.4.5 предоставляет `bun fmt`, но установленный бинарник не предоставляет `bun lint`. Форматирование — Bun, lint — Biome без включённого форматтера. Prettier удаляется. tsdown 0.23.7 собирает ESM и .d.ts всех шести пакетов; TypeScript проверяет типы отдельной задачей. Turborepo управляет графом сборки, unit/typecheck и dev; интеграционные процессы и browser smoke не кешируются.
 
 ## Правила реализации
 
-Полные осмысленные имена, блоки у условий/циклов, функции с одной задачей, явные типы на границах. Пустые строки разделяют декларации и логические этапы внутри функций; связанные операции остаются вместе. Относительные импорты исходников не содержат расширения .js. Комментарии объясняют причины и инварианты. Не заменять читаемость количеством абстракций. Ошибки Zod показывают поля и причины без дампа значений. Commander отвечает за токенизацию, options и help; Arch отвечает за обнаружение проектных команд и lifecycle.
+Полные осмысленные имена, блоки у условий/циклов, функции с одной задачей, явные типы на границах. Пустые строки разделяют декларации и логические этапы внутри функций; связанные операции остаются вместе. Относительные импорты исходников не содержат расширения .js. Комментарии объясняют причины и инварианты. Не заменять читаемость количеством абстракций. Ошибки Zod показывают поля и причины без дампа значений. Commander отвечает за токенизацию, options и help; Chef отвечает за обнаружение проектных команд и lifecycle.
 
 ## Этапы
 
@@ -25,7 +25,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Не меняем
 
-Поведение build/dev/preview, формат arch.config.ts, явно заданный shared, строгие порты, ограничение output по реальным путям, защиту federation, cleanup и секретных env. Переименование import paths — намеренное изменение до публикации; в README будет таблица миграции.
+Поведение build/dev/preview, формат chef.config.ts, явно заданный shared, строгие порты, ограничение output по реальным путям, защиту federation, cleanup и секретных env. Переименование import paths — намеренное изменение до публикации; в README будет таблица миграции.
 
 ## Карта исходников
 
@@ -36,7 +36,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 - `resources.ts` и `session.ts` — освобождение ресурсов и выполнение команд.
 - `packages/cli/src/application/` — двухфазный bootstrap/command parsing, справка, запуск и сигналы.
 - `packages/cli/src/configuration/` — публичные типы, Zod schema, диагностика и resolution.
-- `packages/plugin-rsbuild/src/mapped-config.ts` — отображение ArchConfig в Rsbuild.
+- `packages/plugin-rsbuild/src/mapped-config.ts` — отображение ChefConfig в Rsbuild.
 - `compose-config.ts` — contributors, configure и защита управляемых настроек.
 - `backend.ts` — native validation и lifecycle сборщика/серверов.
 - `commands/dev.ts` — запуск dev backend и ожидание abort/ошибки; прежний одноразовый диспетчер `serve.ts` удалён.
@@ -57,21 +57,21 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Elysia
 
-Добавлен пятый пакет `@micro-arch/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. `server.configure` принадлежит серверному пакету, Zod-схема — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-arch/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а пользовательский preset полностью заменяет набор. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
+Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. `server.configure` принадлежит серверному пакету, Zod-схема — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а пользовательский preset полностью заменяет набор. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
 
 ## Встроенный React
 
-По уточнению пользователя @rsbuild/plugin-react поставляется внутри @micro-arch/plugin-rsbuild и автоматически включается в базовую конфигурацию backend. Импорт ленивый, только при выполнении сборочной команды. Проекты не устанавливают и не регистрируют его вручную; react/react-dom остаются runtime-зависимостями приложения, shared задаётся явно.
+По уточнению пользователя @rsbuild/plugin-react поставляется внутри @micro-chef/plugin-rsbuild и автоматически включается в базовую конфигурацию backend. Импорт ленивый, только при выполнении сборочной команды. Проекты не устанавливают и не регистрируют его вручную; react/react-dom остаются runtime-зависимостями приложения, shared задаётся явно.
 
 ## Серверный контракт
 
-Выделен шестой пакет `@micro-arch/server`: ServerProvider, ServerHandle, DevelopmentBridge, общие настройки и BackendProxy/normalizeBackends. Core не менялся в рамках этого выделения. Rsbuild больше не зависит от Elysia ни в runtime, ни в типах или package.json. Тип configure в общем контракте непрозрачен; Elysia проверяет и сужает его на своей границе. Production-протокол и путь артефакта перенесены в Elysia preview handler.
+Выделен шестой пакет `@micro-chef/server`: ServerProvider, ServerHandle, DevelopmentBridge, общие настройки и BackendProxy/normalizeBackends. Core не менялся в рамках этого выделения. Rsbuild больше не зависит от Elysia ни в runtime, ни в типах или package.json. Тип configure в общем контракте непрозрачен; Elysia проверяет и сужает его на своей границе. Production-протокол и путь артефакта перенесены в Elysia preview handler.
 
-CLI владеет preset в схеме: readonly массив ArchPlugin заменяет стандартный набор, plugins дополняет его; экземпляры не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-arch-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).
+CLI владеет preset в схеме: readonly массив ChefPlugin заменяет стандартный набор, plugins дополняет его; экземпляры не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-chef-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).
 
 ## Пользовательские пресеты
 
-`ArchPreset = readonly ArchPlugin[]`; `createDefaultPreset()` — публичная фабрика, `resolveProjectPlugins` выбирает пользовательский либо стандартный набор и добавляет plugins. Пустой preset не подменяется стандартным. Graph validation выполняется над всем набором до setup.
+`ChefPreset = readonly ChefPlugin[]`; `createDefaultPreset()` — публичная фабрика, `resolveProjectPlugins` выбирает пользовательский либо стандартный набор и добавляет plugins. Пустой preset не подменяется стандартным. Graph validation выполняется над всем набором до setup.
 
 Rsbuild-фабрика больше не принимает Registry и mutable overrides: `createRsbuildPlugin()` использует ограниченный `ExtensionExecutor` из Core через `api.extensions.apply` после setup. Options передаются handler при запуске. Core не знает о HTTP/пресетах/backend. Полная спецификация — [preset-selection-design](superpowers/specs/2026-12-01-preset-selection-design.md).
 
@@ -79,10 +79,10 @@ Rsbuild-фабрика больше не принимает Registry и mutable 
 
 По запросу пользователя все шесть пакетов собираются tsdown 0.23.7 с общей конфигурацией `tsdown.config.ts`. Turborepo сохраняет граф зависимостей и учитывает общий конфиг в cache key. У CLI две точки входа (публичный API и bin), у Elysia — публичные index/dev/build/production. Зависимости пакетов не встраиваются; ленивые handlers остаются отдельными чанками. Старые `tsconfig.build.json` удалены, `tsc --noEmit` остаётся независимой проверкой.
 
-Исходники используют импорты без .js. В `dist`, package exports и файловых URL готовых артефактов расширения сохраняются для ESM. Сборка приложений (`arch build`) по-прежнему принадлежит Rsbuild, standalone-сервер — Bun.build: это поведение CLI, а не сборка пакетов репозитория.
+Исходники используют импорты без .js. В `dist`, package exports и файловых URL готовых артефактов расширения сохраняются для ESM. Сборка приложений (`chef build`) по-прежнему принадлежит Rsbuild, standalone-сервер — Bun.build: это поведение CLI, а не сборка пакетов репозитория.
 
 ## Backend-схема и таблица файлов
 
-Ручная проверка `backends` заменена общей `backendsSchema` на Zod 4.6.7 в `@micro-arch/server`. CLI использует её напрямую внутри полной `ArchConfig`; `normalizeBackends` сохраняет runtime-проверку standalone и безопасные русские сообщения. Строгие поля, ограничения URL/путей, нормализация и проверка дубликатов остаются общими. Ошибки CLI содержат отдельные пути `backends.<index>.<field>`.
+Ручная проверка `backends` заменена общей `backendsSchema` на Zod 4.6.7 в `@micro-chef/server`. CLI использует её напрямую внутри полной `ChefConfig`; `normalizeBackends` сохраняет runtime-проверку standalone и безопасные русские сообщения. Строгие поля, ограничения URL/путей, нормализация и проверка дубликатов остаются общими. Ошибки CLI содержат отдельные пути `backends.<index>.<field>`.
 
 Сводка файлов Rsbuild использует cli-table3 0.6.5: без рамок и собственных цветов, с выравниванием размеров и обрезкой имён длиннее 80 экранных колонок. Вывод остаётся через Logger с сохранением logLevel, русских подписей и итогового размера. Ширина имён вычисляется `Bun.stringWidth`, перенос строк не включён.

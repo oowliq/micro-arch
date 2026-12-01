@@ -2,11 +2,11 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { createRegistry, resolvePlugins } from "@micro-arch/core";
-import { resolveServerProvider } from "@micro-arch/server";
+import { createRegistry, resolvePlugins } from "@micro-chef/core";
+import { resolveServerProvider } from "@micro-chef/server";
 import { createElysiaPlugin } from "../src/index";
 
-test("Elysia registers a server provider through the Arch plugin lifecycle", async () => {
+test("Elysia registers a server provider through the Chef plugin lifecycle", async () => {
   const registry = createRegistry();
 
   for (const plugin of resolvePlugins([createElysiaPlugin()])) {
@@ -16,14 +16,14 @@ test("Elysia registers a server provider through the Arch plugin lifecycle", asy
   registry.seal();
   const provider = await resolveServerProvider(registry);
 
-  expect(provider.id).toBe("arch:elysia");
+  expect(provider.id).toBe("chef:elysia");
   await expect(
     provider.preview({
       outputDirectory: import.meta.dir,
       overrides: {},
       signal: new AbortController().signal,
     }),
-  ).rejects.toThrow(/Сначала выполните arch build/);
+  ).rejects.toThrow(/Сначала выполните chef build/);
 });
 
 test("Elysia reads configure from the resolved server options before starting middleware", async () => {
@@ -65,7 +65,7 @@ test("Elysia reads configure from the resolved server options before starting mi
 });
 
 test("preview does not start the artifact after cancellation during import", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch-preview-cancel-"));
+  const root = await mkdtemp(join(tmpdir(), "chef-preview-cancel-"));
 
   try {
     await mkdir(join(root, "server"));

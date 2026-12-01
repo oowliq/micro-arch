@@ -1,8 +1,8 @@
 export {
   defineConfig,
-  type ArchConfig,
-  type ArchConfigExport,
-  type ResolvedArchConfig,
+  type ChefConfig,
+  type ChefConfigExport,
+  type ResolvedChefConfig,
 } from "./configuration/types";
-export { resolveArchConfig } from "./configuration/resolve";
+export { resolveChefConfig } from "./configuration/resolve";
 export { validateConfig } from "./configuration/validation";

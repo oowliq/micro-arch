@@ -3,7 +3,7 @@ import Table from "cli-table3";
 import { Writable } from "node:stream";
 import type { Rspack } from "@rsbuild/core";
 import { format, stripVTControlCharacters } from "node:util";
-import type { Logger } from "@micro-arch/core";
+import type { Logger } from "@micro-chef/core";
 import {
   createLogger,
   type RsbuildConfig,
@@ -73,11 +73,11 @@ export function localizeRsbuildMessage(message: string): string {
   return clean
     .replace(
       /^\[rsbuild:preview\] The output directory (.+) does not exist, please build the project before previewing\./,
-      "Каталог сборки $1 не существует. Сначала выполните arch build.",
+      "Каталог сборки $1 не существует. Сначала выполните chef build.",
     )
     .replace(
       /^\[rsbuild:preview\] The output directory (.+) is empty, please build the project before previewing\./,
-      "Каталог сборки $1 пуст. Сначала выполните arch build.",
+      "Каталог сборки $1 пуст. Сначала выполните chef build.",
     )
     .replace(/^building /, "Пересборка: ")
     .replace(/^applying (\w+) hook/, "Выполнение обработчика $1")

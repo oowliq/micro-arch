@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createRegistry, createSession } from "@micro-arch/core";
+import { createRegistry, createSession } from "@micro-chef/core";
 import {
   resolveServerProvider,
   serverProviderPoint,

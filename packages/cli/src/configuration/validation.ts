@@ -1,7 +1,7 @@
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import { z } from "zod";
-import { archConfigSchema } from "./schema";
-import type { ArchConfig } from "./types";
+import { chefConfigSchema } from "./schema";
+import type { ChefConfig } from "./types";
 
 function formatIssue(
   issue: z.core.$ZodIssue,
@@ -21,8 +21,8 @@ function formatIssue(
   return `  ${fieldPath}: ${issue.message}`;
 }
 
-export function parseConfig(value: unknown): z.output<typeof archConfigSchema> {
-  const result = archConfigSchema.safeParse(value, {
+export function parseConfig(value: unknown): z.output<typeof chefConfigSchema> {
+  const result = chefConfigSchema.safeParse(value, {
     error: z.locales.ru().localeError,
   });
 
@@ -32,12 +32,12 @@ export function parseConfig(value: unknown): z.output<typeof archConfigSchema> {
       .map((issue) => formatIssue(issue))
       .join("\n");
 
-    throw new ArchError(`Ошибки в arch.config.ts:\n${details}`);
+    throw new ChefError(`Ошибки в chef.config.ts:\n${details}`);
   }
 
   return result.data;
 }
 
-export function validateConfig(value: unknown): asserts value is ArchConfig {
+export function validateConfig(value: unknown): asserts value is ChefConfig {
   parseConfig(value);
 }

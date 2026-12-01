@@ -1,11 +1,11 @@
-import { createArchLogger, ArchError } from "@micro-arch/core";
+import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
-import type { BackendProxy, ProductionOverrides } from "@micro-arch/server";
+import type { BackendProxy, ProductionOverrides } from "@micro-chef/server";
 import { createApplication } from "./application";
 import { createAssetHandler } from "./static";
 import type { ProductionMetadata, ServerOptions } from "./types";
 
-export type { ProductionOverrides } from "@micro-arch/server";
+export type { ProductionOverrides } from "@micro-chef/server";
 
 type Configuration = {
   server?: ServerOptions;
@@ -26,7 +26,7 @@ export async function startProduction(
   directory: string,
   overrides: ProductionOverrides = {},
 ) {
-  const logger = overrides.logger ?? createArchLogger({ scope: "Elysia" });
+  const logger = overrides.logger ?? createChefLogger({ scope: "Elysia" });
   const command = overrides.command ?? "start";
   const input =
     typeof configuration === "function"
@@ -36,7 +36,7 @@ export async function startProduction(
   const port = overrides.port ?? input.server?.port ?? metadata.port;
 
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !host.trim()) {
-    throw new ArchError("Некорректный host/port сервера");
+    throw new ChefError("Некорректный host/port сервера");
   }
 
   const proxy = createBackendHandler(input.backends, logger);
@@ -63,7 +63,7 @@ export async function startProduction(
       await app.stop(true);
     }
 
-    throw new ArchError(`Не удалось запустить Elysia на ${host}:${port}`, 1, {
+    throw new ChefError(`Не удалось запустить Elysia на ${host}:${port}`, 1, {
       cause,
     });
   }
@@ -92,7 +92,7 @@ export async function startProduction(
 export async function runStandalone(
   start: () => Promise<{ close(): Promise<void> }>,
 ) {
-  const logger = createArchLogger({ scope: "Elysia" });
+  const logger = createChefLogger({ scope: "Elysia" });
 
   try {
     const server = await start();
@@ -130,7 +130,7 @@ export async function runStandalone(
     process.on("SIGTERM", terminate);
   } catch (cause) {
     logger.error(
-      cause instanceof ArchError
+      cause instanceof ChefError
         ? cause.message
         : "Не удалось запустить production-сервер",
     );

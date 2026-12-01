@@ -1,4 +1,4 @@
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 
 export function localizeHelp(help: string): string {
   return help
@@ -16,8 +16,8 @@ export function localizeHelp(help: string): string {
     .replace(/\(default: /g, "(по умолчанию: ");
 }
 
-export function commandLineError(cause: unknown): ArchError {
-  if (cause instanceof ArchError) {
+export function commandLineError(cause: unknown): ChefError {
+  if (cause instanceof ChefError) {
     return cause;
   }
 
@@ -34,7 +34,7 @@ export function commandLineError(cause: unknown): ArchError {
     .replace(/too many arguments\..*/, "Переданы лишние позиционные аргументы")
     .replace(/\(Did you mean (.+)\?\)/, "(Возможно, вы имели в виду $1?)");
 
-  return new ArchError(`Ошибка параметров командной строки: ${message}`, 2, {
+  return new ChefError(`Ошибка параметров командной строки: ${message}`, 2, {
     cause,
   });
 }

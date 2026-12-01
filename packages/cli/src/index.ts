@@ -1,27 +1,27 @@
 export {
   defineConfig,
-  type ArchConfig,
-  type ArchPreset,
-  type ArchConfigExport,
-  type ResolvedArchConfig,
+  type ChefConfig,
+  type ChefPreset,
+  type ChefConfigExport,
+  type ResolvedChefConfig,
 } from "./configuration/types";
 export {
   definePlugin,
   extensionPoint,
-  ArchError,
-  type ArchPlugin,
+  ChefError,
+  type ChefPlugin,
   type PluginAPI,
   type CommandContext,
   type CommandDefinition,
   type OptionDefinitions,
   type Options,
-} from "@micro-arch/core";
+} from "@micro-chef/core";
 export {
-  createArchLogger,
+  createChefLogger,
   type Logger,
-  type ArchLogger,
-} from "@micro-arch/core";
-export type { BackendProxy } from "@micro-arch/server";
+  type ChefLogger,
+} from "@micro-chef/core";
+export type { BackendProxy } from "@micro-chef/server";
 export { createDefaultPreset } from "./preset";
 
 export type { EnvLoader, EnvLoaderContext } from "./configuration/environment";

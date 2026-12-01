@@ -1,5 +1,5 @@
 {
-  "name": "@micro-arch/server",
+  "name": "@micro-chef/server",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -12,7 +12,7 @@
     "dist"
   ],
   "dependencies": {
-    "@micro-arch/core": "workspace:*",
+    "@micro-chef/core": "workspace:*",
     "zod": "4.6.7"
   },
   "engines": {

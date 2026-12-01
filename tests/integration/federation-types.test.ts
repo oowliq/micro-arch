@@ -45,7 +45,7 @@ test("standalone types generates declarations while preserving output and overri
     await addTypeScript(project.root);
     await mkdir(join(project.root, "dist"));
     await writeFile(join(project.root, "dist/keep.txt"), "keep");
-    await writeFile(join(project.root, ".env"), "ARCH_TYPES_DISABLED=true\n");
+    await writeFile(join(project.root, ".env"), "CHEF_TYPES_DISABLED=true\n");
     const generated = await start(project.root, ["types"]).result();
     expect(generated).toMatchObject({ code: 0 });
     expect(
@@ -171,7 +171,7 @@ test("standalone types fails for missing origins and unavailable archives", asyn
       fetch: () => new Response("missing", { status: 404 }),
     });
     await writeFile(
-      join(project.root, "arch.config.ts"),
+      join(project.root, "chef.config.ts"),
       `export default { app: { scope: "test", name: "types" }, federation: { remotes: [{ name: "@test/missing", entry: "http://127.0.0.1:${server.port}/mf-manifest.json" }] } }`,
     );
     const unavailable = await start(project.root, ["types"]).result();
@@ -227,7 +227,7 @@ test("automatic types honors env without requests while explicit types still dow
     for (const disabled of ["1", "true"]) {
       await writeFile(
         join(project.root, ".env"),
-        `ARCH_TYPES_DISABLED=${disabled}\n`,
+        `CHEF_TYPES_DISABLED=${disabled}\n`,
       );
       expect(await start(project.root, ["build"]).result()).toMatchObject({
         code: 0,
@@ -241,7 +241,7 @@ test("automatic types honors env without requests while explicit types still dow
       code: 1,
     });
     expect(requests).toBeGreaterThan(0);
-    await writeFile(join(project.root, ".env"), "ARCH_TYPES_DISABLED=false\n");
+    await writeFile(join(project.root, ".env"), "CHEF_TYPES_DISABLED=false\n");
     const built = await start(project.root, ["build"]).result();
     expect(built).toMatchObject({ code: 0 });
     expect(built.err).toContain("WARN");

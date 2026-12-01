@@ -1,7 +1,7 @@
-import type { Logger } from "@micro-arch/core";
+import type { Logger } from "@micro-chef/core";
 import type { BackendProxy } from "./types";
-import { normalizeBackends } from "@micro-arch/server";
-export { normalizeBackends } from "@micro-arch/server";
+import { normalizeBackends } from "@micro-chef/server";
+export { normalizeBackends } from "@micro-chef/server";
 
 function forwardingHeaders(input: Headers): Headers {
   const headers = new Headers(input);

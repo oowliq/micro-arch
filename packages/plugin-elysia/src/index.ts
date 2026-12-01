@@ -4,5 +4,5 @@ export type {
   ServerContext,
   ServerConfiguration,
 } from "./types";
-export { normalizeBackends } from "@micro-arch/server";
+export { normalizeBackends } from "@micro-chef/server";
 export { createElysiaPlugin } from "./plugin";

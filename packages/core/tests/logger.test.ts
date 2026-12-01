@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createArchLogger } from "../src/logger";
+import { createChefLogger } from "../src/logger";
 
 test("logger separates streams, preserves multiline diagnostics and filters debug", () => {
   const output: string[] = [];
   const errors: string[] = [];
-  const logger = createArchLogger({
+  const logger = createChefLogger({
     stdout: (line) => output.push(line),
     stderr: (line) => errors.push(line),
     color: false,
@@ -24,7 +24,7 @@ test("logger separates streams, preserves multiline diagnostics and filters debu
 
 test("raw help stays unprefixed and debug is explicit", () => {
   const output: string[] = [];
-  const logger = createArchLogger({
+  const logger = createChefLogger({
     stdout: (line) => output.push(line),
     stderr: () => {},
     color: false,
@@ -35,6 +35,6 @@ test("raw help stays unprefixed and debug is explicit", () => {
   logger.child("@admin/host").child("Rsbuild").debug("Проверка настроек");
   expect(output[0]).toBe("0.1.0\n");
   expect(output[1]).toBe(
-    "DEBUG micro-arch / @admin/host / Rsbuild › Проверка настроек\n",
+    "DEBUG micro-chef / @admin/host / Rsbuild › Проверка настроек\n",
   );
 });

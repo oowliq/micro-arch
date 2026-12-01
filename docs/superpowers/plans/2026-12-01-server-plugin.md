@@ -2,8 +2,8 @@
 
 > Исполнение: superpowers:executing-plans, в текущей сессии с сохранением существующего diff.
 
-**Цель:** подключать сервер через ArchPlugin и исключить Elysia из зависимостей Rsbuild.
-**Архитектура:** @micro-arch/server содержит контракты/выбор провайдера; Elysia регистрирует реализацию; CLI составляет пресет.
+**Цель:** подключать сервер через ChefPlugin и исключить Elysia из зависимостей Rsbuild.
+**Архитектура:** @micro-chef/server содержит контракты/выбор провайдера; Elysia регистрирует реализацию; CLI составляет пресет.
 **Стек:** существующие Bun, TypeScript, pnpm, Turborepo; новых внешних зависимостей нет.
 **Дизайн:** ../specs/2026-12-01-server-plugin-design.md.
 
@@ -21,7 +21,7 @@ Core не зависит от HTTP. Setup синхронный и ленивый
 
 ## Этапы
 
-- [x] Добавить падающие контрактные проверки ArchPlugin и отсутствия зависимости Rsbuild от Elysia.
+- [x] Добавить падающие контрактные проверки ChefPlugin и отсутствия зависимости Rsbuild от Elysia.
 - [x] Реализовать packages/server/src/{types,provider,index}.ts, перенести общий BackendProxy/normalizeBackends; проверить отсутствие/конфликты provider.
 - [x] Добавить plugin-elysia/src/plugin.ts и preview.ts, связать команды Rsbuild с ServerProvider, сохранить cleanup и ленивость.
 - [x] Подключить пресет (выбор через preset заменил первоначальный serverPlugin), schema/resolution и AST-проекцию; обновить manifests/lockfile и шесть tarballs.

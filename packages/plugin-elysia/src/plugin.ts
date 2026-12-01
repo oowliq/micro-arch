@@ -1,9 +1,9 @@
-import { ArchError, definePlugin, type ArchPlugin } from "@micro-arch/core";
+import { ChefError, definePlugin, type ChefPlugin } from "@micro-chef/core";
 import {
   serverProviderPoint,
   type ServerProvider,
   type ServerConfiguration,
-} from "@micro-arch/server";
+} from "@micro-chef/server";
 import type { ServerConfiguration as ElysiaConfiguration } from "./types";
 
 function isElysiaConfiguration(
@@ -14,9 +14,9 @@ function isElysiaConfiguration(
   );
 }
 
-export function createElysiaPlugin(): ArchPlugin {
+export function createElysiaPlugin(): ChefPlugin {
   const provider: ServerProvider = {
-    id: "arch:elysia",
+    id: "chef:elysia",
 
     async build({ configFile, outputDirectory, settings }) {
       const { buildProduction } = await import("./build");
@@ -26,7 +26,7 @@ export function createElysiaPlugin(): ArchPlugin {
 
     async startDev({ server, context, bridge, websocketPath, backends }) {
       if (!isElysiaConfiguration(server)) {
-        throw new ArchError(
+        throw new ChefError(
           "server.configure: ожидалась функция настройки Elysia",
         );
       }
@@ -61,7 +61,7 @@ export function createElysiaPlugin(): ArchPlugin {
   };
 
   return definePlugin({
-    id: "arch:elysia",
+    id: "chef:elysia",
     apiVersion: 1,
 
     setup(api) {

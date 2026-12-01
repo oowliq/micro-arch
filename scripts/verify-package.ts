@@ -1,4 +1,4 @@
-import { createArchLogger } from "../packages/core/dist/index";
+import { createChefLogger } from "../packages/core/dist/index";
 import {
   mkdtemp,
   readFile,
@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
 const repo = process.cwd();
-const temp = await mkdtemp(join(tmpdir(), "arch package "));
+const temp = await mkdtemp(join(tmpdir(), "chef package "));
 
 async function command(args: string[], cwd: string) {
   const p = Bun.spawn(args, { cwd, stdout: "pipe", stderr: "pipe" });
@@ -87,11 +87,13 @@ try {
   const installedBin = join(
     consumer,
     "node_modules/.bin",
-    process.platform === "win32" ? "arch.cmd" : "arch",
+    process.platform === "win32" ? "chef.cmd" : "chef",
   );
   const help = await command([installedBin, "--help"], consumer);
 
   assert(help.includes("preview"));
+  assert(help.includes("Micro Chef"));
+  assert(help.includes("chef ["));
 
   if (process.platform === "win32") {
     const powershellHelp = await command(
@@ -101,7 +103,7 @@ try {
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        join(consumer, "node_modules/.bin/arch.ps1"),
+        join(consumer, "node_modules/.bin/chef.ps1"),
         "--help",
       ],
       consumer,
@@ -109,7 +111,7 @@ try {
 
     assert(
       powershellHelp.includes("preview"),
-      "PowerShell-launcher должен запускать Arch",
+      "PowerShell-launcher должен запускать Chef",
     );
   }
 
@@ -124,12 +126,12 @@ try {
     "PUBLIC_TEST=packed-mode-value\n",
   );
   await writeFile(
-    join(consumer, "arch.config.ts"),
-    "import {defineConfig,createDefaultPreset} from '@micro-arch/cli';export default defineConfig({app: { scope: 'test', name:'packaged', entry:'./src/index.tsx'},preset:createDefaultPreset({federation:false})});",
+    join(consumer, "chef.config.ts"),
+    "import {defineConfig,createDefaultPreset} from '@micro-chef/cli';export default defineConfig({app: { scope: 'test', name:'packaged', entry:'./src/index.tsx'},preset:createDefaultPreset({federation:false})});",
   );
   await writeFile(
-    join(consumer, "arch.env.ts"),
-    `import type { EnvLoader } from '@micro-arch/cli';
+    join(consumer, "chef.env.ts"),
+    `import type { EnvLoader } from '@micro-chef/cli';
 const load: EnvLoader = async ({ mode }) => ({ PUBLIC_REMOTE_TEST: 'remote-' + mode });
 export default load;`,
   );
@@ -147,7 +149,7 @@ export default load;`,
   );
   assert(
     output.includes("remote-smoke"),
-    "Установленный CLI должен выполнять arch.env.ts",
+    "Установленный CLI должен выполнять chef.env.ts",
   );
   await writeFile(
     join(consumer, "plugin.ts"),
@@ -155,14 +157,14 @@ export default load;`,
 import {
   defineConfig,
   createDefaultPreset,
-  type ArchPreset,
+  type ChefPreset,
   definePlugin,
   type CommandContext,
-  type ResolvedArchConfig,
-} from "@micro-arch/cli";
+  type ResolvedChefConfig,
+} from "@micro-chef/cli";
 
-import type { ServerProvider } from "@micro-arch/server";
-const preset: ArchPreset = createDefaultPreset({ federation: false });
+import type { ServerProvider } from "@micro-chef/server";
+const preset: ChefPreset = createDefaultPreset({ federation: false });
 const explicitElysia = defineConfig({
   app: { scope: "test", name: "explicit" },
   preset,
@@ -180,7 +182,7 @@ const provider: ServerProvider = {
     return { async close() {} };
   },
 };
-async function typed(ctx: CommandContext<ResolvedArchConfig>) {
+async function typed(ctx: CommandContext<ResolvedChefConfig>) {
   const port: number = ctx.config.server.port;
 }
 definePlugin({
@@ -240,7 +242,7 @@ export default defineConfig({
       "--moduleResolution",
       "Bundler",
       "plugin.ts",
-      "arch.env.ts",
+      "chef.env.ts",
     ],
     consumer,
   );
@@ -262,16 +264,16 @@ export default defineConfig({
     }),
   );
   await writeFile(
-    join(consumer, "arch.config.ts"),
-    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app: {scope:'test',name:'packaged'}, federation: {exposes: {'./contracts':'./src/contracts.ts'}}});",
+    join(consumer, "chef.config.ts"),
+    "import {defineConfig} from '@micro-chef/cli';export default defineConfig({app: {scope:'test',name:'packaged'}, federation: {exposes: {'./contracts':'./src/contracts.ts'}}});",
   );
   await command([installedBin, "types"], consumer);
   assert(
     await Bun.file(join(consumer, "dist/@mf-types.zip")).exists(),
     "Установленный CLI должен генерировать federation-типы без сборки",
   );
-  createArchLogger({ scope: "micro-arch / проверка пакетов" }).success(
-    "Проверены 6 архивов: установка, запуск CLI, режим окружения, сборка, arch types и декларации типов.",
+  createChefLogger({ scope: "micro-chef / проверка пакетов" }).success(
+    "Проверены 6 архивов: установка, запуск CLI, режим окружения, сборка, chef types и декларации типов.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

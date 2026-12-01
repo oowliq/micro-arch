@@ -1,21 +1,21 @@
-# Micro Arch MVP Implementation Plan
+# Micro Chef MVP Implementation Plan
 
 > Исторический документ исходного MVP. Актуальная структура из четырёх пакетов, Zod/Commander и инструменты описаны в docs/REFACTOR.md и README.md.
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-**Goal:** Реализовать расширяемый CLI Micro Arch с build/dev/preview на Rsbuild и Module Federation 2.
+**Goal:** Реализовать расширяемый CLI Micro Chef с build/dev/preview на Rsbuild и Module Federation 2.
 
 **Architecture:** Core управляет регистрацией и выполнением команд без знания backend. Facade владеет полной схемой и стандартным пресетом. Rsbuild и federation подключаются через отдельные плагины и типизированную точку расширения.
 
 **Tech Stack:** TypeScript, Bun, pnpm workspace, Rsbuild, официальный @module-federation/rsbuild-plugin. Версии фиксируются после проверки совместимости.
 
-**Spec:** [Утверждённый дизайн](../specs/2026-12-01-micro-arch-design.md).
+**Spec:** [Утверждённый дизайн](../specs/2026-12-01-micro-chef-design.md).
 
 ## Global Constraints
 
 - Единственный lockfile — pnpm-lock.yaml; Bun запускает CLI и тесты.
 - Core не зависит от backend/facade/CLI parser. Полная схема — в facade.
-- apiVersion=1; стандартные id arch:rsbuild и arch:federation.
+- apiVersion=1; стандартные id chef:rsbuild и chef:federation.
 - Defaults: entry=./src/index.ts, port=3000, host=localhost, dir=dist, assetPrefix=auto, shared={}.
 - mode: development для dev; production для build/preview. Для сторонних команд предлагается production, если нет --mode; закрепить в справке.
 - Env публикуются только с префиксом PUBLIC_. Preview не выполняет build.
@@ -37,12 +37,12 @@
 - packages/cli/src/{bootstrap,options,help,signals,run,index}.ts — CLI без backend.
 - packages/rsbuild/src/{plugin,extension,config,backend,index}.ts и commands/{build,dev,preview}.ts — backend и команды.
 - packages/federation/src/{plugin,config,index}.ts — MF contributor.
-- packages/micro-arch/src/{bin,config,preset,index}.ts — composition root и пользовательский API.
+- packages/micro-chef/src/{bin,config,preset,index}.ts — composition root и пользовательский API.
 - packages/_/tests/_.test.ts — unit и contract tests рядом с владельцем.
 - tests/integration/, tests/fixtures/, examples/{host,remote,command-plugin}/ — интеграция и пользовательские примеры.
 - scripts/{build-packages,verify-package}.ts — сборка и проверка пакетов.
 
-Public exports только через index или явно объявленные subpaths. Каждый пакет получает package.json/tsconfig.json; facade публикует bin arch. Формат вывода ESM, JS и .d.ts; зависимости backend остаются внешними, чтобы не сломать native packages/lazy import. Не импортировать backend implementation из верхнеуровневых index.ts.
+Public exports только через index или явно объявленные subpaths. Каждый пакет получает package.json/tsconfig.json; facade публикует bin chef. Формат вывода ESM, JS и .d.ts; зависимости backend остаются внешними, чтобы не сломать native packages/lazy import. Не импортировать backend implementation из верхнеуровневых index.ts.
 
 ## Task 1: Подтвердить совместимость и настроить workspace
 
@@ -52,7 +52,7 @@ Public exports только через index или явно объявленн�
 
 - [x] Проверить актуальные версии/API через Context7 для Bun, pnpm, Rsbuild/MF; записать выбранные версии и поддерживаемую платформу в STATUS. Не угадывать совместимость.
 - [x] Создать pnpm workspace и минимальную инфраструктуру теста, исключить dist/node_modules/временные fixture outputs из Git.
-- [x] Написать проверку реального createRsbuild под Bun: build простого MF producer создаёт manifest и assets; dev/preview запускаются и закрываются. Не делать это через будущий Arch API.
+- [x] Написать проверку реального createRsbuild под Bun: build простого MF producer создаёт manifest и assets; dev/preview запускаются и закрываются. Не делать это через будущий Chef API.
 - [x] Запустить `bun test tests/compat`; при несовместимости остановить зависимые задачи и записать воспроизводимый сбой. Не заменять runtime без согласования.
 - [x] Зафиксировать версии, добавить scripts `typecheck`, `build:packages`, `test:unit`, `test:integration`, `test:browser`, `verify:package`; scripts должны вызывать реальные пути по мере появления соответствующих задач, а не возвращать фиктивный успех.
 - [x] Проверить `pnpm install --frozen-lockfile`, compatibility test и `pnpm typecheck`. Коммит `chore: establish verified toolchain`.
@@ -61,9 +61,9 @@ Public exports только через index или явно объявленн�
 
 **Files:** packages/core/src/{plugin,commands,extensions,hooks,errors,index}.ts; packages/core/tests/{plugin,commands,extensions}.test.ts.
 
-**Interfaces:** `definePlugin(plugin: ArchPlugin): ArchPlugin`; `resolvePlugins(plugins: readonly ArchPlugin[]): readonly ArchPlugin[]`; `createRegistry(): Registry`. Registry предоставляет commands.register, extensions.contribute и hooks.register; `seal(): void` закрывает регистрацию. `ExtensionPoint<T>` имеет стабильный строковый id и phantom type T, без требования равенства JS object identity.
+**Interfaces:** `definePlugin(plugin: ChefPlugin): ChefPlugin`; `resolvePlugins(plugins: readonly ChefPlugin[]): readonly ChefPlugin[]`; `createRegistry(): Registry`. Registry предоставляет commands.register, extensions.contribute и hooks.register; `seal(): void` закрывает регистрацию. `ExtensionPoint<T>` имеет стабильный строковый id и phantom type T, без требования равенства JS object identity.
 
-ArchPlugin содержит id, apiVersion:1, requires/before/after и синхронный setup(api). CommandDefinition содержит name, aliases?, description, options и lazy load, возвращающий модуль с run(ctx, options): Promise<void>. Тип options выводится из OptionDefinitions (boolean/string/number, default, required, description). Framework-neutral CommandContext содержит root, command, mode, app, signal, logger, onDispose; generic config — readonly T.
+ChefPlugin содержит id, apiVersion:1, requires/before/after и синхронный setup(api). CommandDefinition содержит name, aliases?, description, options и lazy load, возвращающий модуль с run(ctx, options): Promise<void>. Тип options выводится из OptionDefinitions (boolean/string/number, default, required, description). Framework-neutral CommandContext содержит root, command, mode, app, signal, logger, onDispose; generic config — readonly T.
 
 - [x] Написать failing tests: зависимости сортируются стабильно; missing dependency/cycle/дубликат id/неподдерживаемая версия отклоняются до первого setup; отсутствующий before/after target игнорируется.
 - [x] Запустить `bun test packages/core/tests/plugin.test.ts`, подтвердить отказ из-за отсутствующей реализации.
@@ -83,14 +83,14 @@ ArchPlugin содержит id, apiVersion:1, requires/before/after и синх�
 - [x] Реализовать session и error aggregation; не обращаться к process.exit/signals. Отклонить позднюю регистрацию disposer после полного dispose.
 - [x] Проверить abort до handler и ошибку одного disposer: остальные всё равно вызываются. Запустить suite и typecheck. Коммит `feat(core): manage command lifecycle`.
 
-## Task 4: Загрузка и разрешение arch.config.ts
+## Task 4: Загрузка и разрешение chef.config.ts
 
-**Files:** packages/core/src/config-loader.ts; packages/micro-arch/src/{config,preset,index}.ts; packages/{rsbuild,federation}/src/config.ts; packages/micro-arch/tests/config.test.ts; tests/fixtures/config/*.
+**Files:** packages/core/src/config-loader.ts; packages/micro-chef/src/{config,preset,index}.ts; packages/{rsbuild,federation}/src/config.ts; packages/micro-chef/tests/config.test.ts; tests/fixtures/config/*.
 
-**Interfaces:** core `ConfigLoader<TInput,TResolved>` с `load(path, context): Promise<TInput>` и внедрённым `resolve(input, overrides, context): TResolved`. Facade: `defineConfig(config: ArchConfigExport): ArchConfigExport`, `resolveArchConfig(input: ArchConfig, overrides: CliOverrides, context: ConfigContext): ResolvedArchConfig`, `createDefaultPreset(config): readonly ArchPlugin[]`. ConfigContext={root,command,mode}; export — объект либо async factory.
+**Interfaces:** core `ConfigLoader<TInput,TResolved>` с `load(path, context): Promise<TInput>` и внедрённым `resolve(input, overrides, context): TResolved`. Facade: `defineConfig(config: ChefConfigExport): ChefConfigExport`, `resolveChefConfig(input: ChefConfig, overrides: CliOverrides, context: ConfigContext): ResolvedChefConfig`, `createDefaultPreset(config): readonly ChefPlugin[]`. ConfigContext={root,command,mode}; export — объект либо async factory.
 
 - [x] Написать failing tests точных defaults, CLI precedence, undefined, замены массивов, federation=false, неизвестных полей, обязательного имени и ошибки с путём поля.
-- [x] Запустить `bun test packages/micro-arch/tests/config.test.ts`.
+- [x] Запустить `bun test packages/micro-chef/tests/config.test.ts`.
 - [x] Реализовать TS loading через Bun и статическую композицию схем facade. Валидировать исходные поля до setup, CLI overrides после parsing. Factory вызывается один раз.
 - [x] Добавить fixture с пробелами в пути, --root вне cwd и --config в подкаталоге: entry/output остаются относительно root. Не искать конфиг в родителях.
 - [x] Проверить неизменяемость resolved data, не замораживая произвольное состояние сторонних plugin instances. Plugin metadata хранить отдельно от resolved config, передаваемого команде.
@@ -98,7 +98,7 @@ ArchPlugin содержит id, apiVersion:1, requires/before/after и синх�
 
 ## Task 5: CLI и сторонняя команда без сборщика
 
-**Files:** packages/cli/src/{bootstrap,options,help,signals,run,index}.ts; packages/micro-arch/src/bin.ts; packages/cli/tests/options.test.ts; tests/integration/cli.test.ts; examples/command-plugin/{plugin,command}.ts.
+**Files:** packages/cli/src/{bootstrap,options,help,signals,run,index}.ts; packages/micro-chef/src/bin.ts; packages/cli/tests/options.test.ts; tests/integration/cli.test.ts; examples/command-plugin/{plugin,command}.ts.
 
 **Interfaces:** `runCli(argv: readonly string[], services: CliServices): Promise<number>`. CliServices передаёт version, loader/resolver, preset и logger. `parseCommandOptions(argv, definitions): ParsedOptions`. Bin связывает facade и CLI, задаёт exit status; signals adapter передаёт AbortSignal с причиной завершения.
 
@@ -113,11 +113,11 @@ ArchPlugin содержит id, apiVersion:1, requires/before/after и синх�
 
 **Files:** packages/rsbuild/src/{plugin,extension,config,backend,index}.ts; packages/federation/src/{plugin,config,index}.ts; packages/rsbuild/tests/config.test.ts; tests/integration/env.test.ts.
 
-**Interfaces:** `rsbuildConfigPoint: ExtensionPoint<RsbuildContributor>`; contributor `(config: RsbuildConfig, context: BuildContext) => Promise<RsbuildConfig> | RsbuildConfig`. `createBackend(context: BuildContext): Promise<BackendHandle>`; handle build/startDev/preview/close. `createRsbuildPlugin(): ArchPlugin`, `createFederationPlugin(options: FederationOptions): ArchPlugin`.
+**Interfaces:** `rsbuildConfigPoint: ExtensionPoint<RsbuildContributor>`; contributor `(config: RsbuildConfig, context: BuildContext) => Promise<RsbuildConfig> | RsbuildConfig`. `createBackend(context: BuildContext): Promise<BackendHandle>`; handle build/startDev/preview/close. `createRsbuildPlugin(): ChefPlugin`, `createFederationPlugin(options: FederationOptions): ChefPlugin`.
 
 BuildContext содержит resolved backend sections, root/command/mode, explicitOverrides, logger/signal и contributors. BackendConfig sections экспортируются владеющими пакетами; core не импортирует их. Пользовательский configure может мутировать draft или вернуть replacement, sync/async; undefined означает использование draft.
 
-- [x] Написать failing tests pipeline: mapped Arch config → contributions → configure → invariants; порядок стабилен, CLI override не исчезает.
+- [x] Написать failing tests pipeline: mapped Chef config → contributions → configure → invariants; порядок стабилен, CLI override не исчезает.
 - [x] Реализовать ленивый import @rsbuild/core и MF integration внутри execution, не setup/index. Стандартный preset соединяет плагины из tasks 4/5.
 - [x] Настроить manifest явно, отключить генерацию/скачивание federation types, сохранить явные exposes/remotes/shared; federation=false не импортирует MF.
 - [x] Добавить tests удаления/дублирования MF и изменения имени/root/CLI port через configure: запуск отклоняется. Проверить invariants после нормализации, учитывая отложенные native hooks; не заявлять sandbox произвольных native plugins.
@@ -139,12 +139,12 @@ BuildContext содержит resolved backend sections, root/command/mode, expl
 
 ## Task 8: Пользовательские примеры и browser smoke
 
-**Files:** examples/{host,remote}/{package.json,arch.config.ts,src/index.ts}; examples/remote/src/mount.ts; tests/browser/federation.test.ts; tests/browser/support/servers.ts; examples/README.md.
+**Files:** examples/{host,remote}/{package.json,chef.config.ts,src/index.ts}; examples/remote/src/mount.ts; tests/browser/federation.test.ts; tests/browser/support/servers.ts; examples/README.md.
 
 **Interfaces:** remote exposes ./mount; host remotes remote@http://localhost:3001/mf-manifest.json; host port 3000, remote 3001. Fixture mount устанавливает DOM marker `remote-loaded`. Оба используют facade как пользовательские проекты.
 
 - [x] Выбрать browser runner, проверить документацию и добавить как dev dependency. Написать failing browser test: запустить оба dev процесса, открыть host, дождаться remote-loaded.
-- [x] Реализовать framework-neutral примеры и конкретный разрешённый CORS origin. Никакого wildcard по умолчанию в Arch.
+- [x] Реализовать framework-neutral примеры и конкретный разрешённый CORS origin. Никакого wildcard по умолчанию в Chef.
 - [x] Добавить production вариант: независимо build host/remote, запустить preview, увидеть тот же marker; проверить отсутствие failed requests и корректные chunk URLs.
 - [x] Реализовать teardown серверов/браузера при падении assertion. Не ожидать сквозного HMR: изменение remote проверять через reload host.
 - [x] Выполнить `pnpm test:browser`; записать фактическое окружение/результат. Коммит `test: verify host and remote in browser`.
@@ -155,7 +155,7 @@ BuildContext содержит resolved backend sections, root/command/mode, expl
 
 **Interfaces:** `pnpm verify:package` пакует все runtime-пакеты, устанавливает их tarballs в чистый temporary project вне workspace, проверяет bin и type imports. Без npm publish и сетевой зависимости от неопубликованных имён scope.
 
-- [x] Добавить failing package test: pnpm install tarballs → запуск установленного arch под Bun → build fixture; typecheck отдельного потребителя defineConfig/definePlugin.
+- [x] Добавить failing package test: pnpm install tarballs → запуск установленного chef под Bun → build fixture; typecheck отдельного потребителя defineConfig/definePlugin.
 - [x] Проверить package exports/files/bin, .d.ts и отсутствие unresolved workspace:* в tarballs; поправить package build при необходимости. Проверить, что верхнеуровневые imports не загружают backend.
 - [x] Настроить CI для зафиксированных версий: frozen install, typecheck, unit, integration, browser, package verification. Проверить актуальную документацию используемых Actions; не заявлять поддержку непроверенных ОС.
 - [x] Выполнить `pnpm build:packages`, `pnpm typecheck`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:browser`, `pnpm verify:package` и зафиксировать реальные результаты.

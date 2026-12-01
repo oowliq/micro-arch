@@ -1,5 +1,5 @@
 {
-  "name": "@micro-arch/cli",
+  "name": "@micro-chef/cli",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -13,11 +13,11 @@
     "dist"
   ],
   "dependencies": {
-    "@micro-arch/core": "workspace:*",
-    "@micro-arch/plugin-elysia": "workspace:*",
-    "@micro-arch/plugin-module-federation": "workspace:*",
-    "@micro-arch/plugin-rsbuild": "workspace:*",
-    "@micro-arch/server": "workspace:*",
+    "@micro-chef/core": "workspace:*",
+    "@micro-chef/plugin-elysia": "workspace:*",
+    "@micro-chef/plugin-module-federation": "workspace:*",
+    "@micro-chef/plugin-rsbuild": "workspace:*",
+    "@micro-chef/server": "workspace:*",
     "commander": "15.1.0",
     "dotenv": "16.6.1",
     "dotenv-expand": "12.0.3",
@@ -33,6 +33,6 @@
     "test": "bun test tests"
   },
   "bin": {
-    "arch": "bin/arch.js"
+    "chef": "bin/chef.js"
   }
 }

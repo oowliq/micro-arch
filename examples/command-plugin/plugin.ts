@@ -1,4 +1,4 @@
-import { definePlugin } from "@micro-arch/cli";
+import { definePlugin } from "@micro-chef/cli";
 
 export function diagnostics() {
   return definePlugin({

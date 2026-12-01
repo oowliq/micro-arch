@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import { projectServerConfig } from "./project-config";
 import type { ProductionMetadata } from "./types";
 
@@ -31,7 +31,7 @@ export async function buildProduction(
   );
 
   if (existing?.isSymbolicLink()) {
-    throw new ArchError(
+    throw new ChefError(
       "Каталог серверной сборки не должен быть символической ссылкой",
     );
   }
@@ -53,7 +53,7 @@ export async function buildProduction(
         !name.split("/").some((part) => part.startsWith(".")),
     );
   const metadata: ProductionMetadata = { ...settings, files };
-  const temporary = await mkdtemp(join(tmpdir(), "arch-server-build-"));
+  const temporary = await mkdtemp(join(tmpdir(), "chef-server-build-"));
 
   try {
     const entry = join(temporary, "index.ts");
@@ -80,7 +80,7 @@ if (import.meta.main) { await runStandalone(() => start()); }
       minify: false,
       plugins: [
         {
-          name: "arch-server-config",
+          name: "chef-server-config",
 
           setup(build) {
             build.onLoad({ filter: /\.[cm]?[jt]s$/ }, async (args) => {
@@ -89,8 +89,8 @@ if (import.meta.main) { await runStandalone(() => start()); }
                   args.path.replaceAll("\\", "/"),
                 )
               ) {
-                throw new ArchError(
-                  "Серверная конфигурация зависит от сборщика. Вынесите build-only настройки в rsbuild/plugins явного объекта arch.config.ts; они не должны использоваться серверными обработчиками.",
+                throw new ChefError(
+                  "Серверная конфигурация зависит от сборщика. Вынесите build-only настройки в rsbuild/plugins явного объекта chef.config.ts; они не должны использоваться серверными обработчиками.",
                 );
               }
 
@@ -112,10 +112,10 @@ if (import.meta.main) { await runStandalone(() => start()); }
     });
 
     if (!result.success) {
-      throw new ArchError("Не удалось собрать production-сервер", 1);
+      throw new ChefError("Не удалось собрать production-сервер", 1);
     }
   } catch (cause) {
-    throw new ArchError("Не удалось собрать production-сервер Elysia", 1, {
+    throw new ChefError("Не удалось собрать production-сервер Elysia", 1, {
       cause,
     });
   } finally {

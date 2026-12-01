@@ -1,14 +1,14 @@
 import {
-  ArchError,
+  ChefError,
   extensionPoint,
   type ExtensionExecutor,
-} from "@micro-arch/core";
+} from "@micro-chef/core";
 import type { ServerProvider } from "./types";
 
 export const serverProviderPoint = extensionPoint<
   readonly ServerProvider[],
   void
->("arch:server:provider");
+>("chef:server:provider");
 
 export async function resolveServerProvider(
   extensions: ExtensionExecutor,
@@ -16,13 +16,13 @@ export async function resolveServerProvider(
   const providers = await extensions.apply(serverProviderPoint, [], undefined);
 
   if (providers.length === 0) {
-    throw new ArchError(
-      "Серверный провайдер не зарегистрирован. Подключите серверный Arch-плагин.",
+    throw new ChefError(
+      "Серверный провайдер не зарегистрирован. Подключите серверный Chef-плагин.",
     );
   }
 
   if (providers.length !== 1) {
-    throw new ArchError(
+    throw new ChefError(
       `Зарегистрировано несколько серверных провайдеров: ${providers.map((provider) => provider.id).join(", ")}`,
     );
   }

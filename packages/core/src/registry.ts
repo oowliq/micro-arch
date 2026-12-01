@@ -1,4 +1,4 @@
-import { ArchError } from "./errors";
+import { ChefError } from "./errors";
 import { registerCommand, type RegisteredCommand } from "./command-registry";
 import type { ExtensionPoint, Contributor } from "./extensions";
 import type { Hook, HookName } from "./hooks";
@@ -19,7 +19,7 @@ export function createRegistry() {
 
   const ensureRegistrationOpen = () => {
     if (sealed) {
-      throw new ArchError("Регистрация плагинов уже завершена");
+      throw new ChefError("Регистрация плагинов уже завершена");
     }
   };
 
@@ -32,7 +32,7 @@ export function createRegistry() {
       try {
         value = (await contribution.run(value, context)) as T;
       } catch (cause) {
-        throw new ArchError(
+        throw new ChefError(
           `Ошибка расширения ${point.id} (плагин ${contribution.owner})`,
           1,
           { cause },
@@ -58,7 +58,7 @@ export function createRegistry() {
         extensions: {
           async apply(point, value, context) {
             if (!sealed) {
-              throw new ArchError(
+              throw new ChefError(
                 "Расширения можно выполнять только после завершения setup всех плагинов",
               );
             }

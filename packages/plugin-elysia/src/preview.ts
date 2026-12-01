@@ -1,11 +1,11 @@
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import type {
   ProductionOverrides,
   ServerHandle,
   ServerPreviewInput,
-} from "@micro-arch/server";
+} from "@micro-chef/server";
 
 export async function startPreview({
   outputDirectory,
@@ -15,8 +15,8 @@ export async function startPreview({
   const entry = join(outputDirectory, "server/index.js");
 
   if (!(await Bun.file(entry).exists())) {
-    throw new ArchError(
-      "Готовый сервер не найден. Сначала выполните arch build.",
+    throw new ChefError(
+      "Готовый сервер не найден. Сначала выполните chef build.",
       1,
     );
   }

@@ -34,7 +34,7 @@ test("env is loaded before config imports and factories with file and process pr
     await mkdir(join(project.root, "config"));
     await writeFile(
       join(project.root, "config/value.ts"),
-      "export const name = process.env.ARCH_ENV_NAME;",
+      "export const name = process.env.CHEF_ENV_NAME;",
     );
     await writeFile(
       join(project.root, "config/custom.ts"),
@@ -46,9 +46,9 @@ test("env is loaded before config imports and factories with file and process pr
           api.commands.register({ name: 'inspect', description: 'Проверка', options: {},
             load: async () => ({ run(ctx) {
               ctx.logger.info(JSON.stringify([ctx.config.app.name, mode,
-                process.env.ARCH_ENV_BASE, process.env.ARCH_ENV_LOCAL,
-                process.env.ARCH_ENV_MODE, process.env.ARCH_ENV_EXPANDED,
-                process.env.ARCH_ENV_SHELL, process.env.ARCH_ENV_EMPTY]));
+                process.env.CHEF_ENV_BASE, process.env.CHEF_ENV_LOCAL,
+                process.env.CHEF_ENV_MODE, process.env.CHEF_ENV_EXPANDED,
+                process.env.CHEF_ENV_SHELL, process.env.CHEF_ENV_EMPTY]));
             } }) });
         } }]
       });
@@ -56,26 +56,26 @@ test("env is loaded before config imports and factories with file and process pr
     );
     await writeFile(
       join(project.root, ".env"),
-      "ARCH_ENV_NAME=base\nARCH_ENV_BASE=base-only\nARCH_ENV_LOCAL=base\nARCH_ENV_MODE=base\nARCH_ENV_SHELL=file\nARCH_ENV_EMPTY=file\n",
+      "CHEF_ENV_NAME=base\nCHEF_ENV_BASE=base-only\nCHEF_ENV_LOCAL=base\nCHEF_ENV_MODE=base\nCHEF_ENV_SHELL=file\nCHEF_ENV_EMPTY=file\n",
     );
     await writeFile(
       join(project.root, ".env.local"),
-      "ARCH_ENV_NAME=local\nARCH_ENV_LOCAL=local-only\nARCH_ENV_MODE=local\n",
+      "CHEF_ENV_NAME=local\nCHEF_ENV_LOCAL=local-only\nCHEF_ENV_MODE=local\n",
     );
     await writeFile(
       join(project.root, ".env.grtfghr"),
-      "ARCH_ENV_NAME=mode\nARCH_ENV_MODE=mode-only\n",
+      "CHEF_ENV_NAME=mode\nCHEF_ENV_MODE=mode-only\n",
     );
     await writeFile(
       join(project.root, ".env.grtfghr.local"),
-      `ARCH_ENV_NAME=mode-local\nARCH_ENV_EXPANDED=\${ARCH_ENV_NAME}/\${ARCH_ENV_SHELL}\n`,
+      `CHEF_ENV_NAME=mode-local\nCHEF_ENV_EXPANDED=\${CHEF_ENV_NAME}/\${CHEF_ENV_SHELL}\n`,
     );
     const result = await run(
       project.root,
       ["inspect", "--mode", "grtfghr", "--config", "config/custom.ts"],
       {
-        ARCH_ENV_SHELL: "shell",
-        ARCH_ENV_EMPTY: "",
+        CHEF_ENV_SHELL: "shell",
+        CHEF_ENV_EMPTY: "",
       },
     );
 
@@ -127,10 +127,10 @@ test("remote env loads before config imports and overrides shell and local files
         authorization: request.headers.get("authorization"),
       });
       return Response.json({
-        ARCH_REMOTE_NAME: "remote-app",
-        ARCH_REMOTE_SHELL: "remote",
-        ARCH_REMOTE_EMPTY: "",
-        ARCH_REMOTE_LITERAL: "$literal",
+        CHEF_REMOTE_NAME: "remote-app",
+        CHEF_REMOTE_SHELL: "remote",
+        CHEF_REMOTE_EMPTY: "",
+        CHEF_REMOTE_LITERAL: "$literal",
         PUBLIC_REMOTE_MESSAGE: "public-remote",
       });
     },
@@ -139,7 +139,7 @@ test("remote env loads before config imports and overrides shell and local files
     import { name } from './name';
     export default { app: { scope: 'test', name }, preset: [], plugins: [{ id: 'inspect', apiVersion: 1, setup(api) {
       api.commands.register({ name: 'inspect', description: 'Проверка', options: {}, load: async () => ({ run(ctx) {
-        ctx.logger.info(JSON.stringify([ctx.config.app.name, process.env.ARCH_REMOTE_SHELL, process.env.ARCH_REMOTE_EMPTY, process.env.ARCH_REMOTE_LITERAL, process.env.PUBLIC_REMOTE_MESSAGE]));
+        ctx.logger.info(JSON.stringify([ctx.config.app.name, process.env.CHEF_REMOTE_SHELL, process.env.CHEF_REMOTE_EMPTY, process.env.CHEF_REMOTE_LITERAL, process.env.PUBLIC_REMOTE_MESSAGE]));
       } }) });
     } }] };
   `);
@@ -147,16 +147,16 @@ test("remote env loads before config imports and overrides shell and local files
   try {
     await writeFile(
       join(project.root, "name.ts"),
-      "export const name = process.env.ARCH_REMOTE_NAME;",
+      "export const name = process.env.CHEF_REMOTE_NAME;",
     );
     await writeFile(
       join(project.root, ".env.staging.local"),
-      "ARCH_REMOTE_NAME=local-app\nARCH_REMOTE_TOKEN=local-token\nARCH_REMOTE_EMPTY=local\n",
+      "CHEF_REMOTE_NAME=local-app\nCHEF_REMOTE_TOKEN=local-token\nCHEF_REMOTE_EMPTY=local\n",
     );
     await writeFile(
-      join(project.root, "arch.env.ts"),
+      join(project.root, "chef.env.ts"),
       `
-      const token = process.env.ARCH_REMOTE_TOKEN;
+      const token = process.env.CHEF_REMOTE_TOKEN;
       export default async ({ mode, command, root, signal }) => {
         const url = new URL(${JSON.stringify(service.url.href)});
         url.searchParams.set('mode', mode); url.searchParams.set('command', command); url.searchParams.set('root', root);
@@ -167,7 +167,7 @@ test("remote env loads before config imports and overrides shell and local files
     `,
     );
     const result = await run(project.root, ["inspect", "--mode", "staging"], {
-      ARCH_REMOTE_SHELL: "shell",
+      CHEF_REMOTE_SHELL: "shell",
     });
 
     expect(result.code, result.err).toBe(0);
@@ -203,11 +203,11 @@ test("remote loader failures stop before config without leaking their contents e
       "export default async () => ({ get TOKEN() { throw new Error('remote-secret-sentinel'); } });",
     ];
     for (const source of variants) {
-      await writeFile(join(project.root, "arch.env.ts"), source);
+      await writeFile(join(project.root, "chef.env.ts"), source);
       const result = await run(project.root, ["help", "--project", "--debug"]);
 
       expect(result.code).toBe(2);
-      expect(result.err).toContain("arch.env.ts");
+      expect(result.err).toContain("chef.env.ts");
       expect(result.out + result.err).not.toContain("remote-secret-sentinel");
       expect(result.out + result.err).not.toContain("config-must-not-run");
     }
@@ -219,7 +219,7 @@ test("remote loader failures stop before config without leaking their contents e
   }
 });
 
-test("a broken arch.env.ts link fails instead of silently using local env", async () => {
+test("a broken chef.env.ts link fails instead of silently using local env", async () => {
   const project = await fixture(
     "export default {app:{scope:'test',name:'local'},preset:[]};",
   );
@@ -229,14 +229,14 @@ test("a broken arch.env.ts link fails instead of silently using local env", asyn
     await mkdir(target);
     await symlink(
       target,
-      join(project.root, "arch.env.ts"),
+      join(project.root, "chef.env.ts"),
       process.platform === "win32" ? "junction" : "dir",
     );
     await rm(target, { recursive: true });
     const result = await run(project.root, ["help", "--project"]);
 
     expect(result.code).toBe(2);
-    expect(result.err).toContain("arch.env.ts");
+    expect(result.err).toContain("chef.env.ts");
   } finally {
     await project.close();
   }

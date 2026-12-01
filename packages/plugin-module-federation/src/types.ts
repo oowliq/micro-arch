@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { ArchError, type CommandContext } from "@micro-arch/core";
-import type { BuildConfig } from "@micro-arch/plugin-rsbuild";
+import { ChefError, type CommandContext } from "@micro-chef/core";
+import type { BuildConfig } from "@micro-chef/plugin-rsbuild";
 import type { FederationOptions } from "./config";
 import {
   federationContainerName,
@@ -10,7 +10,7 @@ import {
 
 export function automaticTypesDisabled(): boolean {
   return ["1", "true"].includes(
-    process.env.ARCH_TYPES_DISABLED?.toLowerCase() ?? "",
+    process.env.CHEF_TYPES_DISABLED?.toLowerCase() ?? "",
   );
 }
 
@@ -26,7 +26,7 @@ export async function consumeRemoteTypes(
     const { name, entry } = resolveFederationRemote(remote);
 
     if (entry.startsWith("/") && !options.typesOrigin) {
-      throw new ArchError(
+      throw new ChefError(
         `Для получения типов ${name} задайте federation.typesOrigin или абсолютный entry`,
         1,
       );
@@ -61,7 +61,7 @@ export async function consumeRemoteTypes(
     .map((remote) => remote.name);
 
   if (failedNames.length) {
-    throw new ArchError(
+    throw new ChefError(
       `Не удалось получить типы микрофронтов: ${failedNames.join(", ")}. Проверьте доступность manifest и опубликованных типов.`,
       1,
     );
@@ -83,7 +83,7 @@ export async function generateFederationTypes(
   const tsConfigPath = join(context.root, "tsconfig.json");
 
   if (!(await Bun.file(tsConfigPath).exists())) {
-    throw new ArchError(
+    throw new ChefError(
       "Для генерации типов exposes нужен tsconfig.json в корне проекта",
       1,
     );
@@ -110,7 +110,7 @@ export async function generateFederationTypes(
       },
     });
   } catch (cause) {
-    throw new ArchError(
+    throw new ChefError(
       "Не удалось сгенерировать типы exposes. Проверьте TypeScript и tsconfig.json проекта.",
       1,
       { cause },

@@ -1,5 +1,5 @@
 {
-  "name": "@micro-arch/plugin-rsbuild",
+  "name": "@micro-chef/plugin-rsbuild",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -12,8 +12,8 @@
     "dist"
   ],
   "dependencies": {
-    "@micro-arch/core": "workspace:*",
-    "@micro-arch/server": "workspace:*",
+    "@micro-chef/core": "workspace:*",
+    "@micro-chef/server": "workspace:*",
     "@rsbuild/core": "2.3.6",
     "@rsbuild/plugin-react": "2.1.1",
     "cli-table3": "0.6.5"

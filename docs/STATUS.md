@@ -1,16 +1,26 @@
-# Состояние Micro Arch
+# Состояние Micro Chef
 
 Обновлено: 2026-12-01. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
+## Переименование в Микро Шеф
+
+По запросу пользователя проект называется «Микро Шеф» / Micro Chef. CLI — `chef`, конфигурация — `chef.config.ts`, ранний загрузчик окружения — `chef.env.ts`. Все шесть пакетов используют `@micro-chef/*`, примеры — `@micro-chef-example/*`; публичные типы и функции переименованы в `ChefConfig`, `ResolvedChefConfig`, `ChefPlugin`, `ChefPreset`, `ChefError`, `createChefLogger`, `resolveChefConfig`. Plugin/extension ID используют `chef:*`, внутренние federation-имена — `chef_`, флаг типов — `CHEF_TYPES_DISABLED`. Старые имена не поддерживаются: это согласованное переименование до публикации.
+
+Обновлены исходники, launcher, package manifests, workspace lockfile, Turbo, примеры, тесты, инструкции и проектные документы, включая имена файлов дизайна/плана и ссылки на них. Терминология прежних записей ниже также приведена к новому имени; результаты прежних проверок остаются историческими. Локальный каталог и URL Git remote этим изменением не переименовывались.
+
+Frozen offline install прошёл с обновлением workspace-ссылок. Полный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64: **21/21 задач без кеша**, format/lint/build/typecheck, **117 unit/compatibility/integration tests**, **10 Chromium scenarios**, установка и проверка **6 tarballs**. Установленный `chef` подтвердил новое имя в справке, сборку через `chef.config.ts`, выполнение `chef.env.ts`, `chef types` и публичные типы из `@micro-chef/*`. Windows CI не запускался.
+
+Выполнены отдельный code-simplifier и финальный craftsmanship/diff review: изменения реализации ограничены согласованным переименованием, дополнительные assertions проверяют имя CLI. Поиск по файлам репозитория не нашёл старых имён; ссылки на переименованные документы проверены. Коммит, push и публикация не выполнялись.
+
 ## Типы микрофронтов
 
-Добавлены автоматические типы при dev/build и команда `arch types` без сборщика/сервера. Официальный DTS API MF 2.9.4 генерирует архив exposes в output.dir и получает remotes в @mf-types. Для относительных entry пользователь выбрал `federation.typesOrigin`; runtime URL не меняется. CLI проверяет origin без вывода входных значений. TypeScript устанавливается в проекте, для генерации exposes требуется tsconfig.json.
+Добавлены автоматические типы при dev/build и команда `chef types` без сборщика/сервера. Официальный DTS API MF 2.9.4 генерирует архив exposes в output.dir и получает remotes в @mf-types. Для относительных entry пользователь выбрал `federation.typesOrigin`; runtime URL не меняется. CLI проверяет origin без вывода входных значений. TypeScript устанавливается в проекте, для генерации exposes требуется tsconfig.json.
 
-`ARCH_TYPES_DISABLED=1|true` отключает автоматическую генерацию и скачивание; явная `arch types` выполняется независимо от флага. Переменная проходит через Turbo dev/app build. Preview/help типов не создают. Ошибки скачивания дают предупреждение при dev/build и код 1 у отдельной команды. Проверяются результаты каждого архива: upstream consumeTypes сам по себе может скрыть ошибки. Потребитель обновляет типы при запуске или вручную; постоянный MF websocket broker отключён. Типизация прямых imports подключается через paths; расширение loadRemote API не добавляется.
+`CHEF_TYPES_DISABLED=1|true` отключает автоматическую генерацию и скачивание; явная `chef types` выполняется независимо от флага. Переменная проходит через Turbo dev/app build. Preview/help типов не создают. Ошибки скачивания дают предупреждение при dev/build и код 1 у отдельной команды. Проверяются результаты каждого архива: upstream consumeTypes сам по себе может скрыть ошибки. Потребитель обновляет типы при запуске или вручную; постоянный MF websocket broker отключён. Типизация прямых imports подключается через paths; расширение loadRemote API не добавляется.
 
-Проверены реальные архивы и manifest, scoped imports компилятором TypeScript 7 (корректный аргумент принимается, неверный отклоняется), автоматическое скачивание при build, получение через origin, env из .env, отсутствие запросов при отключении, ручной запуск поверх флага, dev-выдача архива, --root вне cwd с пробелами, ошибки недоступного remote и сохранение существующего output без JS/manifest при arch types. Примеры получили tsconfig и scripts types; минимальный ручной контракт host сохранён для проверки чистого checkout. Выполнены code-simplifier и финальный craftsmanship review: общее разрешение entry, ленивые импорты, скачивание в hook компилятора с api.logger и сохранением logLevel, без новых контрактов Core.
+Проверены реальные архивы и manifest, scoped imports компилятором TypeScript 7 (корректный аргумент принимается, неверный отклоняется), автоматическое скачивание при build, получение через origin, env из .env, отсутствие запросов при отключении, ручной запуск поверх флага, dev-выдача архива, --root вне cwd с пробелами, ошибки недоступного remote и сохранение существующего output без JS/manifest при chef types. Примеры получили tsconfig и scripts types; минимальный ручной контракт host сохранён для проверки чистого checkout. Выполнены code-simplifier и финальный craftsmanship review: общее разрешение entry, ленивые импорты, скачивание в hook компилятора с api.logger и сохранением logLevel, без новых контрактов Core.
 
-Полный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64: 21/21 задач без кеша, format/lint/build/typecheck, 117 unit/compatibility/integration tests, 10 Chromium scenarios, установка и проверка 6 tarballs. Packaging smoke дополнительно подтвердил arch types установленным CLI вне workspace. Заключительный полный прогон после этого расширения также прошёл: 21/21 задач без кеша. Windows CI не запускался. Коммит и push не выполнялись.
+Полный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64: 21/21 задач без кеша, format/lint/build/typecheck, 117 unit/compatibility/integration tests, 10 Chromium scenarios, установка и проверка 6 tarballs. Packaging smoke дополнительно подтвердил chef types установленным CLI вне workspace. Заключительный полный прогон после этого расширения также прошёл: 21/21 задач без кеша. Windows CI не запускался. Коммит и push не выполнялись.
 
 ## Метки статуса без локализации
 
@@ -20,23 +30,23 @@ Format/lint, build/typecheck, 110 unit/compatibility/integration tests, 10 Chrom
 
 ## Короткие префиксы логов
 
-По уточнению пользователя сокращены только префиксы: `ИНФО @admin/host › сообщение`. Обычный вывод сохраняет первую заданную область (имя приложения), без повторяющихся micro-arch и дочерних Rsbuild/Rspack. `--debug` сохраняет полную цепочку источников. Корневые сообщения CLI выводятся с уровнем без области, standalone — с Elysia. Состав событий, таблицы файлов, диагностика, потоки, цвета и logLevel не менялись. README и LOGGING.md обновлены.
+По уточнению пользователя сокращены только префиксы: `ИНФО @admin/host › сообщение`. Обычный вывод сохраняет первую заданную область (имя приложения), без повторяющихся micro-chef и дочерних Rsbuild/Rspack. `--debug` сохраняет полную цепочку источников. Корневые сообщения CLI выводятся с уровнем без области, standalone — с Elysia. Состав событий, таблицы файлов, диагностика, потоки, цвета и logLevel не менялись. README и LOGGING.md обновлены.
 
 Выполнены отдельный code-simplifier, финальный craftsmanship review и diff относительно состояния до задачи. Полный `pnpm check` прошёл на macOS arm64: **21/21 задач без кеша**, format/lint/build/typecheck, **110 unit/compatibility/integration tests**, **10 Chromium scenarios**, проверка **6 tarballs**. Существующие проверки уточнены для компактного префикса, полного debug-контекста и корневой ошибки; реальная сборка проверяет сохранение таблицы и compiler diagnostics. В этой сессии Bun 1.4.5 запущен через pnpm dlx, pnpm сообщает 12.16.1. Windows CI не запускался. Коммит и push не выполнялись; прежние изменения сохранены.
 
-## Удалённые env через arch.env.ts
+## Удалённые env через chef.env.ts
 
-Реализован утверждённый контракт: необязательный arch.env.ts в root экспортирует async EnvLoader({ mode, command, root, signal }) с результатом Record<string, string>. Типы EnvLoader/EnvLoaderContext экспортируются CLI. Локальные env доступны при импорте загрузчика, его результат перекрывает shell и файлы до импорта arch.config.ts. В браузер автоматически публикуются только PUBLIC_*. Пустые и содержащие доллар строки передаются буквально. Загрузчик и его результаты не встраиваются в standalone: runtime env передаётся при запуске.
+Реализован утверждённый контракт: необязательный chef.env.ts в root экспортирует async EnvLoader({ mode, command, root, signal }) с результатом Record<string, string>. Типы EnvLoader/EnvLoaderContext экспортируются CLI. Локальные env доступны при импорте загрузчика, его результат перекрывает shell и файлы до импорта chef.config.ts. В браузер автоматически публикуются только PUBLIC_*. Пустые и содержащие доллар строки передаются буквально. Загрузчик и его результаты не встраиваются в standalone: runtime env передаётся при запуске.
 
 CLI проверяет весь результат до применения, скрывает исходные ошибки даже с debug, передаёт AbortSignal и не применяет отменённый результат. Повреждённая ссылка загрузчика вызывает ошибку. Глобальные help/version обходят загрузчик, проектная справка исполняет его. Единый владелец env сохраняет исходные и последние применённые значения и восстанавливает их после cleanup; отличающиеся изменения команды сохраняются. Windows-ключи учитываются без различия регистра.
 
 Новые тесты воспроизвели отсутствие удалённых env до реализации. Проверены реальный локальный HTTP-запрос, mode/root/command/signal, импорт конфига, shell override, dev/preview, отсутствие секретов в клиентском/серверном JS, ошибки, отмена и восстановление env. Выполнены code-simplifier, финальный craftsmanship review и независимое ревью. Выявленные ревью утечка ошибки getter и игнорирование повреждённой ссылки исправлены с RED→GREEN тестами. Сценарий изменения командой remote → local также воспроизведён и исправлен общим владельцем env.
 
-Итоговый TURBO_FORCE=true pnpm check прошёл на macOS arm64: **21/21 задач без кеша**, format/lint/build/typecheck, **110 unit/compatibility/integration tests**, **10 Chromium scenarios**, установка/сборка/декларации **6 tarballs**, включая arch.env.ts. Сохраняется предупреждение tsdown о deprecated генераторе tsgo для TypeScript 7.0. Windows CI не запускался. Коммит и push не выполнялись.
+Итоговый TURBO_FORCE=true pnpm check прошёл на macOS arm64: **21/21 задач без кеша**, format/lint/build/typecheck, **110 unit/compatibility/integration tests**, **10 Chromium scenarios**, установка/сборка/декларации **6 tarballs**, включая chef.env.ts. Сохраняется предупреждение tsdown о deprecated генераторе tsgo для TypeScript 7.0. Windows CI не запускался. Коммит и push не выполнялись.
 
 ## Env до загрузки конфигурации
 
-По запросу пользователя CLI загружает env из root проекта до импорта `arch.config.ts` для всех проектных команд, включая dev/build/preview, проектную справку и команды плагинов. Значения доступны конфигу, его импортам и серверным обработчикам через `process.env`. Приоритет сохранён: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Парсинг и подстановки выполняют dotenv 16.6.1 и dotenv-expand 12.0.3. Глобальные help/version env не читают и сборщик не загружают. Отсутствующие файлы пропускаются; ошибки чтения явные и не оставляют частично загруженное окружение.
+По запросу пользователя CLI загружает env из root проекта до импорта `chef.config.ts` для всех проектных команд, включая dev/build/preview, проектную справку и команды плагинов. Значения доступны конфигу, его импортам и серверным обработчикам через `process.env`. Приоритет сохранён: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Парсинг и подстановки выполняют dotenv 16.6.1 и dotenv-expand 12.0.3. Глобальные help/version env не читают и сборщик не загружают. Отсутствующие файлы пропускаются; ошибки чтения явные и не оставляют частично загруженное окружение.
 
 Rsbuild больше не читает env-файлы: он публикует только `PUBLIC_*` из подготовленного окружения. CLI освобождает добавленные значения после завершения команды и её cleanup, сохраняя исходные и изменённые командой переменные. Preview получает актуальный env своего запуска. Standalone `bun --no-env-file dist/server/index.js` по-прежнему получает окружение процесса при запуске; env-файлы и build-time секреты в поставку не включаются. README, серверная документация и основной дизайн обновлены.
 
@@ -46,7 +56,7 @@ Rsbuild больше не читает env-файлы: он публикует �
 
 ## Zod для backend-конфига и cli-table3 для сводки файлов
 
-Общая `backendsSchema` на Zod 4.6.7 находится в `@micro-arch/server`. CLI включает её напрямую в `ArchConfig`, standalone использует `normalizeBackends` с той же схемой. Удалены дублирующая проверка формы в CLI и преобразование исключения обратно в Zod issue. Сохранены ограничения URL/путей, запрет лишних полей и дубликатов после нормализации, пустой массив по умолчанию. Ошибки содержат точные пути полей и русские причины без входных значений или адресов backend. Core новых зависимостей не получил.
+Общая `backendsSchema` на Zod 4.6.7 находится в `@micro-chef/server`. CLI включает её напрямую в `ChefConfig`, standalone использует `normalizeBackends` с той же схемой. Удалены дублирующая проверка формы в CLI и преобразование исключения обратно в Zod issue. Сохранены ограничения URL/путей, запрет лишних полей и дубликатов после нормализации, пустой массив по умолчанию. Ошибки содержат точные пути полей и русские причины без входных значений или адресов backend. Core новых зависимостей не получил.
 
 Сводка файлов использует cli-table3 0.6.5: компактная таблица без рамок и собственных цветов, размеры выровнены вправо, длинные имена обрезаются до 80 экранных колонок с многоточием. Для расчёта ширины используется `Bun.stringWidth`. Logger, logLevel, русские подписи и итоговый размер сохранены. Зависимости и pnpm-lock.yaml обновлены без изменения release-age политики.
 
@@ -62,21 +72,21 @@ Rsbuild больше не читает env-файлы: он публикует �
 
 tsdown успешно генерирует декларации с закреплённым TypeScript 7.0.2, но upstream предупреждает об устаревании этого генератора в пользу TypeScript 7.1+. Версия tsdown закреплена; обновление TypeScript не входит в эту задачу. Прежние два peer warning optional WASM graph остаются. Коммит и push не выполнялись.
 
-## Выбор пресета через arch.config.ts
+## Выбор пресета через chef.config.ts
 
-По уточнению пользователя `serverPlugin` удалён из публичных типов, схемы и композиции; старый ключ теперь вызывает ошибку. Добавлен `preset?: ArchPreset`, где `ArchPreset = readonly ArchPlugin[]`. Явный массив полностью заменяет стандартный набор, включая пустой `preset: []`; без поля создаётся стандартный Rsbuild/Elysia/MF с учётом federation:false. `plugins` дополняет выбранный набор. Все экземпляры проходят один граф зависимостей/конфликтов; сервер определяется зарегистрированным провайдером.
+По уточнению пользователя `serverPlugin` удалён из публичных типов, схемы и композиции; старый ключ теперь вызывает ошибку. Добавлен `preset?: ChefPreset`, где `ChefPreset = readonly ChefPlugin[]`. Явный массив полностью заменяет стандартный набор, включая пустой `preset: []`; без поля создаётся стандартный Rsbuild/Elysia/MF с учётом federation:false. `plugins` дополняет выбранный набор. Все экземпляры проходят один граф зависимостей/конфликтов; сервер определяется зарегистрированным провайдером.
 
-CLI экспортирует `ArchPreset` и `createDefaultPreset()`. `createRsbuildPlugin()` больше не требует внутреннего Registry или разделяемого mutable overrides. Core предоставляет ограниченный ExtensionExecutor: api.extensions.apply разрешён после завершения setup; handlers получают командные options при запуске. Пользовательские Rsbuild configure/contributor contexts не раскрывают executor и внутренние overrides. Preset/plugins не замораживают экземпляры и удаляются из явной серверной AST-проекции вместе с build-only bindings.
+CLI экспортирует `ChefPreset` и `createDefaultPreset()`. `createRsbuildPlugin()` больше не требует внутреннего Registry или разделяемого mutable overrides. Core предоставляет ограниченный ExtensionExecutor: api.extensions.apply разрешён после завершения setup; handlers получают командные options при запуске. Пользовательские Rsbuild configure/contributor contexts не раскрывают executor и внутренние overrides. Preset/plugins не замораживают экземпляры и удаляются из явной серверной AST-проекции вместе с build-only bindings.
 
-Проверены default/custom/empty, дополнение plugins, общий graph/requires/дубликаты, отсутствие стандартных команд при замене, lazy help и выполнение пользовательских команд. Реальный Rsbuild/Elysia через пользовательский preset и дополнительный plugins сохраняет API dev/preview, --port/--host/--out-dir (включая пробелы в output path), отказ при попытке изменить явный CLI port и server bundle. Packaging smoke теперь строит проект с явным createDefaultPreset и проверяет публичный ArchPreset вне workspace.
+Проверены default/custom/empty, дополнение plugins, общий graph/requires/дубликаты, отсутствие стандартных команд при замене, lazy help и выполнение пользовательских команд. Реальный Rsbuild/Elysia через пользовательский preset и дополнительный plugins сохраняет API dev/preview, --port/--host/--out-dir (включая пробелы в output path), отказ при попытке изменить явный CLI port и server bundle. Packaging smoke теперь строит проект с явным createDefaultPreset и проверяет публичный ChefPreset вне workspace.
 
 Выполнены отдельный code-simplifier и финальный craftsmanship/diff review; убрано разделяемое состояние overrides между setup и execution. Независимое ревью существенных замечаний не выявило. Финальный `TURBO_FORCE=true pnpm check` на macOS arm64 прошёл: 21/21 задач без кеша, format/lint/build/typecheck, 95 unit/compatibility/integration tests, 10 Chromium scenarios и 6 tarballs. Windows CI не запускался. Существующий diff сохранён; коммит и push не выполнялись.
 
-Документация: [пресеты](../README.md#пресеты), [серверный контракт](SERVER.md#серверный-arch-плагин), [дизайн](superpowers/specs/2026-12-01-preset-selection-design.md).
+Документация: [пресеты](../README.md#пресеты), [серверный контракт](SERVER.md#серверный-chef-плагин), [дизайн](superpowers/specs/2026-12-01-preset-selection-design.md).
 
-## Elysia как настоящий Arch-плагин
+## Elysia как настоящий Chef-плагин
 
-По запросу пользователя выделен `@micro-arch/server` — шестой пакет с ServerProvider, ServerHandle, DevelopmentBridge, общими настройками и BackendProxy/normalizeBackends. Core не получил HTTP-зависимостей. Rsbuild больше не импортирует Elysia и не имеет её в package.json: build/dev/preview обращаются к выбранному провайдеру. `createElysiaPlugin()` реализует ArchPlugin и регистрирует провайдер через setup с ленивыми handlers. Формат production-артефакта и preview-запуск принадлежат Elysia.
+По запросу пользователя выделен `@micro-chef/server` — шестой пакет с ServerProvider, ServerHandle, DevelopmentBridge, общими настройками и BackendProxy/normalizeBackends. Core не получил HTTP-зависимостей. Rsbuild больше не импортирует Elysia и не имеет её в package.json: build/dev/preview обращаются к выбранному провайдеру. `createElysiaPlugin()` реализует ChefPlugin и регистрирует провайдер через setup с ленивыми handlers. Формат production-артефакта и preview-запуск принадлежат Elysia.
 
 Сервер определяется составом плагинов. По последующему уточнению пользователя `serverPlugin` удалён: `preset` заменяет стандартный набор, `plugins` дополняет его. Экземпляры проходят общий граф, не попадают в замороженный resolved config и удаляются из явной standalone-проекции. Отсутствие и несколько провайдеров — явные ошибки. Сторонний сервер проверен с реальным Rsbuild: получает build/dev/preview, итоговый host/port, каталог вывода, mode, backends и middleware; cleanup вызывается после остановки.
 
@@ -84,13 +94,13 @@ CLI экспортирует `ArchPreset` и `createDefaultPreset()`. `createRsb
 
 Финальная проверка на macOS arm64: frozen offline install прошёл; после очистки dist всех шести пакетов `TURBO_FORCE=true pnpm check` выполнил 21/21 задач без кеша — формат, lint, сборку, typecheck, 89 unit/compatibility/integration tests, 10 Chromium scenarios и установку/сборку/публичные декларации шести tarballs. Подтверждены lazy imports, cleanup, строгие порты, Elysia API в dev/preview, переносимый standalone с runtime env, MF, basePath, HTTP-прокси и HMR/React Fast Refresh. Windows CI не запускался. Существовавшие до задачи изменения сохранены; коммит и push не выполнялись.
 
-Контракт и пример замены: [SERVER.md](SERVER.md#серверный-arch-плагин). Дизайн: [server-plugin-design](superpowers/specs/2026-12-01-server-plugin-design.md).
+Контракт и пример замены: [SERVER.md](SERVER.md#серверный-chef-плагин). Дизайн: [server-plugin-design](superpowers/specs/2026-12-01-server-plugin-design.md).
 
 ## Ревью качества и упрощение реализации
 
 Проверены исходники пяти пакетов, launcher, схема конфигурации, серверный lifecycle, защита output, MF-инварианты и упаковка. Публичные контракты, зависимости, пользовательские сообщения и границы пакетов сохранены.
 
-- CLI явно отделяет setup плагинов от выполнения команды. Options извлекаются по уже установленным Arch-ключам без повторного поиска в Commander; literal `no-*`, required и defaults сохраняют прежнюю семантику.
+- CLI явно отделяет setup плагинов от выполнения команды. Options извлекаются по уже установленным Chef-ключам без повторного поиска в Commander; literal `no-*`, required и defaults сохраняют прежнюю семантику.
 - Граф хранит плагин вместе с его зависимостями. При сортировке выбирается первый доступный узел; убраны отдельный индекс зависимостей, повторные преобразования Set в массивы и проверки уже установленных внутренних инвариантов. Порядок и диагностика циклов сохранены.
 - Встроенные команды описаны явными записями с ленивыми literal imports. TypeScript проверяет контекст handler без `as BuildContext`. Одноразовый диспетчер `commands/serve.ts` удалён; lifecycle dev находится в самой команде.
 - AST-проекция серверного конфига разделена на удаление build-настроек, очистку связанных bindings и очистку импортов внутри одного модуля. Непрозрачная ветка по-прежнему возвращает исходный текст целиком; серверные замыкания и сторонние side effects сохраняются.
@@ -105,9 +115,9 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 После исходного MVP выполнен рефакторинг по запросу пользователя:
 
-- Четыре пакета: `@micro-arch/core`, `@micro-arch/cli`, `@micro-arch/plugin-rsbuild`, `@micro-arch/plugin-module-federation`. Facade объединён с CLI; executable по-прежнему `arch`.
+- Четыре пакета: `@micro-chef/core`, `@micro-chef/cli`, `@micro-chef/plugin-rsbuild`, `@micro-chef/plugin-module-federation`. Facade объединён с CLI; executable по-прежнему `chef`.
 - Zod проверяет конфигурацию и вложенные параметры shared. Сообщения содержат пути ошибок, без дампа значений.
-- Commander разбирает globals/options и создаёт справку. Arch сохраняет собственные контракты команд, точные имена options, запрет повторов и ленивую загрузку handlers.
+- Commander разбирает globals/options и создаёт справку. Chef сохраняет собственные контракты команд, точные имена options, запрет повторов и ленивую загрузку handlers.
 - Core разделён на контракты, граф плагинов, реестр, проверку команд, lifecycle и стек ресурсов. Rsbuild отдельно отображает настройки, применяет contributors/configure и управляет backend.
 - Bun fmt заменил Prettier; Biome используется только для lint. Turborepo заменил ручной скрипт сборки графом задач.
 - Launcher существует до первой сборки: pnpm определяет Bun при создании bin shim даже без dist.
@@ -159,7 +169,7 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 По запросу пользователя Rsbuild закреплён на 2.3.6, Module Federation Rsbuild plugin/Enhanced — на 2.9.4. Lockfile обновлён, frozen install проходит; в нём больше нет прежних Rsbuild 2.3.7/MF 2.9.5.
 
-Добавлен createArchLogger на Consola с русскими уровнями, областями сообщений, раздельными stdout/stderr и отключением ANSI вне TTY. Русифицированы собственные ошибки, справка Commander и ошибки Zod. Rsbuild подключён через customLogger, infrastructure console Rspack — отдельным адаптером. Свои сводки файлов и URL проходят тот же уровень фильтрации, что нативные логи. Code frames и исходная диагностика не переписываются.
+Добавлен createChefLogger на Consola с русскими уровнями, областями сообщений, раздельными stdout/stderr и отключением ANSI вне TTY. Русифицированы собственные ошибки, справка Commander и ошибки Zod. Rsbuild подключён через customLogger, infrastructure console Rspack — отдельным адаптером. Свои сводки файлов и URL проходят тот же уровень фильтрации, что нативные логи. Code frames и исходная диагностика не переписываются.
 
 Полный pnpm check прошёл: 50 unit/integration, 2 Chromium tests, типы, форматирование, lint и четыре tarballs. Отдельно проверены ошибка компиляции с сохранением строки исходника, неизвестные CLI options, пустой вывод при logLevel=silent и русские URL предпросмотра. Независимое ревью выявило и помогло исправить переписывание литерала «10s» в code frame и обход logLevel в сводках.
 
@@ -175,7 +185,7 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 ## Elysia: dev и production из общего конфига
 
-Добавлен `@micro-arch/plugin-elysia` (Elysia 1.4.32, ts-morph 28.0.0). `server.configure(app, context)` в arch.config.ts расширяет Elysia синхронно/асинхронно; пользовательский server.ts не требуется. Dev обслуживает запросы и HMR через Elysia с внутренним loopback-мостом к Rsbuild middleware. Build выпускает frontend и `dist/server/index.js`; preview запускает готовый результат без создания Rsbuild. Самостоятельный запуск — `bun --no-env-file dist/server/index.js`.
+Добавлен `@micro-chef/plugin-elysia` (Elysia 1.4.32, ts-morph 28.0.0). `server.configure(app, context)` в chef.config.ts расширяет Elysia синхронно/асинхронно; пользовательский server.ts не требуется. Dev обслуживает запросы и HMR через Elysia с внутренним loopback-мостом к Rsbuild middleware. Build выпускает frontend и `dist/server/index.js`; preview запускает готовый результат без создания Rsbuild. Самостоятельный запуск — `bun --no-env-file dist/server/index.js`.
 
 Серверный bundle сохраняет замыкания и runtime env. AST-проекция отделяет build-only секции и локальные bindings; непрозрачные factories сохраняются целиком. Если после проекции в серверный граф попадает Rsbuild/Rspack, сборка завершается ошибкой. Runtime host/port учитываются до явных overrides. Статика ограничена списком frontend-файлов: серверный код, скрытые и добавленные после сборки файлы не раздаются. Каталог server не может быть symlink/junction.
 
@@ -189,7 +199,7 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 Frozen install проходит; независимое ревью существенных замечаний не выявило.
 
-React поддерживается стандартным backend Micro Arch автоматически. По уточнению пользователя @rsbuild/plugin-react 2.1.1 перенесён внутрь @micro-arch/plugin-rsbuild как runtime dependency и лениво подключается при build/dev. Ручная регистрация и прямая dependency плагина удалены из host/remote. Core не менялся; help/version и сторонние команды сохраняют ленивую загрузку backend. React/React DOM 19.3.1 остаются runtime-зависимостями приложения; federation.shared задаётся явно.
+React поддерживается стандартным backend Micro Chef автоматически. По уточнению пользователя @rsbuild/plugin-react 2.1.1 перенесён внутрь @micro-chef/plugin-rsbuild как runtime dependency и лениво подключается при build/dev. Ручная регистрация и прямая dependency плагина удалены из host/remote. Core не менялся; help/version и сторонние команды сохраняют ленивую загрузку backend. React/React DOM 19.3.1 остаются runtime-зависимостями приложения; federation.shared задаётся явно.
 
 Host/remote используют async bootstrap и TSX. Host через lazy/Suspense рендерит exposed Counter с useState; remote работает отдельно. Декларация remote написана вручную; генерация federation-типов не включалась. Примеры входят в workspace typecheck.
 

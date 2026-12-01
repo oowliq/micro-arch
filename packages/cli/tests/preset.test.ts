@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createRegistry, resolvePlugins, definePlugin } from "@micro-arch/core";
-import { resolveServerProvider } from "@micro-arch/server";
+import { createRegistry, resolvePlugins, definePlugin } from "@micro-chef/core";
+import { resolveServerProvider } from "@micro-chef/server";
 import * as presets from "../src/preset";
-import { resolveArchConfig, validateConfig } from "../src/config";
+import { resolveChefConfig, validateConfig } from "../src/config";
 import { tmpdir } from "node:os";
 
 const custom = definePlugin({ id: "custom", apiVersion: 1, setup() {} });
@@ -24,9 +24,9 @@ test("default preset can be constructed without registry or CLI state", () => {
   const selected = presets.createDefaultPreset();
 
   expect(selected.map((plugin) => plugin.id)).toEqual([
-    "arch:rsbuild",
-    "arch:elysia",
-    "arch:federation",
+    "chef:rsbuild",
+    "chef:elysia",
+    "chef:federation",
   ]);
 });
 
@@ -43,7 +43,7 @@ test("custom and empty presets replace defaults and plugins extend the selection
 
 test("preset plugin instances are excluded from frozen command configuration", () => {
   const preset = [custom];
-  const resolved = resolveArchConfig(
+  const resolved = resolveChefConfig(
     { app, preset },
     {},
     { root: tmpdir(), command: "dev", mode: "development" },
@@ -63,8 +63,8 @@ test("default composition honors federation false and provides Elysia", async ()
   });
 
   expect(selected.map((plugin) => plugin.id)).toEqual([
-    "arch:rsbuild",
-    "arch:elysia",
+    "chef:rsbuild",
+    "chef:elysia",
     "extra",
   ]);
 
@@ -73,7 +73,7 @@ test("default composition honors federation false and provides Elysia", async ()
   }
 
   registry.seal();
-  expect((await resolveServerProvider(registry)).id).toBe("arch:elysia");
+  expect((await resolveServerProvider(registry)).id).toBe("chef:elysia");
 });
 
 test("preset and extra plugins share dependency and duplicate validation", () => {

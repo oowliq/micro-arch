@@ -206,13 +206,13 @@ importers:
 
   examples/command-plugin:
     dependencies:
-      '@micro-arch/cli':
+      '@micro-chef/cli':
         specifier: workspace:*
         version: link:../../packages/cli
 
   examples/host:
     dependencies:
-      '@micro-arch/cli':
+      '@micro-chef/cli':
         specifier: workspace:*
         version: link:../../packages/cli
       react:
@@ -231,7 +231,7 @@ importers:
 
   examples/remote:
     dependencies:
-      '@micro-arch/cli':
+      '@micro-chef/cli':
         specifier: workspace:*
         version: link:../../packages/cli
       react:
@@ -250,19 +250,19 @@ importers:
 
   packages/cli:
     dependencies:
-      '@micro-arch/core':
+      '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
-      '@micro-arch/plugin-elysia':
+      '@micro-chef/plugin-elysia':
         specifier: workspace:*
         version: link:../plugin-elysia
-      '@micro-arch/plugin-module-federation':
+      '@micro-chef/plugin-module-federation':
         specifier: workspace:*
         version: link:../plugin-module-federation
-      '@micro-arch/plugin-rsbuild':
+      '@micro-chef/plugin-rsbuild':
         specifier: workspace:*
         version: link:../plugin-rsbuild
-      '@micro-arch/server':
+      '@micro-chef/server':
         specifier: workspace:*
         version: link:../server
       commander:
@@ -286,10 +286,10 @@ importers:
 
   packages/plugin-elysia:
     dependencies:
-      '@micro-arch/core':
+      '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
-      '@micro-arch/server':
+      '@micro-chef/server':
         specifier: workspace:*
         version: link:../server
       elysia:
@@ -301,10 +301,10 @@ importers:
 
   packages/plugin-module-federation:
     dependencies:
-      '@micro-arch/core':
+      '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
-      '@micro-arch/plugin-rsbuild':
+      '@micro-chef/plugin-rsbuild':
         specifier: workspace:*
         version: link:../plugin-rsbuild
       '@module-federation/dts-plugin':
@@ -316,10 +316,10 @@ importers:
 
   packages/plugin-rsbuild:
     dependencies:
-      '@micro-arch/core':
+      '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
-      '@micro-arch/server':
+      '@micro-chef/server':
         specifier: workspace:*
         version: link:../server
       '@rsbuild/core':
@@ -334,7 +334,7 @@ importers:
 
   packages/server:
     dependencies:
-      '@micro-arch/core':
+      '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
       zod:

@@ -71,7 +71,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
       logger,
     );
     const response = await handle(
-      new Request("http://arch.test/api/special/users?q=a%2Fb&q=2", {
+      new Request("http://chef.test/api/special/users?q=a%2Fb&q=2", {
         method: "POST",
         body: "raw=payload",
         headers: {
@@ -79,7 +79,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
           cookie: "input=one",
           connection: "x-hop",
           "x-hop": "remove",
-          host: "arch.test",
+          host: "chef.test",
         },
       }),
     );
@@ -97,12 +97,12 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
       hop: null,
     });
     expect(
-      await handle(new Request("http://arch.test/apiary")),
+      await handle(new Request("http://chef.test/apiary")),
     ).toBeUndefined();
 
     for (const path of ["/api", "/api/"]) {
       expect(
-        (await (await handle(new Request(`http://arch.test${path}`)))?.json())
+        (await (await handle(new Request(`http://chef.test${path}`)))?.json())
           ?.path,
       ).toBe("/");
     }
@@ -152,18 +152,18 @@ test("proxy preserves redirects, errors, cookies, binary data and compressed rep
       [{ from: "/api", to: upstream.url.origin }],
       logger,
     );
-    const redirect = await handle(new Request("http://arch.test/api/redirect"));
+    const redirect = await handle(new Request("http://chef.test/api/redirect"));
 
     expect(redirect?.status).toBe(302);
     expect(redirect?.headers.get("location")).toBe("/login");
-    const missing = await handle(new Request("http://arch.test/api/missing"));
+    const missing = await handle(new Request("http://chef.test/api/missing"));
 
     expect(missing?.status).toBe(404);
     expect(await missing?.text()).toBe("API missing");
     expect(
-      (await handle(new Request("http://arch.test/api/empty")))?.status,
+      (await handle(new Request("http://chef.test/api/empty")))?.status,
     ).toBe(204);
-    const response = await handle(new Request("http://arch.test/api/data"));
+    const response = await handle(new Request("http://chef.test/api/data"));
 
     expect(response?.headers.getSetCookie()).toEqual([
       "a=1; Path=/",
@@ -200,7 +200,7 @@ test("unavailable backend returns 502 without exposing target or credentials", a
     },
   });
   const response = await handle(
-    new Request("http://arch.test/api/private?token=secret"),
+    new Request("http://chef.test/api/private?token=secret"),
   );
 
   expect(response?.status).toBe(502);
@@ -223,10 +223,10 @@ test("exact prefix replacement preserves the difference between target path and 
     );
 
     expect(
-      await (await handle(new Request("http://arch.test/api")))?.text(),
+      await (await handle(new Request("http://chef.test/api")))?.text(),
     ).toBe("/v1");
     expect(
-      await (await handle(new Request("http://arch.test/api/")))?.text(),
+      await (await handle(new Request("http://chef.test/api/")))?.text(),
     ).toBe("/v1/");
   } finally {
     await upstream.stop(true);
@@ -252,7 +252,7 @@ test("proxy retains unsupported content encoding and representation metadata", a
       [{ from: "/api", to: upstream.url.origin }],
       logger,
     );
-    const response = await handle(new Request("http://arch.test/api"));
+    const response = await handle(new Request("http://chef.test/api"));
 
     expect(response?.headers.get("content-encoding")).toBe("custom");
     expect(response?.headers.get("content-length")).toBe("12");

@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
-import type { DevelopmentBridge } from "@micro-arch/server";
-import { ArchError } from "@micro-arch/core";
+import type { DevelopmentBridge } from "@micro-chef/server";
+import { ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
 import { createApplication } from "./application";
 import type { BackendProxy, ServerConfiguration, ServerContext } from "./types";
@@ -72,7 +72,7 @@ export async function startDevelopment(
     const address = internal.address();
 
     if (!address || typeof address === "string") {
-      throw new ArchError("Не удалось открыть внутренний dev-сервер", 1);
+      throw new ChefError("Не удалось открыть внутренний dev-сервер", 1);
     }
 
     const origin = `http://127.0.0.1:${address.port}`;
@@ -170,7 +170,7 @@ export async function startDevelopment(
   } catch (cause) {
     await close();
 
-    throw new ArchError(
+    throw new ChefError(
       `Не удалось запустить Elysia на ${options.host}:${options.port}`,
       1,
       { cause },

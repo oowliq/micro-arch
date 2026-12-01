@@ -1,6 +1,6 @@
 import { commandLineError } from "./localization";
 import { Command } from "commander";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 
 interface GlobalOptions {
   root?: string;
@@ -14,7 +14,7 @@ interface GlobalOptions {
 
 /** Parse only globals; project-specific options remain untouched until plugin setup. */
 export function bootstrap(argv: readonly string[]) {
-  const parser = new Command("arch")
+  const parser = new Command("chef")
     .helpOption(false)
     .allowUnknownOption()
     .exitOverride()
@@ -32,7 +32,7 @@ export function bootstrap(argv: readonly string[]) {
   for (const option of parser.options) {
     parser.on(`option:${option.name()}`, () => {
       if (seen.has(option.name())) {
-        throw new ArchError(`Параметр указан повторно --${option.name()}`);
+        throw new ChefError(`Параметр указан повторно --${option.name()}`);
       }
 
       seen.add(option.name());

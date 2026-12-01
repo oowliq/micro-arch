@@ -1,4 +1,4 @@
-import type { CommandContext } from "@micro-arch/core";
+import type { CommandContext } from "@micro-chef/core";
 import type { ServerHandle } from "./types";
 
 /** The command owns shutdown; providers own only their resources. */

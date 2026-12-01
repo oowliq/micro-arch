@@ -1,12 +1,12 @@
 import { join } from "node:path";
-import { resolveServerProvider, type ServerProvider } from "@micro-arch/server";
+import { resolveServerProvider, type ServerProvider } from "@micro-chef/server";
 import {
   configureLogging,
   localizeRsbuildMessage,
   registerBuildSummary,
   configureInfrastructureLogging,
 } from "./logging";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import type { BuildContext, NativeValidator } from "./config";
 import { prepareConfig } from "./compose-config";
 import { validateOutputDirectory } from "./output";
@@ -19,14 +19,14 @@ async function withBuildDiagnostics<Result>(
   try {
     return await action();
   } catch (cause) {
-    if (cause instanceof ArchError) {
+    if (cause instanceof ChefError) {
       throw cause;
     }
 
     const original = cause instanceof Error ? cause.message : String(cause);
     const message = localizeRsbuildMessage(original);
 
-    throw new ArchError(
+    throw new ChefError(
       message === original ? `Ошибка сборщика:\n${message}` : message,
       1,
       { cause },
@@ -56,7 +56,7 @@ async function initializeBackend(
   const { createRsbuild } = await import("@rsbuild/core");
   const rsbuild = await createRsbuild({
     cwd: context.root,
-    callerName: "micro-arch",
+    callerName: "micro-chef",
     config,
   });
 
@@ -74,11 +74,11 @@ async function initializeBackend(
   const normalized = rsbuild.getNormalizedConfig();
 
   if (normalized.root !== context.root || normalized.mode !== config.mode) {
-    throw new ArchError("Нативный плагин изменил защищённые root/mode");
+    throw new ChefError("Нативный плагин изменил защищённые root/mode");
   }
 
   if (normalized.server.strictPort !== true) {
-    throw new ArchError("Нативный плагин отключил strictPort");
+    throw new ChefError("Нативный плагин отключил strictPort");
   }
 
   for (const field of ["port", "host"] as const) {
@@ -86,7 +86,7 @@ async function initializeBackend(
       context.overrides[field] !== undefined &&
       normalized.server[field] !== context.overrides[field]
     ) {
-      throw new ArchError(`Нативный плагин изменил параметр CLI ${field}`);
+      throw new ChefError(`Нативный плагин изменил параметр CLI ${field}`);
     }
   }
 
@@ -96,13 +96,13 @@ async function initializeBackend(
       (nativeConfig) => nativeConfig.output?.path !== context.config.output.dir,
     )
   ) {
-    throw new ArchError("Нативный плагин изменил параметр CLI out-dir");
+    throw new ChefError("Нативный плагин изменил параметр CLI out-dir");
   }
 
   const validateOutput: NativeValidator = (configs) => {
     for (const nativeConfig of configs) {
       if (!nativeConfig.output?.path) {
-        throw new ArchError("Не задан каталог вывода компилятора");
+        throw new ChefError("Не задан каталог вывода компилятора");
       }
 
       validateOutputDirectory(
@@ -115,7 +115,7 @@ async function initializeBackend(
         context.overrides["out-dir"] !== undefined &&
         nativeConfig.output.path !== context.config.output.dir
       ) {
-        throw new ArchError("Нативный плагин изменил параметр CLI out-dir");
+        throw new ChefError("Нативный плагин изменил параметр CLI out-dir");
       }
     }
   };
@@ -158,11 +158,11 @@ async function initializeBackend(
       const outputDirectory = native[0]?.output?.path;
 
       if (!outputDirectory) {
-        throw new ArchError("Не задан каталог вывода компилятора");
+        throw new ChefError("Не задан каталог вывода компилятора");
       }
 
       await provider.build({
-        configFile: context.configFile ?? join(context.root, "arch.config.ts"),
+        configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory,
         settings: {
           base: normalized.server.base.replace(/\/+$/, "") || "/",

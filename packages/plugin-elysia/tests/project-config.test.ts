@@ -6,8 +6,8 @@ import { pathToFileURL } from "node:url";
 import { projectServerConfig } from "../src/project-config";
 
 async function evaluate(source: string) {
-  const projected = projectServerConfig(source, "/arch.config.ts");
-  const temporary = await mkdtemp(join(tmpdir(), "arch-projection-test-"));
+  const projected = projectServerConfig(source, "/chef.config.ts");
+  const temporary = await mkdtemp(join(tmpdir(), "chef-projection-test-"));
 
   try {
     const file = join(temporary, "config.ts");
@@ -56,7 +56,7 @@ test("opaque factories and self-referencing config retain semantics", async () =
 
 test("server projection follows aliased defineConfig and conditional factory returns", async () => {
   const config = await evaluate(`
-    import { defineConfig as define } from '@micro-arch/cli';
+    import { defineConfig as define } from '@micro-chef/cli';
     import { buildOnly } from 'nonexistent-build-only-package';
     const message = 'server closure';
     export default define(async () => {
@@ -80,7 +80,7 @@ test("server projection preserves the original source after a partially opaque b
       : createConfig();
   `;
 
-  expect(projectServerConfig(source, "/arch.config.ts")).toBe(source);
+  expect(projectServerConfig(source, "/chef.config.ts")).toBe(source);
 });
 
 test("server projection removes the selected plugin and its build-only closure", async () => {

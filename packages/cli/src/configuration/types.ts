@@ -1,31 +1,31 @@
-import type { BackendProxy } from "@micro-arch/server";
+import type { BackendProxy } from "@micro-chef/server";
 import type {
   ServerOptions,
   ServerConfiguration,
-} from "@micro-arch/plugin-elysia";
-import type { ArchPlugin, ConfigContext } from "@micro-arch/core";
-import type { FederationOptions } from "@micro-arch/plugin-module-federation";
-import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
+} from "@micro-chef/plugin-elysia";
+import type { ChefPlugin, ConfigContext } from "@micro-chef/core";
+import type { FederationOptions } from "@micro-chef/plugin-module-federation";
+import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 
 /** A complete plugin set; project plugins are appended before dependency resolution. */
-export type ArchPreset = readonly ArchPlugin[];
+export type ChefPreset = readonly ChefPlugin[];
 
-/** Project settings accepted by arch.config.ts. Paths are relative to the project root. */
-export interface ArchConfig {
+/** Project settings accepted by chef.config.ts. Paths are relative to the project root. */
+export interface ChefConfig {
   basePath?: string;
   backends?: readonly BackendProxy[];
   app: { scope: string; name: string; entry?: string };
   server?: ServerOptions;
   /** Replaces the entire default plugin set; an empty preset is valid. */
-  preset?: ArchPreset;
+  preset?: ChefPreset;
   output?: { dir?: string; assetPrefix?: string };
   federation?: FederationOptions | false;
-  plugins?: readonly ArchPlugin[];
+  plugins?: readonly ChefPlugin[];
   rsbuild?: RsbuildOptions;
 }
 
 /** Configuration available to commands after defaults, CLI overrides and path resolution. */
-export interface ResolvedArchConfig {
+export interface ResolvedChefConfig {
   basePath: string;
   backends: readonly BackendProxy[];
   app: Readonly<{ scope: string; name: string; entry: string }>;
@@ -35,10 +35,10 @@ export interface ResolvedArchConfig {
   rsbuild: RsbuildOptions;
 }
 
-export type ArchConfigExport =
-  ArchConfig | ((context: ConfigContext) => ArchConfig | Promise<ArchConfig>);
+export type ChefConfigExport =
+  ChefConfig | ((context: ConfigContext) => ChefConfig | Promise<ChefConfig>);
 
-export function defineConfig<Configuration extends ArchConfigExport>(
+export function defineConfig<Configuration extends ChefConfigExport>(
   configuration: Configuration,
 ): Configuration {
   return configuration;

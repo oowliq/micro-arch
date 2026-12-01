@@ -20,14 +20,18 @@ async function run(args: string[], cwd: string) {
 }
 
 test("global help bypasses broken config; project command and help load lazily", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch cli "));
+  const root = await mkdtemp(join(tmpdir(), "chef cli "));
 
   try {
     await writeFile(
-      join(root, "arch.config.ts"),
+      join(root, "chef.config.ts"),
       "throw new Error('config executed');",
     );
-    expect((await run(["--help"], root)).code).toBe(0);
+    const help = await run(["--help"], root);
+
+    expect(help.code).toBe(0);
+    expect(help.out).toContain("Micro Chef");
+    expect(help.out).toContain("chef [");
     expect((await run(["--version"], root)).code).toBe(0);
     const marker = join(root, "handler-loaded");
 
@@ -36,7 +40,7 @@ test("global help bypasses broken config; project command and help load lazily",
       `await Bun.write(${JSON.stringify(marker)},'yes'); export async function run(ctx,options){ console.log(ctx.config.app.name+':'+options.count); }`,
     );
     await writeFile(
-      join(root, "arch.config.ts"),
+      join(root, "chef.config.ts"),
       `
 export default {
   app: { scope: "test", name: "fixture" },
@@ -76,7 +80,7 @@ export default {
 });
 
 test("project commands stay lazy and resolve explicit root independently of cwd", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch other root "));
+  const root = await mkdtemp(join(tmpdir(), "chef other root "));
 
   try {
     await mkdir(join(root, "config"));
@@ -139,11 +143,11 @@ export default async ({ root, mode }) => ({
 });
 
 test("plugin command option names do not override backend config and options are frozen", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch-command-options-"));
+  const root = await mkdtemp(join(tmpdir(), "chef-command-options-"));
 
   try {
     await writeFile(
-      join(root, "arch.config.ts"),
+      join(root, "chef.config.ts"),
       `
 export default {
   app: { scope: "test", name: "x" },
@@ -190,11 +194,11 @@ export default {
 });
 
 test("command conflict identifies the command and both plugin owners", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch-conflict-"));
+  const root = await mkdtemp(join(tmpdir(), "chef-conflict-"));
 
   try {
     await writeFile(
-      join(root, "arch.config.ts"),
+      join(root, "chef.config.ts"),
       `
 export default {
   app: { scope: "test", name: "x" },
@@ -226,7 +230,7 @@ export default {
 });
 
 test("custom preset replaces builtins while additional plugins join its command graph", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch-custom-preset-"));
+  const root = await mkdtemp(join(tmpdir(), "chef-custom-preset-"));
 
   try {
     const marker = join(root, "handler-loaded");
@@ -236,7 +240,7 @@ test("custom preset replaces builtins while additional plugins join its command 
       `await Bun.write(${JSON.stringify(marker)}, "loaded"); export async function run(ctx) { ctx.logger.info("preset command"); }`,
     );
     await writeFile(
-      join(root, "arch.config.ts"),
+      join(root, "chef.config.ts"),
       `
       const base = { id: "base", apiVersion: 1, setup(api) {
         api.commands.register({ name: "base-command", description: "Базовая команда", options: {}, load: () => import("./command.ts") });
@@ -260,7 +264,7 @@ test("custom preset replaces builtins while additional plugins join its command 
     expect(result.out).toContain("preset command");
     expect((await run(["build"], root)).err).toContain("Неизвестная команда");
     await writeFile(
-      join(root, "arch.config.ts"),
+      join(root, "chef.config.ts"),
       'export default {app:{scope:"test",name:"empty"},preset:[]};',
     );
     expect((await run(["help", "--project"], root)).code).toBe(0);

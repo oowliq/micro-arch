@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
-import type { ConfigContext } from "@micro-arch/core";
-import { validateOutputDirectory } from "@micro-arch/plugin-rsbuild";
+import type { ConfigContext } from "@micro-chef/core";
+import { validateOutputDirectory } from "@micro-chef/plugin-rsbuild";
 import { parseConfig } from "./validation";
-import type { ArchConfig, ResolvedArchConfig } from "./types";
+import type { ChefConfig, ResolvedChefConfig } from "./types";
 
 function freezeConfiguration<Value>(value: Value): Value {
   if (value !== null && typeof value === "object") {
@@ -17,7 +17,7 @@ function freezeConfiguration<Value>(value: Value): Value {
 }
 
 function applyCommandOverrides(
-  input: ArchConfig,
+  input: ChefConfig,
   overrides: Readonly<Record<string, unknown>>,
 ): unknown {
   return {
@@ -36,11 +36,11 @@ function applyCommandOverrides(
   };
 }
 
-export function resolveArchConfig(
-  input: ArchConfig,
+export function resolveChefConfig(
+  input: ChefConfig,
   overrides: Readonly<Record<string, unknown>>,
   context: ConfigContext,
-): ResolvedArchConfig {
+): ResolvedChefConfig {
   const configuration = parseConfig(applyCommandOverrides(input, overrides));
   const entryPath = resolve(context.root, configuration.app.entry);
   const outputDirectory = resolve(context.root, configuration.output.dir);

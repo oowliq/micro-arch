@@ -1,13 +1,13 @@
 import { commandLineError } from "./localization";
 import { Command, Option } from "commander";
 import {
-  ArchError,
+  ChefError,
   type OptionDefinitions,
   type Options,
-} from "@micro-arch/core";
+} from "@micro-chef/core";
 
-/** Preserve exact Arch keys, including explicitly declared names beginning with no-. */
-class ArchOption extends Option {
+/** Preserve exact Chef keys, including explicitly declared names beginning with no-. */
+class ChefOption extends Option {
   constructor(
     flags: string,
     description: string | undefined,
@@ -23,9 +23,9 @@ class ArchOption extends Option {
   }
 }
 
-/** Adapt Arch's public option contract to Commander without exposing parser internals. */
+/** Adapt Chef's public option contract to Commander without exposing parser internals. */
 export function createCommandParser(definitions: OptionDefinitions): Command {
-  const command = new Command("arch")
+  const command = new Command("chef")
     .helpOption(false)
     .allowExcessArguments(false)
     .exitOverride()
@@ -34,7 +34,7 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
   for (const [name, definition] of Object.entries(definitions)) {
     const argument =
       definition.type === "boolean" ? " [true|false]" : " <значение>";
-    const option = new ArchOption(
+    const option = new ChefOption(
       `--${name}${argument}`,
       definition.description,
       name,
@@ -47,7 +47,7 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
         const number = Number(value);
 
         if (!value.trim() || !Number.isFinite(number)) {
-          throw new ArchError(`Ожидалось конечное число для --${name}`);
+          throw new ChefError(`Ожидалось конечное число для --${name}`);
         }
 
         return number;
@@ -55,7 +55,7 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
 
       if (definition.type === "boolean") {
         if (value !== "true" && value !== "false") {
-          throw new ArchError(`Ожидалось true или false для --${name}`);
+          throw new ChefError(`Ожидалось true или false для --${name}`);
         }
 
         return value === "true";
@@ -67,7 +67,7 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
 
     if (definition.type === "boolean" && !definitions[`no-${name}`]) {
       command.addOption(
-        new ArchOption(`--no-${name}`, `Отключить ${name}`, name, true),
+        new ChefOption(`--no-${name}`, `Отключить ${name}`, name, true),
       );
     }
   }
@@ -75,7 +75,7 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
   return command;
 }
 
-/** Commander permits repeated options; Arch deliberately rejects ambiguous invocations. */
+/** Commander permits repeated options; Chef deliberately rejects ambiguous invocations. */
 function rejectDuplicateOptions(
   args: readonly string[],
   definitions: OptionDefinitions,
@@ -94,7 +94,7 @@ function rejectDuplicateOptions(
     }
 
     if (seen.has(name)) {
-      throw new ArchError(`Параметр указан повторно --${name}`);
+      throw new ChefError(`Параметр указан повторно --${name}`);
     }
 
     seen.add(name);
@@ -117,7 +117,7 @@ export function parseCommandOptions<
   const values = parser.opts<Record<string, unknown>>();
 
   for (const [name, definition] of Object.entries(definitions)) {
-    // Negated boolean options introduce Commander defaults. Only Arch defaults are public.
+    // Negated boolean options introduce Commander defaults. Only Chef defaults are public.
     if (
       parser.getOptionValueSource(name) === "cli" ||
       definition.default !== undefined
@@ -128,7 +128,7 @@ export function parseCommandOptions<
 
   for (const [name, definition] of Object.entries(definitions)) {
     if (definition.required && options[name] === undefined) {
-      throw new ArchError(`Не указан обязательный параметр --${name}`);
+      throw new ChefError(`Не указан обязательный параметр --${name}`);
     }
   }
 

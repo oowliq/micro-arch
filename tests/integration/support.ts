@@ -8,11 +8,11 @@ export async function fixture(
   config: string,
   source = 'document.body.textContent="hello";export const value=42;',
 ) {
-  const root = await mkdtemp(join(tmpdir(), "arch project "));
+  const root = await mkdtemp(join(tmpdir(), "chef project "));
 
   await mkdir(join(root, "src"));
   await writeFile(join(root, "src/index.ts"), source);
-  await writeFile(join(root, "arch.config.ts"), config);
+  await writeFile(join(root, "chef.config.ts"), config);
 
   return { root, close: () => rm(root, { recursive: true, force: true }) };
 }

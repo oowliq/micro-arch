@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createArchLogger } from "@micro-arch/core";
+import { createChefLogger } from "@micro-chef/core";
 import {
   configureInfrastructureLogging,
   createRsbuildLogger,
@@ -9,7 +9,7 @@ import type { Rspack } from "@rsbuild/core";
 test("Rsbuild and Rspack use the same reporter without global console replacement", () => {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const logger = createArchLogger({
+  const logger = createChefLogger({
     color: false,
     stdout: (text) => stdout.push(text),
     stderr: (text) => stderr.push(text),
@@ -40,7 +40,7 @@ test("Rsbuild and Rspack use the same reporter without global console replacemen
 
 test("native diagnostics retain source text and carets", () => {
   const errors: string[] = [];
-  const logger = createArchLogger({
+  const logger = createChefLogger({
     color: false,
 
     stdout() {},

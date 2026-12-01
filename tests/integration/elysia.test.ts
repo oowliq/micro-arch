@@ -8,7 +8,7 @@ const config = `import { message } from './message';
 export default {
  app: { scope: 'test', name: 'elysia' }, basePath: '/test/elysia', federation: false,
  server: { host: '127.0.0.1', port: 31986,
-   configure(app) { return app.get('/api/message', () => message + ':' + (process.env.ARCH_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
+   configure(app) { return app.get('/api/message', () => message + ':' + (process.env.CHEF_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
  }
 };`;
 
@@ -72,29 +72,29 @@ test("Elysia configure serves API alongside frontend in dev and preview", async 
 test("env files supply config and request handlers in dev and preview without embedding secrets", async () => {
   const project = await fixture(
     `
-    const token = process.env.ARCH_ENV_SERVER_TOKEN;
+    const token = process.env.CHEF_ENV_SERVER_TOKEN;
     export default {
-      app: { scope: 'test', name: process.env.ARCH_ENV_SERVER_NAME }, federation: false,
+      app: { scope: 'test', name: process.env.CHEF_ENV_SERVER_NAME }, federation: false,
       server: { host: '127.0.0.1', port: 31990,
-        configure(app) { app.get('/api/env', () => token + ':' + process.env.ARCH_ENV_SERVER_TOKEN); }
+        configure(app) { app.get('/api/env', () => token + ':' + process.env.CHEF_ENV_SERVER_TOKEN); }
       }
     };
   `,
-    "document.body.textContent=import.meta.env.PUBLIC_ENV_MESSAGE;console.log(import.meta.env.ARCH_ENV_SERVER_TOKEN);",
+    "document.body.textContent=import.meta.env.PUBLIC_ENV_MESSAGE;console.log(import.meta.env.CHEF_ENV_SERVER_TOKEN);",
   );
 
   try {
     await writeFile(
       join(project.root, ".env"),
-      "ARCH_ENV_SERVER_NAME=env-server\nPUBLIC_ENV_MESSAGE=public-env-sentinel\n",
+      "CHEF_ENV_SERVER_NAME=env-server\nPUBLIC_ENV_MESSAGE=public-env-sentinel\n",
     );
     await writeFile(
       join(project.root, ".env.development"),
-      "ARCH_ENV_SERVER_TOKEN=dev-secret-sentinel\n",
+      "CHEF_ENV_SERVER_TOKEN=dev-secret-sentinel\n",
     );
     await writeFile(
       join(project.root, ".env.production"),
-      "ARCH_ENV_SERVER_TOKEN=build-secret-sentinel\n",
+      "CHEF_ENV_SERVER_TOKEN=build-secret-sentinel\n",
     );
     for (const command of ["dev", "preview"]) {
       if (command === "preview") {
@@ -115,7 +115,7 @@ test("env files supply config and request handlers in dev and preview without em
         expect(contents).not.toContain("build-secret-sentinel");
         await writeFile(
           join(project.root, ".env.production"),
-          "ARCH_ENV_SERVER_TOKEN=preview-secret-sentinel\n",
+          "CHEF_ENV_SERVER_TOKEN=preview-secret-sentinel\n",
         );
       }
       const server = start(project.root, [command]);
@@ -157,7 +157,7 @@ test("production artifact runs after relocation without project files and reads 
     await cp(join(project.root, "dist"), join(destination, "output"), {
       recursive: true,
     });
-    await rm(join(project.root, "arch.config.ts"));
+    await rm(join(project.root, "chef.config.ts"));
     await rm(join(project.root, "message.ts"));
     const child = Bun.spawn(
       [
@@ -167,7 +167,7 @@ test("production artifact runs after relocation without project files and reads 
       ],
       {
         cwd: destination,
-        env: { ...process.env, ARCH_RUNTIME_TEST: "runtime-value" },
+        env: { ...process.env, CHEF_RUNTIME_TEST: "runtime-value" },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -210,7 +210,7 @@ test("production excludes build-only imports while preserving an async factory a
     await fixture(`import {mergeRsbuildConfig} from ${JSON.stringify(rsbuild)};
  const extra = {};
  export default async () => { const buildConfig = mergeRsbuildConfig({},extra); const config = {app:{scope:'test',name:'projection'},federation:false,
- server:{host:'127.0.0.1',port:Number(process.env.ARCH_TEST_PORT ?? 31988),async configure(app) { app.get('/api/value', ()=>'preserved'); }},
+ server:{host:'127.0.0.1',port:Number(process.env.CHEF_TEST_PORT ?? 31988),async configure(app) { app.get('/api/value', ()=>'preserved'); }},
  rsbuild:{configure(config){ return mergeRsbuildConfig(config,buildConfig); }}
  }; return config; };`);
 
@@ -226,7 +226,7 @@ test("production excludes build-only imports while preserving an async factory a
       ],
       {
         cwd: project.root,
-        env: { ...process.env, ARCH_TEST_PORT: "31989" },
+        env: { ...process.env, CHEF_TEST_PORT: "31989" },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -261,7 +261,7 @@ test("server build cannot write through a symlink outside output", async () => {
   const project = await fixture(
     `export default {app:{scope:'test',name:'safe'},federation:false,rsbuild:{configure(config){config.output.cleanDistPath=false;}}};`,
   );
-  const outside = await mkdtemp(join(tmpdir(), "arch-server-neighbor-"));
+  const outside = await mkdtemp(join(tmpdir(), "chef-server-neighbor-"));
 
   try {
     await mkdir(join(project.root, "dist"));
@@ -335,7 +335,7 @@ ${config.replace("app:", "preset: [createRsbuildPlugin()], plugins: [createElysi
     }
 
     await writeFile(
-      join(project.root, "arch.config.ts"),
+      join(project.root, "chef.config.ts"),
       source.replace(
         "app:",
         "rsbuild: { configure(config) { config.server.port = 4000; } }, app:",
@@ -361,25 +361,25 @@ test("remote env feeds dev and preview while only public values enter client ass
     fetch(request) {
       const url = new URL(request.url);
       return Response.json({
-        ARCH_REMOTE_APP: "remote-env",
-        ARCH_REMOTE_SECRET: "private-remote-" + url.searchParams.get("command"),
+        CHEF_REMOTE_APP: "remote-env",
+        CHEF_REMOTE_SECRET: "private-remote-" + url.searchParams.get("command"),
         PUBLIC_REMOTE_VALUE: "public-remote-" + url.searchParams.get("mode"),
       });
     },
   });
   const project = await fixture(
     `
-    const secret = process.env.ARCH_REMOTE_SECRET;
-    export default { app: { scope: 'test', name: process.env.ARCH_REMOTE_APP }, federation: false,
-      server: { host: '127.0.0.1', port: 32040, configure(app) { app.get('/api/env', () => secret + ':' + process.env.ARCH_REMOTE_SECRET); } }
+    const secret = process.env.CHEF_REMOTE_SECRET;
+    export default { app: { scope: 'test', name: process.env.CHEF_REMOTE_APP }, federation: false,
+      server: { host: '127.0.0.1', port: 32040, configure(app) { app.get('/api/env', () => secret + ':' + process.env.CHEF_REMOTE_SECRET); } }
     };
   `,
-    "document.body.textContent=import.meta.env.PUBLIC_REMOTE_VALUE;console.log(process.env.ARCH_REMOTE_SECRET);",
+    "document.body.textContent=import.meta.env.PUBLIC_REMOTE_VALUE;console.log(process.env.CHEF_REMOTE_SECRET);",
   );
 
   try {
     await writeFile(
-      join(project.root, "arch.env.ts"),
+      join(project.root, "chef.env.ts"),
       `export default async ({ mode, command, signal }) => {
       const url = new URL(${JSON.stringify(service.url.href)});
       url.searchParams.set('mode', mode); url.searchParams.set('command', command);
@@ -408,7 +408,7 @@ test("remote env feeds dev and preview while only public values enter client ass
 
         expect(contents).toContain("public-remote-staging");
         expect(contents).not.toContain("private-remote-build");
-        expect(files).not.toContain("arch.env.ts");
+        expect(files).not.toContain("chef.env.ts");
       }
       const server = start(project.root, [command, "--mode", "staging"]);
 

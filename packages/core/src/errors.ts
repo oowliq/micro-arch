@@ -1,10 +1,10 @@
-export class ArchError extends Error {
+export class ChefError extends Error {
   constructor(
     message: string,
     readonly exitCode = 2,
     options?: ErrorOptions,
   ) {
     super(message, options);
-    this.name = "ArchError";
+    this.name = "ChefError";
   }
 }

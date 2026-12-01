@@ -1,6 +1,6 @@
-import type { BackendProxy, ServerConfiguration } from "@micro-arch/server";
+import type { BackendProxy, ServerConfiguration } from "@micro-chef/server";
 import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
-import type { CommandContext, ExtensionExecutor } from "@micro-arch/core";
+import type { CommandContext, ExtensionExecutor } from "@micro-chef/core";
 
 export interface RsbuildOptions {
   configure?: (

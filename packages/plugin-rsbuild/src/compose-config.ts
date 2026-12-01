@@ -1,7 +1,7 @@
 import { configureHtmlAssets } from "./html-assets";
 import { createMappedConfig } from "./mapped-config";
 import type { RsbuildPlugin } from "@rsbuild/core";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import type { RsbuildConfig, BuildContext, NativeValidator } from "./config";
 import { rsbuildConfigPoint } from "./extension";
 
@@ -52,15 +52,15 @@ export async function prepareConfig(context: BuildContext) {
   }
 
   if (config.root !== context.root) {
-    throw new ArchError("rsbuild.configure изменил защищённый root");
+    throw new ChefError("rsbuild.configure изменил защищённый root");
   }
 
   if (config.mode !== mode) {
-    throw new ArchError("rsbuild.configure изменил защищённый mode");
+    throw new ChefError("rsbuild.configure изменил защищённый mode");
   }
 
   if (config.server?.strictPort !== true) {
-    throw new ArchError("rsbuild.configure должен сохранять server.strictPort");
+    throw new ChefError("rsbuild.configure должен сохранять server.strictPort");
   }
 
   for (const field of ["port", "host"] as const) {
@@ -68,7 +68,7 @@ export async function prepareConfig(context: BuildContext) {
       overrides[field] !== undefined &&
       config.server?.[field] !== overrides[field]
     ) {
-      throw new ArchError(`rsbuild.configure изменил параметр CLI ${field}`);
+      throw new ChefError(`rsbuild.configure изменил параметр CLI ${field}`);
     }
   }
 
@@ -78,7 +78,7 @@ export async function prepareConfig(context: BuildContext) {
       ? config.output.distPath
       : config.output?.distPath?.root) !== context.config.output.dir
   ) {
-    throw new ArchError("rsbuild.configure изменил параметр CLI out-dir");
+    throw new ChefError("rsbuild.configure изменил параметр CLI out-dir");
   }
 
   const finalPlugins = await flattenPlugins(config.plugins);
@@ -91,7 +91,7 @@ export async function prepareConfig(context: BuildContext) {
     );
 
     if (matchingPlugins.length !== 1 || matchingPlugins[0] !== plugin) {
-      throw new ArchError(
+      throw new ChefError(
         `Удалён или продублирован управляемый плагин: ${plugin.name}`,
       );
     }

@@ -1,5 +1,5 @@
 import { Elysia, type AnyElysia } from "elysia";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import type { ServerOptions, ServerContext } from "./types";
 
 export async function createApplication(
@@ -14,7 +14,7 @@ export async function createApplication(
 
     if (configured !== undefined) {
       if (!(configured instanceof Elysia)) {
-        throw new ArchError(
+        throw new ChefError(
           "server.configure должен вернуть Elysia или undefined",
         );
       }
@@ -25,8 +25,8 @@ export async function createApplication(
     await app.modules;
 
     if (initial.server || app.server) {
-      throw new ArchError(
-        "server.configure не должен запускать сервер: listen управляет Micro Arch",
+      throw new ChefError(
+        "server.configure не должен запускать сервер: listen управляет Micro Chef",
       );
     }
 

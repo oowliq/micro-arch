@@ -7,7 +7,7 @@ import {
   resolve,
   sep,
 } from "node:path";
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 
 // Resolve existing ancestors too: output itself often does not exist yet.
 function resolveCanonicalPath(path: string): string {
@@ -20,7 +20,7 @@ function resolveCanonicalPath(path: string): string {
 
     try {
       if (lstatSync(path).isSymbolicLink()) {
-        throw new ArchError(
+        throw new ChefError(
           "Некорректный output.dir: символическая ссылка ведёт в отсутствующий каталог",
         );
       }
@@ -55,7 +55,7 @@ export function validateOutputDirectory(
     relativeOutputPath.startsWith(`..${sep}`) ||
     isAbsolute(relativeOutputPath)
   ) {
-    throw new ArchError(
+    throw new ChefError(
       "Некорректный output.dir: нужен вложенный каталог внутри root",
     );
   }
@@ -72,7 +72,7 @@ export function validateOutputDirectory(
         relativeEntryPath !== ".." &&
         !isAbsolute(relativeEntryPath))
     ) {
-      throw new ArchError(
+      throw new ChefError(
         "Некорректный output.dir: каталог содержит исходный entry",
       );
     }

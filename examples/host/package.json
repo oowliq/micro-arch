@@ -1,15 +1,15 @@
 {
-  "name": "@micro-arch-example/host",
+  "name": "@micro-chef-example/host",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "arch dev",
-    "build": "arch build",
-    "preview": "arch preview",
-    "types": "arch types"
+    "dev": "chef dev",
+    "build": "chef build",
+    "preview": "chef preview",
+    "types": "chef types"
   },
   "dependencies": {
-    "@micro-arch/cli": "workspace:*",
+    "@micro-chef/cli": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

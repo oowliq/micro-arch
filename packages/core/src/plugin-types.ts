@@ -21,7 +21,7 @@ export interface PluginAPI {
   hooks: { register(name: HookName, hook: Hook): void };
 }
 
-export interface ArchPlugin {
+export interface ChefPlugin {
   id: string;
   apiVersion: 1;
   requires?: readonly string[];
@@ -30,4 +30,4 @@ export interface ArchPlugin {
   setup(api: PluginAPI): void;
 }
 
-export const definePlugin = (plugin: ArchPlugin): ArchPlugin => plugin;
+export const definePlugin = (plugin: ChefPlugin): ChefPlugin => plugin;

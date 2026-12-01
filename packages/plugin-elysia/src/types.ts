@@ -1,6 +1,6 @@
 import type { Elysia, AnyElysia } from "elysia";
-import type { ServerContext, ServerBuildSettings } from "@micro-arch/server";
-export type { BackendProxy, ServerContext } from "@micro-arch/server";
+import type { ServerContext, ServerBuildSettings } from "@micro-chef/server";
+export type { BackendProxy, ServerContext } from "@micro-chef/server";
 
 export interface ServerOptions {
   port?: number;

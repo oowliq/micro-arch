@@ -1,4 +1,4 @@
-import { resolveServerProvider, waitForServer } from "@micro-arch/server";
+import { resolveServerProvider, waitForServer } from "@micro-chef/server";
 import type { BuildContext } from "../config";
 
 export async function run(ctx: BuildContext) {

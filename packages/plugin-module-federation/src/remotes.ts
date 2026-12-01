@@ -2,7 +2,7 @@ import type { FederationRemote } from "./config";
 
 /** Script externals require a JS identifier; hex preserves every identity byte. */
 export function federationContainerName(name: string): string {
-  return `arch_${Buffer.from(name, "utf8").toString("hex")}`;
+  return `chef_${Buffer.from(name, "utf8").toString("hex")}`;
 }
 
 export function resolveFederationRemote(remote: FederationRemote): {

@@ -2,7 +2,7 @@
 
 > Исполнение: superpowers:executing-plans, в текущей сессии.
 
-**Цель:** подключить async EnvLoader через arch.env.ts до основного конфига.
+**Цель:** подключить async EnvLoader через chef.env.ts до основного конфига.
 **Архитектура:** ранний контракт принадлежит CLI; Core/Rsbuild не меняются. Общий владелец слоёв восстанавливает исходное окружение при cleanup по последним применённым значениям.
 **Стек:** Bun, TypeScript, Zod 4.6.7, существующие dotenv/dotenv-expand.
 **Дизайн:** ../specs/2026-12-01-remote-env-design.md

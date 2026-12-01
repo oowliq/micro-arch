@@ -274,7 +274,7 @@ test("output symlink cannot redirect cleaning outside the project", async () => 
   const f = await fixture(
     `export default {app: { scope: "test", name:'safe'},federation:false,output:{dir:'linked'}};`,
   );
-  const outside = await mkdtemp(join(tmpdir(), "arch-neighbor-"));
+  const outside = await mkdtemp(join(tmpdir(), "chef-neighbor-"));
 
   try {
     await writeFile(join(outside, "keep.txt"), "keep");
@@ -327,7 +327,7 @@ export default {
   }
 });
 
-test("Arch contributor cannot silently remove managed federation", async () => {
+test("Chef contributor cannot silently remove managed federation", async () => {
   const backendUrl = new URL(
     "../../packages/plugin-rsbuild/dist/index.js",
     import.meta.url,
@@ -366,7 +366,7 @@ export default {
 test("configure cannot redirect output outside project even without CLI override", async () => {
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
-  const outside = await mkdtemp(join(tmpdir(), "arch-output-"));
+  const outside = await mkdtemp(join(tmpdir(), "chef-output-"));
   const f = await fixture(
     `
 export default {
@@ -403,7 +403,7 @@ test("build logs use Russian statuses, file summary and preserve compiler diagno
 
     expect(success.code).toBe(0);
     expect(success.out).toContain("INFO @test/logging › Сборка началась");
-    expect(success.out).not.toContain("micro-arch /");
+    expect(success.out).not.toContain("micro-chef /");
     expect(success.out).not.toContain("/ Rsbuild ›");
     expect(success.out).toContain("Сборка завершена");
     expect(success.out).toContain("Файлы сборки");

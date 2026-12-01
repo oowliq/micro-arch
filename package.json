@@ -1,5 +1,5 @@
 {
-  "name": "micro-arch-workspace",
+  "name": "micro-chef-workspace",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.25.1",
@@ -23,7 +23,7 @@
     "format": "bun fmt --no-script",
     "format:check": "bun fmt --no-script --check",
     "lint": "biome lint . --error-on-warnings",
-    "check": "pnpm format:check && pnpm lint && turbo run build typecheck workspace-typecheck test integration browser package-smoke --filter=\"!@micro-arch-example/*\""
+    "check": "pnpm format:check && pnpm lint && turbo run build typecheck workspace-typecheck test integration browser package-smoke --filter=\"!@micro-chef-example/*\""
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

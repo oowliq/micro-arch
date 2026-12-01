@@ -1,5 +1,5 @@
 {
-  "name": "@micro-arch/plugin-module-federation",
+  "name": "@micro-chef/plugin-module-federation",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -12,8 +12,8 @@
     "dist"
   ],
   "dependencies": {
-    "@micro-arch/core": "workspace:*",
-    "@micro-arch/plugin-rsbuild": "workspace:*",
+    "@micro-chef/core": "workspace:*",
+    "@micro-chef/plugin-rsbuild": "workspace:*",
     "@module-federation/dts-plugin": "2.9.4",
     "@module-federation/rsbuild-plugin": "2.9.4"
   },

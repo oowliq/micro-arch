@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse, Server } from "node:http";
-import type { Logger } from "@micro-arch/core";
+import type { Logger } from "@micro-chef/core";
 
 export interface BackendProxy {
   readonly from: string;

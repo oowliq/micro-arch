@@ -12,11 +12,11 @@ export interface Logger {
   child?(scope: string): Logger;
 }
 
-export interface ArchLogger extends Logger {
+export interface ChefLogger extends Logger {
   debug(message: string): void;
   success(message: string): void;
   raw(message: string): void;
-  child(scope: string): ArchLogger;
+  child(scope: string): ChefLogger;
 }
 
 export interface LoggerOptions {
@@ -36,7 +36,7 @@ const levels: Record<string, { label: string; color: number }> = {
 };
 
 /** One reporter for CLI, plugins and native build-tool adapters. No global interception. */
-export function createArchLogger(options: LoggerOptions = {}): ArchLogger {
+export function createChefLogger(options: LoggerOptions = {}): ChefLogger {
   const stdout =
     options.stdout ??
     ((text) => {
@@ -55,7 +55,7 @@ export function createArchLogger(options: LoggerOptions = {}): ArchLogger {
       !Object.hasOwn(process.env, "NO_COLOR") &&
       !process.env.CI,
     );
-  const scope = options.scope ?? (options.debug ? "micro-arch" : "");
+  const scope = options.scope ?? (options.debug ? "micro-chef" : "");
   const reporter: ConsolaReporter = {
     log(event) {
       const level = levels[event.type] ?? levels.info;
@@ -101,7 +101,7 @@ export function createArchLogger(options: LoggerOptions = {}): ArchLogger {
     },
 
     child(childScope) {
-      return createArchLogger({
+      return createChefLogger({
         ...options,
         stdout,
         stderr,

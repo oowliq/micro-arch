@@ -1,11 +1,11 @@
 import {
   definePlugin,
   type CommandContext,
-  type ResolvedArchConfig,
+  type ResolvedChefConfig,
 } from "../src/index";
 
 async function typedHandler(
-  ctx: CommandContext<ResolvedArchConfig>,
+  ctx: CommandContext<ResolvedChefConfig>,
   options: { verbose: boolean },
 ) {
   const port: number = ctx.config.server.port;

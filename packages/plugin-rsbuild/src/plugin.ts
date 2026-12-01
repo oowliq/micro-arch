@@ -1,9 +1,9 @@
-import { definePlugin, type OptionDefinitions } from "@micro-arch/core";
+import { definePlugin, type OptionDefinitions } from "@micro-chef/core";
 import type { BuildConfig } from "./config";
 
 export function createRsbuildPlugin() {
   return definePlugin({
-    id: "arch:rsbuild",
+    id: "chef:rsbuild",
     apiVersion: 1,
 
     setup(api) {

@@ -1,4 +1,4 @@
-import { defineConfig } from "@micro-arch/cli";
+import { defineConfig } from "@micro-chef/cli";
 import { diagnostics } from "../command-plugin/plugin";
 
 export default defineConfig({

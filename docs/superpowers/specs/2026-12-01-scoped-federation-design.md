@@ -12,6 +12,6 @@ Scope и name — строчные ASCII буквы, цифры, дефис и u
 
 ## Проверенные детали интеграции
 
-`basePath` задаёт путь приложения (по умолчанию корень), а `dev.assetPrefix` и `output.assetPrefix` остаются `auto`. HTML publicPath отдельно привязан к server.base: начальные JS/CSS не зависят от URL страницы. Менять runtime publicPath на root-relative нельзя — это ломает absolute remote entry: чанки запрашиваются у host. В dev upstream MF по умолчанию делает assetPrefix=true, обходя общий origin; явное auto предотвращает эту подмену. Native имя контейнера — `arch_` и UTF-8 hex публичного имени; alias остаётся scoped. HMR WebSocket через deployment proxy отдельно не настраивается и сквозной remote HMR не обещается.
+`basePath` задаёт путь приложения (по умолчанию корень), а `dev.assetPrefix` и `output.assetPrefix` остаются `auto`. HTML publicPath отдельно привязан к server.base: начальные JS/CSS не зависят от URL страницы. Менять runtime publicPath на root-relative нельзя — это ломает absolute remote entry: чанки запрашиваются у host. В dev upstream MF по умолчанию делает assetPrefix=true, обходя общий origin; явное auto предотвращает эту подмену. Native имя контейнера — `chef_` и UTF-8 hex публичного имени; alias остаётся scoped. HMR WebSocket через deployment proxy отдельно не настраивается и сквозной remote HMR не обещается.
 
 Manifest entry должен иметь путь с расширением `.json` (query string допустим). MF 2.9.4 определяет по нему тип ресурса; endpoints без расширения и `.JSON` отклоняются при проверке конфигурации.

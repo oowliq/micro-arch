@@ -1,4 +1,4 @@
-import { defineConfig } from "@micro-arch/cli";
+import { defineConfig } from "@micro-chef/cli";
 
 export default defineConfig({
   app: { scope: "admin", name: "remote" },

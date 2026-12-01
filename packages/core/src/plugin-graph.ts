@@ -1,12 +1,12 @@
-import { ArchError } from "./errors";
-import type { ArchPlugin } from "./plugin-types";
+import { ChefError } from "./errors";
+import type { ChefPlugin } from "./plugin-types";
 
 interface PluginNode {
-  plugin: ArchPlugin;
+  plugin: ChefPlugin;
   dependencies: Set<string>;
 }
 
-function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, PluginNode> {
+function indexPlugins(plugins: readonly ChefPlugin[]): Map<string, PluginNode> {
   const pluginsById = new Map<string, PluginNode>();
 
   for (const plugin of plugins) {
@@ -17,13 +17,13 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, PluginNode> {
       plugin.apiVersion !== 1 ||
       typeof plugin.setup !== "function"
     ) {
-      throw new ArchError(
+      throw new ChefError(
         `Некорректное описание плагина или apiVersion: ${plugin?.id}`,
       );
     }
 
     if (pluginsById.has(plugin.id)) {
-      throw new ArchError(`Повторяющийся плагин: ${plugin.id}`);
+      throw new ChefError(`Повторяющийся плагин: ${plugin.id}`);
     }
 
     for (const relationship of ["requires", "before", "after"] as const) {
@@ -34,7 +34,7 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, PluginNode> {
         (!Array.isArray(references) ||
           references.some((id) => typeof id !== "string"))
       ) {
-        throw new ArchError(`Некорректное поле ${plugin.id}.${relationship}`);
+        throw new ChefError(`Некорректное поле ${plugin.id}.${relationship}`);
       }
     }
 
@@ -46,14 +46,14 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, PluginNode> {
 
 /** Stable topological ordering: unrelated plugins retain their configuration order. */
 export function resolvePlugins(
-  plugins: readonly ArchPlugin[],
-): readonly ArchPlugin[] {
+  plugins: readonly ChefPlugin[],
+): readonly ChefPlugin[] {
   const pluginsById = indexPlugins(plugins);
 
   for (const { plugin, dependencies } of pluginsById.values()) {
     for (const dependencyId of plugin.requires ?? []) {
       if (!pluginsById.has(dependencyId)) {
-        throw new ArchError(
+        throw new ChefError(
           `Плагину ${plugin.id} требуется отсутствующий плагин ${dependencyId}`,
         );
       }
@@ -72,7 +72,7 @@ export function resolvePlugins(
     }
   }
 
-  const orderedPlugins: ArchPlugin[] = [];
+  const orderedPlugins: ChefPlugin[] = [];
   const pending = [...pluginsById.values()];
 
   while (pending.length > 0) {
@@ -83,7 +83,7 @@ export function resolvePlugins(
     if (!nextPlugin) {
       const unresolvedIds = pending.map(({ plugin }) => plugin.id);
 
-      throw new ArchError(
+      throw new ChefError(
         `Циклическая зависимость плагинов: ${unresolvedIds.join(" → ")}`,
       );
     }

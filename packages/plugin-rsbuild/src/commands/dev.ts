@@ -1,4 +1,4 @@
-import { waitForServer } from "@micro-arch/server";
+import { waitForServer } from "@micro-chef/server";
 import { createBackend } from "../backend";
 import type { BuildContext } from "../config";
 

@@ -16,53 +16,53 @@
       "dependsOn": ["^build"],
       "persistent": true,
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*", "ARCH_TYPES_DISABLED"]
+      "passThroughEnv": ["PUBLIC_*", "CHEF_TYPES_DISABLED"]
     },
     "//#integration": {
       "dependsOn": [
-        "@micro-arch/core#build",
-        "@micro-arch/plugin-rsbuild#build",
-        "@micro-arch/plugin-module-federation#build",
-        "@micro-arch/cli#build"
+        "@micro-chef/core#build",
+        "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-module-federation#build",
+        "@micro-chef/cli#build"
       ],
       "cache": false
     },
     "//#browser": {
       "dependsOn": [
-        "@micro-arch/core#build",
-        "@micro-arch/plugin-rsbuild#build",
-        "@micro-arch/plugin-module-federation#build",
-        "@micro-arch/cli#build"
+        "@micro-chef/core#build",
+        "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-module-federation#build",
+        "@micro-chef/cli#build"
       ],
       "cache": false
     },
     "//#package-smoke": {
       "dependsOn": [
-        "@micro-arch/core#build",
-        "@micro-arch/plugin-rsbuild#build",
-        "@micro-arch/plugin-module-federation#build",
-        "@micro-arch/cli#build"
+        "@micro-chef/core#build",
+        "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-module-federation#build",
+        "@micro-chef/cli#build"
       ],
       "cache": false
     },
     "//#workspace-typecheck": {
       "dependsOn": [
-        "@micro-arch/core#build",
-        "@micro-arch/plugin-rsbuild#build",
-        "@micro-arch/plugin-module-federation#build",
-        "@micro-arch/cli#build"
+        "@micro-chef/core#build",
+        "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-module-federation#build",
+        "@micro-chef/cli#build"
       ],
       "cache": false
     },
-    "@micro-arch-example/host#build": {
+    "@micro-chef-example/host#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*", "ARCH_TYPES_DISABLED"]
+      "passThroughEnv": ["PUBLIC_*", "CHEF_TYPES_DISABLED"]
     },
-    "@micro-arch-example/remote#build": {
+    "@micro-chef-example/remote#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*", "ARCH_TYPES_DISABLED"]
+      "passThroughEnv": ["PUBLIC_*", "CHEF_TYPES_DISABLED"]
     }
   }
 }

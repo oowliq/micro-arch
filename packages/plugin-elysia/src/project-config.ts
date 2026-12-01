@@ -112,7 +112,7 @@ function removeBuildSettings(source: SourceFile): Set<Node> {
           .getImportDeclarations()
           .some(
             (declaration) =>
-              declaration.getModuleSpecifierValue() === "@micro-arch/cli" &&
+              declaration.getModuleSpecifierValue() === "@micro-chef/cli" &&
               declaration
                 .getNamedImports()
                 .some(

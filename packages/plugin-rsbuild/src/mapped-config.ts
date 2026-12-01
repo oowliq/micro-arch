@@ -1,6 +1,6 @@
 import type { BuildContext, RsbuildConfig } from "./config";
 
-/** Translate the public Arch settings; native plugins are applied in a later phase. */
+/** Translate the public Chef settings; native plugins are applied in a later phase. */
 export async function createMappedConfig(
   context: BuildContext,
 ): Promise<RsbuildConfig> {

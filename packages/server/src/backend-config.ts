@@ -1,4 +1,4 @@
-import { ArchError } from "@micro-arch/core";
+import { ChefError } from "@micro-chef/core";
 import { z } from "zod";
 import type { BackendProxy } from "./types";
 
@@ -70,7 +70,7 @@ export function normalizeBackends(input?: unknown): BackendProxy[] {
       (issue) => `${["backends", ...issue.path].join(".")}: ${issue.message}`,
     );
 
-    throw new ArchError(details.join("\n"));
+    throw new ChefError(details.join("\n"));
   }
 
   return result.data;

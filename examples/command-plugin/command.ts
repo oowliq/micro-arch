@@ -1,4 +1,4 @@
-import type { CommandContext } from "@micro-arch/cli";
+import type { CommandContext } from "@micro-chef/cli";
 
 export async function run(ctx: CommandContext, options: { verbose: boolean }) {
   ctx.logger.info(`Проект: ${ctx.app.name}`);

@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { ArchError } from "./errors";
+import { ChefError } from "./errors";
 
 export interface ConfigContext {
   root: string;
@@ -27,7 +27,7 @@ export async function loadConfig<T>(
       ? await mod.default(context)
       : mod.default;
   } catch (cause) {
-    throw new ArchError(`Не удалось загрузить конфигурацию: ${path}`, 2, {
+    throw new ChefError(`Не удалось загрузить конфигурацию: ${path}`, 2, {
       cause,
     });
   }

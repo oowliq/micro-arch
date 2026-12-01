@@ -14,7 +14,7 @@ const federationUrl = new URL(
 ).href;
 
 test("Bun can build MF manifest and start/close dev and preview", async () => {
-  const root = await mkdtemp(join(tmpdir(), "arch-compat-"));
+  const root = await mkdtemp(join(tmpdir(), "chef-compat-"));
 
   try {
     await writeFile(join(root, "index.ts"), "export const value = 42;");

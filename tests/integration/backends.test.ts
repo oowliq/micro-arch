@@ -25,7 +25,7 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
   });
   const project = await fixture(`export default async () => ({
     app:{scope:'test',name:'backends'},basePath:'/frontend',federation:false,
-    backends:[{from:'/api/',to:process.env.ARCH_BACKEND_TARGET ?? '${upstream.url.origin}/v1/'}],
+    backends:[{from:'/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1/'}],
     server:{host:'127.0.0.1',port:31992,configure(app){return app.get('/api/local',()=> 'local route');}}
   });`);
   const verify = async (prefix: string) => {
@@ -85,7 +85,7 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
     await cp(join(project.root, "dist"), join(destination, "output"), {
       recursive: true,
     });
-    await rm(join(project.root, "arch.config.ts"));
+    await rm(join(project.root, "chef.config.ts"));
     await rm(join(project.root, "src"), { recursive: true });
     const child = Bun.spawn(
       [
@@ -97,7 +97,7 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
         cwd: destination,
         env: {
           ...process.env,
-          ARCH_BACKEND_TARGET: `${upstream.url.origin}/runtime`,
+          CHEF_BACKEND_TARGET: `${upstream.url.origin}/runtime`,
         },
         stdout: "pipe",
         stderr: "pipe",

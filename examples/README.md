@@ -2,10 +2,10 @@
 
 После `pnpm install --frozen-lockfile` и `pnpm build:packages` из корня:
 
-- Remote: `pnpm --filter @micro-arch-example/remote dev`, порт 3001.
-- Host: `pnpm --filter @micro-arch-example/host dev`, порт 3000.
-- Сторонняя команда: `pnpm --filter @micro-arch-example/host exec arch diagnostics --verbose`.
-- Полная справка: `pnpm --filter @micro-arch-example/host exec arch help --project`.
+- Remote: `pnpm --filter @micro-chef-example/remote dev`, порт 3001.
+- Host: `pnpm --filter @micro-chef-example/host dev`, порт 3000.
+- Сторонняя команда: `pnpm --filter @micro-chef-example/host exec chef diagnostics --verbose`.
+- Полная справка: `pnpm --filter @micro-chef-example/host exec chef help --project`.
 
 Оба сервера запускаются отдельными процессами. Откройте http://127.0.0.1:3000/: host рендерит React-компонент `@admin/remote/Counter`. Кнопка меняет состояние через `useState`; remote можно открыть отдельно на http://127.0.0.1:3001/.
 
@@ -19,8 +19,8 @@ Host регистрирует `/api/health` через `server.configure` в о�
 
 ## React
 
-Официальный `@rsbuild/plugin-react` входит в Micro Arch и автоматически подключается backend при build/dev. В проектах нет его зависимости или ручной регистрации; `rsbuild.configure` у remote нужен только для CORS.
+Официальный `@rsbuild/plugin-react` входит в Micro Chef и автоматически подключается backend при build/dev. В проектах нет его зависимости или ручной регистрации; `rsbuild.configure` у remote нужен только для CORS.
 
-`src/index.ts` асинхронно импортирует `bootstrap.tsx`, чтобы shared runtime был готов до рендеринга. Host загружает remote через `React.lazy` и `Suspense`. `tsconfig.json` подключает скачанные типы из `@mf-types`; `remotes.d.ts` оставлен как минимальный контракт для проверки репозитория до первого запуска remote. Полная проверка сгенерированных типов без заглушек есть в интеграционных тестах. После запуска remote выполните `pnpm --filter @micro-arch-example/host types`; для отдельной генерации архива remote — `pnpm --filter @micro-arch-example/remote types`. Автоматическая генерация и скачивание включены в dev/build; отключение — `ARCH_TYPES_DISABLED=true` в `.env`.
+`src/index.ts` асинхронно импортирует `bootstrap.tsx`, чтобы shared runtime был готов до рендеринга. Host загружает remote через `React.lazy` и `Suspense`. `tsconfig.json` подключает скачанные типы из `@mf-types`; `remotes.d.ts` оставлен как минимальный контракт для проверки репозитория до первого запуска remote. Полная проверка сгенерированных типов без заглушек есть в интеграционных тестах. После запуска remote выполните `pnpm --filter @micro-chef-example/host types`; для отдельной генерации архива remote — `pnpm --filter @micro-chef-example/remote types`. Автоматическая генерация и скачивание включены в dev/build; отключение — `CHEF_TYPES_DISABLED=true` в `.env`.
 
 Локальный Fast Refresh сохраняет состояние компонента. Сквозное обновление remote внутри открытого host не гарантируется: после изменений remote при необходимости перезагрузите host. SSR не добавлен.

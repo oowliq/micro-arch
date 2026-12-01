@@ -7,7 +7,7 @@ import { fixture, ready, start, stop } from "../integration/support";
 test("React Fast Refresh preserves state through Elysia", async () => {
   const example = resolve("examples/remote");
   const config = (
-    await readFile(join(example, "arch.config.ts"), "utf8")
+    await readFile(join(example, "chef.config.ts"), "utf8")
   ).replace("port: 3001", "port: 31994");
   const project = await fixture(config);
   let serverProcess: ReturnType<typeof start> | undefined;
