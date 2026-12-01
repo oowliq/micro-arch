@@ -36,7 +36,7 @@ Micro Arch — CLI и набор инструментов для микрофр�
 - @micro-arch/federation: Arch-плагин, подключающий @module-federation/rsbuild-plugin через точку расширения rsbuild. Зависит от контракта rsbuild и core.
 - micro-arch: пользовательский facade с defineConfig/definePlugin и стандартным пресетом; предоставляет bin arch через CLI. Конфигурацию достаточно импортировать из micro-arch.
 
-Это monorepo packages/* плюс examples/* и интеграционные fixtures. Абстракции остаются в владеющем пакете; общий utils-пакет не создаём. Стандартный пресет пока модуль facade, а не отдельный пакет. React/Vue-адаптеры не входят в базовый пресет: для smoke-примера достаточно TypeScript/DOM; дополнительные Rsbuild-плагины подключаются явно.
+Это monorepo packages/* плюс examples/* и интеграционные fixtures. Абстракции остаются в владеющем пакете; общий utils-пакет не создаём. Стандартный пресет пока модуль facade, а не отдельный пакет. По уточнению пользователя React входит в стандартный backend: @rsbuild/plugin-react — runtime-зависимость @micro-arch/plugin-rsbuild, лениво подключаемая при build/dev. Проект не устанавливает и не регистрирует сборочный React-плагин; react/react-dom остаются зависимостями приложения. Дополнительные Rsbuild-плагины подключаются явно.
 
 ## Владение схемой и типами конфигурации
 

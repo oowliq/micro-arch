@@ -19,7 +19,7 @@ Host регистрирует `/api/health` через `server.configure` в о�
 
 ## React
 
-В обоих `arch.config.ts` официальный `@rsbuild/plugin-react` добавляется в `rsbuild.configure`, сохраняя уже зарегистрированные плагины. Импорт плагина ленивый: он нужен только при сборке/dev. React не включается автоматически в остальных проектах.
+Официальный `@rsbuild/plugin-react` входит в Micro Arch и автоматически подключается backend при build/dev. В проектах нет его зависимости или ручной регистрации; `rsbuild.configure` у remote нужен только для CORS.
 
 `src/index.ts` асинхронно импортирует `bootstrap.tsx`, чтобы shared runtime был готов до рендеринга. Host загружает remote через `React.lazy` и `Suspense`. `remotes.d.ts` описывает контракт вручную: генерация federation-типов по-прежнему отключена.
 

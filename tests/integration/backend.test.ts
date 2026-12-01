@@ -174,7 +174,7 @@ export default {
 
 test("duplicate federation plugin and changed root fail before emitting assets", async () => {
   for (const body of [
-    "c.plugins.push(c.plugins[0])",
+    'c.plugins.push(c.plugins.find((plugin) => plugin.name === "rsbuild:module-federation-enhanced"))',
     'c.root="/tmp/other-root"',
   ]) {
     const f = await fixture(

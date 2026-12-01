@@ -10,9 +10,7 @@ export default defineConfig({
     },
   },
   rsbuild: {
-    async configure(config) {
-      const { pluginReact } = await import("@rsbuild/plugin-react");
-      config.plugins = [...(config.plugins ?? []), pluginReact()];
+    configure(config) {
       config.server = {
         ...config.server,
         cors: { origin: ["http://127.0.0.1:3000"] },

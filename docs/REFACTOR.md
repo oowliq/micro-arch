@@ -56,3 +56,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 ## Elysia
 
 Добавлен пятый пакет `@micro-arch/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. `server.configure` принадлежит серверному пакету, Zod-схема — CLI. Rsbuild остаётся владельцем build/dev команд и подключает сервер лениво. Preview запускает готовый entrypoint без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
+
+## Встроенный React
+
+По уточнению пользователя @rsbuild/plugin-react поставляется внутри @micro-arch/plugin-rsbuild и автоматически включается в базовую конфигурацию backend. Импорт ленивый, только при выполнении сборочной команды. Проекты не устанавливают и не регистрируют его вручную; react/react-dom остаются runtime-зависимостями приложения, shared задаётся явно.

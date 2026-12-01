@@ -4,7 +4,10 @@ import type { BuildContext, RsbuildConfig } from "./config.js";
 export async function createMappedConfig(
   context: BuildContext,
 ): Promise<RsbuildConfig> {
-  const { loadEnv } = await import("@rsbuild/core");
+  const [{ loadEnv }, { pluginReact }] = await Promise.all([
+    import("@rsbuild/core"),
+    import("@rsbuild/plugin-react"),
+  ]);
   const environment = loadEnv({
     cwd: context.root,
     mode: context.mode,
@@ -48,7 +51,7 @@ export async function createMappedConfig(
       strictPort: true,
       cors: { origin: [] },
     },
-    plugins: [],
+    plugins: [pluginReact()],
   };
   return config;
 }

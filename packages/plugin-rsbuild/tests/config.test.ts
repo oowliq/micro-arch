@@ -46,3 +46,14 @@ test("configuration callbacks cannot access mutable registry internals", async (
   };
   await composeConfig(c);
 });
+
+test("backend includes React support without project configuration", async () => {
+  const config = await composeConfig(ctx());
+  const plugins = await Promise.all(config.plugins ?? []);
+  expect(
+    plugins.some(
+      (plugin) =>
+        plugin && !Array.isArray(plugin) && plugin.name === "rsbuild:react",
+    ),
+  ).toBe(true);
+});

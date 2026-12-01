@@ -103,7 +103,7 @@ export default defineConfig({
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; генерация и скачивание federation-типов отключены в MVP.
-- `shared` задаётся явно. Framework не выбирается автоматически.
+- `shared` задаётся явно. React-плагин встроен в стандартный backend.
 - Допускается async factory `defineConfig(async ({ root, command, mode }) => ({ ... }))`.
 - `plugins` — явно импортируемые Arch-плагины. Дополнительные поля верхнего уровня отклоняются.
 
@@ -167,31 +167,22 @@ rsbuild: {
 
 ## React
 
-React подключается явно в проекте. Установите `react`, `react-dom`, а для разработки — `@rsbuild/plugin-react`, `@types/react` и `@types/react-dom`. Проверенный набор: React/React DOM 19.3.1, React-плагин 2.1.1 с Rsbuild 2.3.6.
+Поддержка React встроена в Micro Arch: CLI сам подключает `@rsbuild/plugin-react`, JSX/TSX и локальный Fast Refresh. Устанавливать или регистрировать этот плагин в проекте не нужно. Приложение объявляет свои runtime-зависимости `react` и `react-dom`; для TypeScript — `@types/react` и `@types/react-dom`. Проверенный набор: React/React DOM 19.3.1, встроенный React-плагин 2.1.1 с Rsbuild 2.3.6.
+
+Минимальный конфиг React-приложения без federation:
 
 ```ts
 import { defineConfig } from "@micro-arch/cli";
 
 export default defineConfig({
-  app: { scope: "admin", name: "catalog" },
-  federation: {
-    shared: {
-      react: { singleton: true, requiredVersion: "^19.3.1" },
-      "react-dom": { singleton: true, requiredVersion: "^19.3.1" },
-    },
-  },
-  rsbuild: {
-    async configure(config) {
-      const { pluginReact } = await import("@rsbuild/plugin-react");
-      config.plugins = [...(config.plugins ?? []), pluginReact()];
-    },
-  },
+  app: { scope: "admin", name: "catalog", entry: "./src/index.tsx" },
+  federation: false,
 });
 ```
 
-Для TypeScript задайте `jsx: "react-jsx"` в tsconfig.json. Оставьте в `src/index.ts` вызов `import("./bootstrap")`, а JSX и `createRoot` разместите в `src/bootstrap.tsx`. Асинхронный вход позволяет MF подготовить shared зависимости. В host и remote задавайте shared явно; Rsbuild-плагин нельзя помещать в верхнеуровневый массив Arch `plugins`.
+Для TypeScript задайте `jsx: "react-jsx"` в tsconfig.json. При использовании federation оставьте в `src/index.ts` вызов `import("./bootstrap")`, а JSX и `createRoot` разместите в `src/bootstrap.tsx`: асинхронный вход позволяет MF подготовить shared зависимости. `federation.shared` остаётся явным контрактом host/remote: в примерах `react` и `react-dom` объявлены singleton с `requiredVersion: "^19.3.1"`.
 
-[Примеры host/remote](examples/README.md) показывают remote React-компонент с hooks, lazy-загрузку и локальный Fast Refresh. Для приложения без federation задайте `federation: false`. Автоматического выбора framework и SSR нет.
+[Примеры host/remote](examples/README.md) показывают remote React-компонент с hooks, lazy-загрузку и локальный Fast Refresh без ручной настройки React-плагина. SSR не добавлен.
 
 ## Сервер
 

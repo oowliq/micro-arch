@@ -22,10 +22,4 @@ export default defineConfig({
     ],
   },
   plugins: [diagnostics()],
-  rsbuild: {
-    async configure(config) {
-      const { pluginReact } = await import("@rsbuild/plugin-react");
-      config.plugins = [...(config.plugins ?? []), pluginReact()];
-    },
-  },
 });

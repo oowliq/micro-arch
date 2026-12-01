@@ -90,8 +90,12 @@ Dev/preview обслуживают приложение под `/scope/name/`; �
 
 ## React
 
-Host/remote переведены на React/React DOM 19.3.1. @rsbuild/plugin-react 2.1.1 подключается лениво через rsbuild.configure с сохранением MF-плагина. Framework выбирается явно; Core и стандартный пресет не менялись. В обоих приложениях react/react-dom заданы singleton с requiredVersion, вход асинхронно загружает bootstrap.tsx. Host через lazy/Suspense рендерит exposed Counter с useState; remote работает отдельно. Декларация remote написана вручную; генерация federation-типов не включалась. Примеры TS/TSX добавлены в workspace typecheck.
+Frozen install проходит; независимое ревью существенных замечаний не выявило.
 
-Проверки на macOS arm64: исходные React browser tests падали до реализации; после изменений dev и build/preview проходят с кликом по remote-счётчику без browser/network ошибок. Отдельный Chromium test на временной копии подтверждает локальный Fast Refresh через Elysia с сохранением состояния и документа. Полный pnpm check прошёл: форматирование, lint, сборка пяти пакетов, typecheck, 61 unit/compatibility/integration test, 6 Chromium scenarios и пять tarballs. Исправлен конфликт порта нового теста с параллельной интеграционной задачей. Frozen install проходит. Независимое ревью существенных замечаний не выявило.
+React поддерживается стандартным backend Micro Arch автоматически. По уточнению пользователя @rsbuild/plugin-react 2.1.1 перенесён внутрь @micro-arch/plugin-rsbuild как runtime dependency и лениво подключается при build/dev. Ручная регистрация и прямая dependency плагина удалены из host/remote. Core не менялся; help/version и сторонние команды сохраняют ленивую загрузку backend. React/React DOM 19.3.1 остаются runtime-зависимостями приложения; federation.shared задаётся явно.
 
-Сквозной remote HMR, SSR и Windows-прогон не заявляются. React не устанавливается автоматически потребителям CLI; инструкция подключения — в README и examples/README.md. Коммит и push не выполнялись.
+Host/remote используют async bootstrap и TSX. Host через lazy/Suspense рендерит exposed Counter с useState; remote работает отдельно. Декларация remote написана вручную; генерация federation-типов не включалась. Примеры входят в workspace typecheck.
+
+Проверено на macOS arm64: unit-тест встроенного React сначала падал, после изменения проходит. Полный pnpm check прошёл: формат, lint, сборка пяти пакетов, typecheck, 62 unit/compatibility/integration tests, 6 Chromium scenarios и пять tarballs. React dev/build/preview и локальный Fast Refresh через Elysia проходят без пользовательского pluginReact. Состояние при Fast Refresh сохраняется. Package smoke собирает TSX consumer с react/react-dom и без прямой зависимости от @rsbuild/plugin-react. Старый тест защиты MF обновлён: плагин определяется по имени, а не позиции в массиве.
+
+Сквозной remote HMR, SSR и Windows-прогон не заявляются. Инструкция — README и examples/README.md. Коммит и push этой корректировки не выполнялись.

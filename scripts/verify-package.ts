@@ -57,7 +57,7 @@ try {
       name: "package-smoke",
       private: true,
       type: "module",
-      dependencies,
+      dependencies: { ...dependencies, react: "19.3.1", "react-dom": "19.3.1" },
     }),
   );
   await writeFile(
@@ -99,8 +99,8 @@ try {
   }
   await mkdir(join(consumer, "src"));
   await writeFile(
-    join(consumer, "src/index.ts"),
-    "document.body.textContent=import.meta.env.PUBLIC_TEST;",
+    join(consumer, "src/index.tsx"),
+    'import { createRoot } from "react-dom/client"; createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -109,7 +109,7 @@ try {
   );
   await writeFile(
     join(consumer, "arch.config.ts"),
-    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app: { scope: 'test', name:'packaged'},federation:false});",
+    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app: { scope: 'test', name:'packaged', entry:'./src/index.tsx'},federation:false});",
   );
   await command([installedBin, "build", "--mode", "smoke"], consumer);
   const js = join(consumer, "dist/static/js");

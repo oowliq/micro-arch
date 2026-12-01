@@ -14,7 +14,8 @@
   "dependencies": {
     "@micro-arch/core": "workspace:*",
     "@rsbuild/core": "2.3.6",
-    "@micro-arch/plugin-elysia": "workspace:*"
+    "@micro-arch/plugin-elysia": "workspace:*",
+    "@rsbuild/plugin-react": "2.1.1"
   },
   "engines": {
     "bun": ">=1.4.5"
