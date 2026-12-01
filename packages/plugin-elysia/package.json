@@ -26,14 +26,15 @@
   "dependencies": {
     "@micro-arch/core": "workspace:*",
     "elysia": "1.4.32",
-    "ts-morph": "28.0.0"
+    "ts-morph": "28.0.0",
+    "@micro-arch/server": "workspace:*"
   },
   "engines": {
     "bun": ">=1.4.5"
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsdown src/index.ts src/dev.ts src/build.ts src/production.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   }

@@ -1,14 +1,15 @@
 import { resolve } from "node:path";
 import type { ConfigContext } from "@micro-arch/core";
 import { validateOutputDirectory } from "@micro-arch/plugin-rsbuild";
-import { parseConfig } from "./validation.js";
-import type { ArchConfig, ResolvedArchConfig } from "./types.js";
+import { parseConfig } from "./validation";
+import type { ArchConfig, ResolvedArchConfig } from "./types";
 
 function freezeConfiguration<Value>(value: Value): Value {
   if (value !== null && typeof value === "object") {
     for (const nestedValue of Object.values(value)) {
       freezeConfiguration(nestedValue);
     }
+
     Object.freeze(value);
   }
 

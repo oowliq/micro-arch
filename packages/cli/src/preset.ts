@@ -1,17 +1,23 @@
+import { createElysiaPlugin } from "@micro-arch/plugin-elysia";
 import { createRsbuildPlugin } from "@micro-arch/plugin-rsbuild";
 import { createFederationPlugin } from "@micro-arch/plugin-module-federation";
-import type { Registry } from "@micro-arch/core";
-import type { ArchConfig } from "./config.js";
+import type { ArchConfig, ArchPreset } from "./configuration/types";
+
 export function createDefaultPreset(
-  config: ArchConfig,
-  registry: Registry,
-  overrides: Readonly<Record<string, unknown>>,
-) {
+  config: Pick<ArchConfig, "federation"> = {},
+): ArchPreset {
   return [
-    createRsbuildPlugin(registry, overrides),
+    createRsbuildPlugin(),
+    createElysiaPlugin(),
     ...(config.federation === false
       ? []
       : [createFederationPlugin(config.federation ?? {})]),
+  ];
+}
+
+export function resolveProjectPlugins(config: ArchConfig): ArchPreset {
+  return [
+    ...(config.preset ?? createDefaultPreset(config)),
     ...(config.plugins ?? []),
   ];
 }

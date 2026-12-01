@@ -1,15 +1,17 @@
 import type { Logger } from "@micro-arch/core";
-import type { BackendProxy } from "./types.js";
-import { normalizeBackends } from "./backend-config.js";
-export { normalizeBackends } from "./backend-config.js";
+import type { BackendProxy } from "./types";
+import { normalizeBackends } from "@micro-arch/server";
+export { normalizeBackends } from "@micro-arch/server";
 
 function forwardingHeaders(input: Headers): Headers {
   const headers = new Headers(input);
+
   for (const name of (headers.get("connection") ?? "").split(",")) {
     if (name.trim()) {
       headers.delete(name.trim());
     }
   }
+
   for (const name of [
     "connection",
     "keep-alive",
@@ -22,6 +24,7 @@ function forwardingHeaders(input: Headers): Headers {
   ]) {
     headers.delete(name);
   }
+
   return headers;
 }
 
@@ -32,6 +35,7 @@ export function createBackendHandler(
   const mappings = normalizeBackends(backends).sort(
     (left, right) => right.from.length - left.from.length,
   );
+
   return async (request: Request): Promise<Response | undefined> => {
     const url = new URL(request.url);
     const backend = mappings.find(
@@ -40,23 +44,28 @@ export function createBackendHandler(
         url.pathname === from ||
         url.pathname.startsWith(`${from}/`),
     );
+
     if (!backend) {
       return undefined;
     }
+
     if (request.headers.get("upgrade")) {
       return new Response("WebSocket для backends не поддерживается", {
         status: 501,
       });
     }
+
     const suffix =
       backend.from === "/"
         ? url.pathname
         : url.pathname.slice(backend.from.length);
     const target = `${backend.to}${suffix}${url.search}`;
     const headers = forwardingHeaders(request.headers);
+
     headers.delete("host");
     headers.delete("content-length");
     const timeout = AbortSignal.timeout(30_000);
+
     try {
       const response = await fetch(target, {
         method: request.method,
@@ -70,6 +79,7 @@ export function createBackendHandler(
         decompress: false,
       });
       const responseHeaders = forwardingHeaders(response.headers);
+
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
@@ -81,6 +91,7 @@ export function createBackendHandler(
           ? "Превышено время ожидания backend"
           : "Не удалось выполнить запрос к backend",
       );
+
       return new Response(
         timeout.aborted
           ? "Превышено время ожидания backend"

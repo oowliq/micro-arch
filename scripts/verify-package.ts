@@ -1,4 +1,4 @@
-import { createArchLogger } from "../packages/core/dist/index.js";
+import { createArchLogger } from "../packages/core/dist/index";
 import {
   mkdtemp,
   readFile,
@@ -10,8 +10,10 @@ import {
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+
 const repo = process.cwd();
 const temp = await mkdtemp(join(tmpdir(), "arch package "));
+
 async function command(args: string[], cwd: string) {
   const p = Bun.spawn(args, { cwd, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([
@@ -19,21 +21,27 @@ async function command(args: string[], cwd: string) {
     new Response(p.stderr).text(),
     p.exited,
   ]);
+
   if (code) {
     throw new Error(
       `${args.join(" ")} завершилась с кодом ${code}\n${out}\n${err}`,
     );
   }
+
   return out;
 }
+
 try {
   const packed = join(temp, "packed");
   const consumer = join(temp, "consumer");
+
   await mkdir(packed);
   await mkdir(consumer);
   const dependencies: Record<string, string> = {};
+
   for (const name of [
     "core",
+    "server",
     "plugin-elysia",
     "plugin-rsbuild",
     "plugin-module-federation",
@@ -41,16 +49,19 @@ try {
   ]) {
     const dir = resolve("packages", name);
     const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+
     await command(["pnpm", "pack", "--pack-destination", packed], dir);
     const filename = (await readdir(packed)).find(
       (n) =>
         n ===
         `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`,
     );
+
     assert(filename, `Не найден архив ${pkg.name}`);
     dependencies[pkg.name] =
       `file:${join(packed, filename).replaceAll("\\", "/")}`;
   }
+
   await writeFile(
     join(consumer, "package.json"),
     JSON.stringify({
@@ -78,7 +89,9 @@ try {
     process.platform === "win32" ? "arch.cmd" : "arch",
   );
   const help = await command([installedBin, "--help"], consumer);
+
   assert(help.includes("preview"));
+
   if (process.platform === "win32") {
     const powershellHelp = await command(
       [
@@ -92,15 +105,17 @@ try {
       ],
       consumer,
     );
+
     assert(
       powershellHelp.includes("preview"),
       "PowerShell-launcher должен запускать Arch",
     );
   }
+
   await mkdir(join(consumer, "src"));
   await writeFile(
     join(consumer, "src/index.tsx"),
-    'import { createRoot } from "react-dom/client"; createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST}</p>);',
+    'import { createRoot } from "react-dom/client"; createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -109,7 +124,13 @@ try {
   );
   await writeFile(
     join(consumer, "arch.config.ts"),
-    "import {defineConfig} from '@micro-arch/cli';export default defineConfig({app: { scope: 'test', name:'packaged', entry:'./src/index.tsx'},federation:false});",
+    "import {defineConfig,createDefaultPreset} from '@micro-arch/cli';export default defineConfig({app: { scope: 'test', name:'packaged', entry:'./src/index.tsx'},preset:createDefaultPreset({federation:false})});",
+  );
+  await writeFile(
+    join(consumer, "arch.env.ts"),
+    `import type { EnvLoader } from '@micro-arch/cli';
+const load: EnvLoader = async ({ mode }) => ({ PUBLIC_REMOTE_TEST: 'remote-' + mode });
+export default load;`,
   );
   await command([installedBin, "build", "--mode", "smoke"], consumer);
   const js = join(consumer, "dist/static/js");
@@ -118,19 +139,46 @@ try {
       (await readdir(js)).map((n) => readFile(join(js, n), "utf8")),
     )
   ).join("");
+
   assert(
     output.includes("packed-mode-value"),
     "Установленный CLI должен отключать автоматическую загрузку env в Bun",
+  );
+  assert(
+    output.includes("remote-smoke"),
+    "Установленный CLI должен выполнять arch.env.ts",
   );
   await writeFile(
     join(consumer, "plugin.ts"),
     `
 import {
   defineConfig,
+  createDefaultPreset,
+  type ArchPreset,
   definePlugin,
   type CommandContext,
   type ResolvedArchConfig,
 } from "@micro-arch/cli";
+
+import type { ServerProvider } from "@micro-arch/server";
+const preset: ArchPreset = createDefaultPreset({ federation: false });
+const explicitElysia = defineConfig({
+  app: { scope: "test", name: "explicit" },
+  preset,
+  server: { configure(app) { app.get("/health", () => "ok"); } },
+});
+const provider: ServerProvider = {
+  id: "consumer:server",
+  async build(input) { const directory: string = input.outputDirectory; },
+  async startDev(input) {
+    const port: number = input.server.port;
+    return { async close() {} };
+  },
+  async preview(input) {
+    input.signal.throwIfAborted();
+    return { async close() {} };
+  },
+};
 async function typed(ctx: CommandContext<ResolvedArchConfig>) {
   const port: number = ctx.config.server.port;
 }
@@ -191,11 +239,12 @@ export default defineConfig({
       "--moduleResolution",
       "Bundler",
       "plugin.ts",
+      "arch.env.ts",
     ],
     consumer,
   );
   createArchLogger({ scope: "micro-arch / проверка пакетов" }).success(
-    "Проверены 5 архивов: установка, запуск CLI, режим окружения, сборка и декларации типов.",
+    "Проверены 6 архивов: установка, запуск CLI, режим окружения, сборка и декларации типов.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

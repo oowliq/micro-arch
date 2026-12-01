@@ -1,20 +1,17 @@
-import { createArchLogger, ArchError, type Logger } from "@micro-arch/core";
-import { createBackendHandler } from "./backends.js";
-import type { BackendProxy } from "./types.js";
-import { createApplication } from "./application.js";
-import { createAssetHandler } from "./static.js";
-import type { ProductionMetadata, ServerOptions } from "./types.js";
+import { createArchLogger, ArchError } from "@micro-arch/core";
+import { createBackendHandler } from "./backends";
+import type { BackendProxy, ProductionOverrides } from "@micro-arch/server";
+import { createApplication } from "./application";
+import { createAssetHandler } from "./static";
+import type { ProductionMetadata, ServerOptions } from "./types";
 
-export interface ProductionOverrides {
-  host?: string;
-  port?: number;
-  command?: "preview" | "start";
-  logger?: Logger;
-}
+export type { ProductionOverrides } from "@micro-arch/server";
+
 type Configuration = {
   server?: ServerOptions;
   backends?: readonly BackendProxy[];
 };
+
 export type ProductionConfigExport =
   | Configuration
   | ((context: {
@@ -29,8 +26,7 @@ export async function startProduction(
   directory: string,
   overrides: ProductionOverrides = {},
 ) {
-  const logger =
-    overrides.logger ?? createArchLogger({ scope: "micro-arch / Elysia" });
+  const logger = overrides.logger ?? createArchLogger({ scope: "Elysia" });
   const command = overrides.command ?? "start";
   const input =
     typeof configuration === "function"
@@ -38,9 +34,11 @@ export async function startProduction(
       : configuration;
   const host = overrides.host ?? input.server?.host ?? metadata.host;
   const port = overrides.port ?? input.server?.port ?? metadata.port;
+
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !host.trim()) {
     throw new ArchError("Некорректный host/port сервера");
   }
+
   const proxy = createBackendHandler(input.backends, logger);
   const app = await createApplication(input.server ?? {}, {
     command,
@@ -48,6 +46,7 @@ export async function startProduction(
     logger,
   });
   const assets = await createAssetHandler(directory, metadata);
+
   app.all(
     "*",
     async ({ request }: { request: Request }) =>
@@ -56,27 +55,33 @@ export async function startProduction(
       parse: "none",
     },
   );
+
   try {
     app.listen({ hostname: host, port, reusePort: false });
   } catch (cause) {
     if (app.server) {
       await app.stop(true);
     }
+
     throw new ArchError(`Не удалось запустить Elysia на ${host}:${port}`, 1, {
       cause,
     });
   }
+
   if (!metadata.silent) {
     logger.info(
       `Адрес сервера: http://${host.includes(":") ? `[${host}]` : host}:${port}${metadata.base}`,
     );
   }
+
   let closed = false;
+
   return {
     async close() {
       if (closed) {
         return;
       }
+
       closed = true;
       await app.stop(true);
     },
@@ -87,7 +92,8 @@ export async function startProduction(
 export async function runStandalone(
   start: () => Promise<{ close(): Promise<void> }>,
 ) {
-  const logger = createArchLogger({ scope: "micro-arch / Elysia" });
+  const logger = createArchLogger({ scope: "Elysia" });
+
   try {
     const server = await start();
     let closing = false;
@@ -95,9 +101,12 @@ export async function runStandalone(
       if (closing) {
         process.exit(code);
       }
+
       closing = true;
       const timeout = setTimeout(() => process.exit(code), 5000);
+
       timeout.unref();
+
       try {
         await server.close();
         process.exitCode = code;
@@ -116,6 +125,7 @@ export async function runStandalone(
     const terminate = () => {
       void close(143);
     };
+
     process.on("SIGINT", interrupt);
     process.on("SIGTERM", terminate);
   } catch (cause) {

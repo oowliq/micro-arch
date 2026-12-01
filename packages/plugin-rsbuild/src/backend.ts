@@ -1,14 +1,17 @@
+import { join } from "node:path";
+import { resolveServerProvider, type ServerProvider } from "@micro-arch/server";
 import {
   configureLogging,
   localizeRsbuildMessage,
   registerBuildSummary,
   configureInfrastructureLogging,
-} from "./logging.js";
+} from "./logging";
 import { ArchError } from "@micro-arch/core";
-import type { BuildContext, NativeValidator } from "./config.js";
-import { prepareConfig } from "./compose-config.js";
-import { validateOutputDirectory } from "./output.js";
-export { composeConfig } from "./compose-config.js";
+import type { BuildContext, NativeValidator } from "./config";
+import { prepareConfig } from "./compose-config";
+import { validateOutputDirectory } from "./output";
+
+export { composeConfig } from "./compose-config";
 
 async function withBuildDiagnostics<Result>(
   action: () => Promise<Result>,
@@ -19,8 +22,10 @@ async function withBuildDiagnostics<Result>(
     if (cause instanceof ArchError) {
       throw cause;
     }
+
     const original = cause instanceof Error ? cause.message : String(cause);
     const message = localizeRsbuildMessage(original);
+
     throw new ArchError(
       message === original ? `Ошибка сборщика:\n${message}` : message,
       1,
@@ -30,14 +35,23 @@ async function withBuildDiagnostics<Result>(
 }
 
 export function createBackend(context: BuildContext) {
-  return withBuildDiagnostics(() => initializeBackend(context));
+  return withBuildDiagnostics(async () => {
+    const provider = await resolveServerProvider(context.extensions);
+
+    return initializeBackend(context, provider);
+  });
 }
 
-async function initializeBackend(context: BuildContext) {
+async function initializeBackend(
+  context: BuildContext,
+  provider: ServerProvider,
+) {
   const { config, nativeValidators } = await prepareConfig(context);
+
   if (context.command === "dev") {
     config.server = { ...config.server, middlewareMode: true };
   }
+
   configureLogging(config, context.logger);
   const { createRsbuild } = await import("@rsbuild/core");
   const rsbuild = await createRsbuild({
@@ -45,7 +59,9 @@ async function initializeBackend(context: BuildContext) {
     callerName: "micro-arch",
     config,
   });
+
   registerBuildSummary(rsbuild);
+
   // Initialize native hooks before opening ports or writing assets, then check their result.
   const native = await rsbuild.initConfigs({
     action:
@@ -56,12 +72,15 @@ async function initializeBackend(context: BuildContext) {
           : "build",
   });
   const normalized = rsbuild.getNormalizedConfig();
+
   if (normalized.root !== context.root || normalized.mode !== config.mode) {
     throw new ArchError("Нативный плагин изменил защищённые root/mode");
   }
+
   if (normalized.server.strictPort !== true) {
     throw new ArchError("Нативный плагин отключил strictPort");
   }
+
   for (const field of ["port", "host"] as const) {
     if (
       context.overrides[field] !== undefined &&
@@ -70,6 +89,7 @@ async function initializeBackend(context: BuildContext) {
       throw new ArchError(`Нативный плагин изменил параметр CLI ${field}`);
     }
   }
+
   if (
     context.overrides["out-dir"] !== undefined &&
     native.some(
@@ -78,16 +98,19 @@ async function initializeBackend(context: BuildContext) {
   ) {
     throw new ArchError("Нативный плагин изменил параметр CLI out-dir");
   }
+
   const validateOutput: NativeValidator = (configs) => {
     for (const nativeConfig of configs) {
       if (!nativeConfig.output?.path) {
         throw new ArchError("Не задан каталог вывода компилятора");
       }
+
       validateOutputDirectory(
         context.root,
         nativeConfig.output.path,
         context.config.app.entry,
       );
+
       if (
         context.overrides["out-dir"] !== undefined &&
         nativeConfig.output.path !== context.config.output.dir
@@ -96,13 +119,16 @@ async function initializeBackend(context: BuildContext) {
       }
     }
   };
+
   validateOutput(native);
+
   // Register after native plugin setup, at the end of the compiler-creation hook phase.
   rsbuild.onBeforeCreateCompiler({
     order: "post",
     handler: ({ bundlerConfigs }) => {
       configureInfrastructureLogging(bundlerConfigs, rsbuild.logger);
       validateOutput(bundlerConfigs);
+
       for (const validate of nativeValidators) {
         validate(bundlerConfigs);
       }
@@ -110,12 +136,12 @@ async function initializeBackend(context: BuildContext) {
   });
 
   let close: (() => Promise<void>) | undefined;
+
   return {
     async build() {
       const result = await withBuildDiagnostics(() => rsbuild.build());
+
       close = result.close;
-      const { buildProduction } =
-        await import("@micro-arch/plugin-elysia/build");
       const origin =
         normalized.server.cors === true
           ? "*"
@@ -130,13 +156,15 @@ async function initializeBackend(context: BuildContext) {
             ? origin
             : [];
       const outputDirectory = native[0]?.output?.path;
+
       if (!outputDirectory) {
         throw new ArchError("Не задан каталог вывода компилятора");
       }
-      await buildProduction(
-        context.configFile ?? `${context.root}/arch.config.ts`,
+
+      await provider.build({
+        configFile: context.configFile ?? join(context.root, "arch.config.ts"),
         outputDirectory,
-        {
+        settings: {
           base: normalized.server.base.replace(/\/+$/, "") || "/",
           port: normalized.server.port,
           host: normalized.server.host,
@@ -155,44 +183,45 @@ async function initializeBackend(context: BuildContext) {
             config.logLevel === "error" ||
             config.logLevel === "warn",
         },
-      );
+      });
     },
+
     async startDev() {
       const server = await withBuildDiagnostics(() =>
         rsbuild.createDevServer(),
       );
+
       close = () => server.close();
-      const { startDevelopment } =
-        await import("@micro-arch/plugin-elysia/dev");
-      const bridge = await startDevelopment(
-        {
+      const runningServer = await provider.startDev({
+        server: {
           ...context.config.server,
           host: normalized.server.host,
           port: normalized.server.port,
         },
-        {
-          command: "dev",
-          mode: context.mode,
-          logger: context.logger,
-        },
-        server,
-        normalized.dev.client.path ?? "/rsbuild-hmr",
-        context.config.backends,
-      );
+        context: { command: "dev", mode: context.mode, logger: context.logger },
+        bridge: server,
+        websocketPath: normalized.dev.client.path ?? "/rsbuild-hmr",
+        backends: context.config.backends,
+      });
+
       close = async () => {
         try {
-          await bridge.close();
+          await runningServer.close();
         } finally {
           await server.close();
         }
       };
       server.printUrls();
-      return { server: { httpServer: bridge.httpServer } };
+
+      return runningServer;
     },
+
     async close() {
       const closeResource = close;
+
       close = undefined;
       await closeResource?.();
+
       if (closeResource && context.command !== "build") {
         rsbuild.logger.info("Сервер остановлен.");
       }

@@ -1,8 +1,13 @@
-import { ArchError } from "./errors.js";
-import type { ArchPlugin } from "./plugin-types.js";
+import { ArchError } from "./errors";
+import type { ArchPlugin } from "./plugin-types";
 
-function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, ArchPlugin> {
-  const pluginsById = new Map<string, ArchPlugin>();
+interface PluginNode {
+  plugin: ArchPlugin;
+  dependencies: Set<string>;
+}
+
+function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, PluginNode> {
+  const pluginsById = new Map<string, PluginNode>();
 
   for (const plugin of plugins) {
     if (
@@ -16,11 +21,14 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, ArchPlugin> {
         `Некорректное описание плагина или apiVersion: ${plugin?.id}`,
       );
     }
+
     if (pluginsById.has(plugin.id)) {
       throw new ArchError(`Повторяющийся плагин: ${plugin.id}`);
     }
+
     for (const relationship of ["requires", "before", "after"] as const) {
       const references = plugin[relationship];
+
       if (
         references !== undefined &&
         (!Array.isArray(references) ||
@@ -29,8 +37,10 @@ function indexPlugins(plugins: readonly ArchPlugin[]): Map<string, ArchPlugin> {
         throw new ArchError(`Некорректное поле ${plugin.id}.${relationship}`);
       }
     }
-    pluginsById.set(plugin.id, plugin);
+
+    pluginsById.set(plugin.id, { plugin, dependencies: new Set() });
   }
+
   return pluginsById;
 }
 
@@ -39,53 +49,52 @@ export function resolvePlugins(
   plugins: readonly ArchPlugin[],
 ): readonly ArchPlugin[] {
   const pluginsById = indexPlugins(plugins);
-  const dependencies = new Map<string, Set<string>>();
-  for (const plugin of plugins) {
-    dependencies.set(plugin.id, new Set());
-  }
 
-  for (const plugin of plugins) {
-    const requiredBefore = dependencies.get(plugin.id);
+  for (const { plugin, dependencies } of pluginsById.values()) {
     for (const dependencyId of plugin.requires ?? []) {
       if (!pluginsById.has(dependencyId)) {
         throw new ArchError(
           `Плагину ${plugin.id} требуется отсутствующий плагин ${dependencyId}`,
         );
       }
-      requiredBefore?.add(dependencyId);
+
+      dependencies.add(dependencyId);
     }
+
     for (const dependencyId of plugin.after ?? []) {
       if (pluginsById.has(dependencyId)) {
-        requiredBefore?.add(dependencyId);
+        dependencies.add(dependencyId);
       }
     }
+
     for (const successorId of plugin.before ?? []) {
-      dependencies.get(successorId)?.add(plugin.id);
+      pluginsById.get(successorId)?.dependencies.add(plugin.id);
     }
   }
 
   const orderedPlugins: ArchPlugin[] = [];
-  const registeredIds = new Set<string>();
-  while (orderedPlugins.length < plugins.length) {
-    const nextPlugin = plugins.find((plugin) => {
-      const requiredBefore = dependencies.get(plugin.id) ?? new Set<string>();
-      return (
-        !registeredIds.has(plugin.id) &&
-        [...requiredBefore].every((dependencyId) =>
-          registeredIds.has(dependencyId),
-        )
-      );
-    });
+  const pending = [...pluginsById.values()];
+
+  while (pending.length > 0) {
+    const nextPlugin = pending.find(
+      ({ dependencies }) => dependencies.size === 0,
+    );
+
     if (!nextPlugin) {
-      const unresolvedIds = plugins
-        .filter((plugin) => !registeredIds.has(plugin.id))
-        .map((plugin) => plugin.id);
+      const unresolvedIds = pending.map(({ plugin }) => plugin.id);
+
       throw new ArchError(
         `Циклическая зависимость плагинов: ${unresolvedIds.join(" → ")}`,
       );
     }
-    registeredIds.add(nextPlugin.id);
-    orderedPlugins.push(nextPlugin);
+
+    orderedPlugins.push(nextPlugin.plugin);
+    pending.splice(pending.indexOf(nextPlugin), 1);
+
+    for (const { dependencies } of pending) {
+      dependencies.delete(nextPlugin.plugin.id);
+    }
   }
+
   return orderedPlugins;
 }

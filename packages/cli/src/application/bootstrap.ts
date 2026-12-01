@@ -1,4 +1,4 @@
-import { commandLineError } from "./localization.js";
+import { commandLineError } from "./localization";
 import { Command } from "commander";
 import { ArchError } from "@micro-arch/core";
 
@@ -28,11 +28,13 @@ export function bootstrap(argv: readonly string[]) {
     .option("--project");
 
   const seen = new Set<string>();
+
   for (const option of parser.options) {
     parser.on(`option:${option.name()}`, () => {
       if (seen.has(option.name())) {
         throw new ArchError(`Параметр указан повторно --${option.name()}`);
       }
+
       seen.add(option.name());
     });
   }
@@ -40,6 +42,7 @@ export function bootstrap(argv: readonly string[]) {
   try {
     const { operands, unknown } = parser.parseOptions([...argv]);
     const remaining = [...operands, ...unknown];
+
     return {
       globals: parser.opts<GlobalOptions>(),
       command: remaining[0],

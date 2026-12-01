@@ -1,7 +1,7 @@
-import { localizeHelp } from "./localization.js";
+import { localizeHelp } from "./localization";
 import { Command } from "commander";
 import type { CommandDefinition } from "@micro-arch/core";
-import { createCommandParser } from "./options.js";
+import { createCommandParser } from "./options";
 
 function createHelpProgram(): Command {
   return new Command("arch")
@@ -23,11 +23,13 @@ export function projectHelp(
   commands: Iterable<{ definition: CommandDefinition }>,
 ): string {
   const program = createHelpProgram();
+
   for (const definition of new Set(
     [...commands].map((command) => command.definition),
   )) {
     program.command(definition.name).description(definition.description);
   }
+
   return localizeHelp(program.helpInformation());
 }
 
@@ -40,10 +42,12 @@ export function commandHelp(definition: CommandDefinition): string {
       "\nОбщие параметры: --root --config --mode --help --debug",
     )
     .helpInformation();
+
   return localizeHelp(help);
 }
 
 const program = createHelpProgram();
+
 program.command("build").description("Собрать проект для production");
 program.command("dev").description("Запустить сервер разработки");
 program.command("preview").description("Запустить предпросмотр готовой сборки");

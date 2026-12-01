@@ -31,13 +31,17 @@ Micro Arch — самостоятельный CLI для микрофронте�
 
 ## Пользовательский вывод
 
-Все собственные сообщения CLI, errors и help — на русском. Используй Logger из Core и createArchLogger (Consola), а не прямой console. Rsbuild получает customLogger, Rspack — infrastructureLogging.console. Не меняй глобальный console. Переводить можно известные служебные шаблоны, нельзя менять строки исходника/пути внутри compiler diagnostics. Debug только явно, цвета только TTY; сохраняй logLevel. Версии @rsbuild/core 2.3.6 и @module-federation/rsbuild-plugin 2.9.4 закреплены по запросу пользователя.
+Текст собственных сообщений CLI, errors и help — на русском. Метки статуса не локализуются: INFO, SUCCESS, WARN, ERROR, DEBUG. Используй Logger из Core и createArchLogger (Consola), а не прямой console. Rsbuild получает customLogger, Rspack — infrastructureLogging.console. Не меняй глобальный console. Переводить можно известные служебные шаблоны, нельзя менять строки исходника/пути внутри compiler diagnostics. Debug только явно, цвета только TTY; сохраняй logLevel. Версии @rsbuild/core 2.3.6 и @module-federation/rsbuild-plugin 2.9.4 закреплены по запросу пользователя.
 
 ## Поддержка платформ
 
 Windows x64 — обязательная целевая платформа наряду с Linux/macOS. Не добавляй Unix-only команды, пути или запуск shell shims в общие scripts. Учитывай .cmd/.ps1, разделители путей, пробелы, junction и различие console Ctrl+C с принудительным завершением. Не называй Windows проверенной без Windows CI; локальный macOS-прогон недостаточен.
 
 ## Инструменты и проверка
+
+Пустые строки отделяют самостоятельные декларации и логические этапы функций; не отделяй каждую строку от связанной операции. Относительные импорты исходников пиши без расширения `.js`; ссылки на готовые артефакты и package exports сохраняют расширения.
+
+Все пакеты репозитория собираются tsdown с общей конфигурацией `tsdown.config.ts`; TypeScript используется для отдельного `tsc --noEmit`. Turborepo учитывает общий build-конфиг в кеше.
 
 Bun — runtime, тесты и форматирование (`bun fmt`). Biome используется только для lint, Prettier не нужен. Turborepo управляет графом задач. pnpm — менеджер зависимостей/workspace. Не создавай bun.lock, package-lock.json или yarn.lock. Фактически проверенные версии и платформы перечислены в docs/STATUS.md. MF2 — название поколения технологии, не npm semver major.
 

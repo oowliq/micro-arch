@@ -1,8 +1,10 @@
 import { definePlugin } from "@micro-arch/cli";
+
 export function diagnostics() {
   return definePlugin({
     id: "example:diagnostics",
     apiVersion: 1,
+
     setup(api) {
       api.commands.register({
         name: "diagnostics",

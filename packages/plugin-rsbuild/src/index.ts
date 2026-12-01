@@ -1,5 +1,5 @@
-export type * from "./config.js";
-export { createRsbuildPlugin } from "./plugin.js";
-export { rsbuildConfigPoint } from "./extension.js";
+export type * from "./config";
+export { createRsbuildPlugin } from "./plugin";
+export { rsbuildConfigPoint } from "./extension";
 
-export { validateOutputDirectory } from "./output.js";
+export { validateOutputDirectory } from "./output";

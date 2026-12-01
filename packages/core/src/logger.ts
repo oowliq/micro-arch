@@ -28,11 +28,11 @@ export interface LoggerOptions {
 }
 
 const levels: Record<string, { label: string; color: number }> = {
-  info: { label: "ИНФО", color: 36 },
-  success: { label: "ГОТОВО", color: 32 },
-  warn: { label: "ВНИМАНИЕ", color: 33 },
-  error: { label: "ОШИБКА", color: 31 },
-  debug: { label: "ОТЛАДКА", color: 90 },
+  info: { label: "INFO", color: 36 },
+  success: { label: "SUCCESS", color: 32 },
+  warn: { label: "WARN", color: 33 },
+  error: { label: "ERROR", color: 31 },
+  debug: { label: "DEBUG", color: 90 },
 };
 
 /** One reporter for CLI, plugins and native build-tool adapters. No global interception. */
@@ -55,26 +55,31 @@ export function createArchLogger(options: LoggerOptions = {}): ArchLogger {
       !Object.hasOwn(process.env, "NO_COLOR") &&
       !process.env.CI,
     );
-  const scope = options.scope ?? "micro-arch";
+  const scope = options.scope ?? (options.debug ? "micro-arch" : "");
   const reporter: ConsolaReporter = {
     log(event) {
       const level = levels[event.type] ?? levels.info;
+
       if (!level) {
         return;
       }
+
       const message = stripVTControlCharacters(format(...event.args)).trimEnd();
+
       if (!message) {
         return;
       }
+
       const label = color
         ? `\u001b[${level.color};1m${level.label}\u001b[0m`
         : level.label;
-      const source = color ? `\u001b[90m${scope}\u001b[0m` : scope;
+      const source = color && scope ? `\u001b[90m${scope}\u001b[0m` : scope;
       const lines = message.split(/\r?\n/);
-      const text = `${label}  ${source} › ${lines[0]}${lines
+      const text = `${label}${source ? ` ${source}` : ""} › ${lines[0]}${lines
         .slice(1)
         .map((line) => `\n    ${line}`)
         .join("")}\n`;
+
       (event.type === "error" || event.type === "warn" ? stderr : stdout)(text);
     },
   };
@@ -83,22 +88,25 @@ export function createArchLogger(options: LoggerOptions = {}): ArchLogger {
     reporters: [reporter],
     throttle: 0,
   });
+
   return {
     info: (message) => consola.info(message),
     warn: (message) => consola.warn(message),
     error: (message) => consola.error(message),
     debug: (message) => consola.debug(message),
     success: (message) => consola.success(message),
+
     raw(message) {
       stdout(`${stripVTControlCharacters(message).trimEnd()}\n`);
     },
+
     child(childScope) {
       return createArchLogger({
         ...options,
         stdout,
         stderr,
         color,
-        scope: `${scope} / ${childScope}`,
+        scope: options.debug ? `${scope} / ${childScope}` : scope || childScope,
       });
     },
   };

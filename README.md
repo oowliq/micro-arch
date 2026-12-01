@@ -6,7 +6,7 @@ MVP реализован. Пакеты ещё не опубликованы; и�
 
 ## Разработка репозитория
 
-Нужны Bun 1.4.5, pnpm 12.25.1 и Node.js для pnpm/инструментов (CLI Arch выполняется под Bun).
+Нужны Bun 1.4.5, pnpm 12.25.1 и Node.js 22 (≥22.18), 24 (≥24.11) или ≥26 для pnpm/инструментов (CLI Arch выполняется под Bun).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -34,8 +34,9 @@ pnpm --filter @micro-arch-example/host dev
 - **Bun** — runtime, тесты и единственный форматтер (`pnpm format`, `pnpm format:check`). В закреплённом Bun 1.4.5 есть `bun fmt`; команды `bun lint` в проверенном бинарнике нет.
 - **Biome** — только линтер (`pnpm lint`); его форматтер отключён. Правила требуют блоков у условий и циклов. Prettier удалён.
 - **pnpm** — зависимости и workspace, единственный lockfile.
-- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает четыре пакета. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
-- **TypeScript** — проверка типов и выпуск `.d.ts`.
+- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает шесть пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
+- **tsdown 0.23.7** — сборка всех шести пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
+- **TypeScript** — отдельная проверка типов (`tsc --noEmit`).
 - **Zod** — runtime-валидация `arch.config.ts`: ошибки содержат путь поля, а не дамп входных значений.
 - **Commander** — глобальные и командные options, типы значений и справка. Плагины регистрируют команды через независимый контракт Core.
 
@@ -43,15 +44,15 @@ pnpm --filter @micro-arch-example/host dev
 
 ## Логи
 
-Все сообщения Micro Arch, справка и ошибки конфигурации — на русском. Единый логгер на Consola используется CLI, Arch-плагинами, Rsbuild и инфраструктурной консолью Rspack:
+Текст сообщений Micro Arch, справка и ошибки конфигурации — на русском; метки статуса — INFO, SUCCESS, WARN, ERROR, DEBUG. Единый логгер на Consola используется CLI, Arch-плагинами, Rsbuild и инфраструктурной консолью Rspack:
 
 ```text
-ИНФО  micro-arch / catalog / Rsbuild › Сборка началась…
-ГОТОВО  micro-arch / catalog / Rsbuild › Сборка завершена за 0.12 с
-ИНФО  micro-arch / catalog / Rsbuild › Адрес сервера: http://localhost:3000/
+INFO @admin/catalog › Сборка началась…
+SUCCESS @admin/catalog › Сборка завершена за 0.12 с
+INFO @admin/catalog › Адрес сервера: http://localhost:3000/
 ```
 
-Цвета включаются для интерактивного терминала. В CI, pipe и при `NO_COLOR` вывод обычный, без ANSI и анимации. Ошибки/предупреждения идут в stderr, обычные события — в stdout. `--debug` включает подробности; help/version выводятся без префикса.
+Цвета включаются для интерактивного терминала. В CI, pipe и при `NO_COLOR` вывод обычный, без ANSI и анимации. Ошибки/предупреждения идут в stderr, обычные события — в stdout. `--debug` включает подробности и полную цепочку источников; обычно префикс содержит только уровень и имя приложения. Help/version выводятся без префикса.
 
 В плагинах используйте `ctx.logger.info`, `warn`, `error`; дополнительно доступны `debug`, `success`, `child` у стандартного логгера. Для собственного экземпляра есть `createArchLogger` из `@micro-arch/cli` или `@micro-arch/core`. Rsbuild-плагины используют `api.logger`. Настройка Rsbuild `logLevel` сохраняет действие, включая сводку файлов и адреса серверов.
 
@@ -107,7 +108,8 @@ export default defineConfig({
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; генерация и скачивание federation-типов отключены в MVP.
 - `shared` задаётся явно. React-плагин встроен в стандартный backend.
 - Допускается async factory `defineConfig(async ({ root, command, mode }) => ({ ... }))`.
-- `plugins` — явно импортируемые Arch-плагины. Дополнительные поля верхнего уровня отклоняются.
+- `preset` — массив Arch-плагинов, полностью заменяющий стандартный набор. Без него подключаются Rsbuild, Elysia и MF (кроме `federation: false`). `preset: []` отключает стандартный набор.
+- `plugins` — дополнительные Arch-плагины к выбранному пресету. Все плагины проходят общий граф зависимостей и проверку конфликтов. Дополнительные поля верхнего уровня отклоняются.
 
 Пути вычисляются от `--root` или cwd. `--config` задаёт файл относительно root, не меняет root и не запускает поиск в родительских папках. Конфигурация загружается один раз, её изменение требует перезапуска Arch.
 
@@ -124,7 +126,39 @@ export default defineConfig({
 
 `--mode` выбирает `.env.<mode>`: по умолчанию `development` для dev и `production` для остальных команд. Имена `development`/`production` также определяют режим компилятора; пользовательский mode, например `staging`, сохраняет development-компиляцию для dev и production для build/preview.
 
-Приоритет env: окружение процесса → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. В браузер передаются только переменные `PUBLIC_*`. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/arch.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
+CLI читает env из root проекта **до импорта `arch.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/arch.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
+
+## Удалённые env
+
+Необязательный `arch.env.ts` в root проекта экспортирует async-загрузчик. CLI вызывает его после локальных env, до импорта `arch.config.ts`. Результат перекрывает и `.env`, и окружение процесса; в браузер автоматически передаются только `PUBLIC_*`.
+
+```ts
+// arch.env.ts
+import type { EnvLoader } from "@micro-arch/cli";
+
+const loadEnv: EnvLoader = async ({ mode, signal }) => {
+  const serviceUrl = process.env.ENV_SERVICE_URL;
+
+  if (!serviceUrl) {
+    throw new Error("Не задан ENV_SERVICE_URL");
+  }
+
+  const url = new URL(serviceUrl);
+  url.searchParams.set("mode", mode);
+
+  const response = await fetch(url, { signal });
+
+  if (!response.ok) {
+    throw new Error("Не удалось получить окружение");
+  }
+
+  return response.json();
+};
+
+export default loadEnv;
+```
+
+Контекст также содержит `command` и `root`. Загрузчик можно импортировать из своего пакета. CLI проверяет `Record<string, string>` до применения; строки возвращаются буквально, пустое значение перекрывает предыдущее. Ошибка останавливает запуск. Глобальные help/version загрузчик не вызывают; проектная справка вызывает. Загрузчик и его результаты не включаются в standalone-сервер: его runtime env передаётся при запуске. [Подробности](docs/SERVER.md#удалённые-env).
 
 ## Плагины
 
@@ -151,6 +185,26 @@ Handler экспортирует `async run(ctx, options)`. В `ctx` досту�
 `requires` задаёт обязательные зависимости; `before`/`after` — порядок между присутствующими плагинами. Дубликаты id/команд/aliases и циклы запрещены. Setup синхронный и только регистрирует возможности. Hooks: `beforeCommand`, `afterCommand`, `onCommandError`. Регистрация закрывается после setup.
 
 Arch-плагин расширяет CLI и lifecycle. Rsbuild-плагин расширяет сборку. Для второго используйте `rsbuild.configure` или `api.extensions.contribute(rsbuildConfigPoint, ...)` из `@micro-arch/plugin-rsbuild`. Полный пример отдельной команды — [examples/command-plugin](examples/command-plugin/plugin.ts).
+
+## Пресеты
+
+Пресет — обычный массив `ArchPlugin`, тип `ArchPreset` экспортируется из CLI. Можно импортировать фабрику своего пресета или собрать набор прямо в конфигурации:
+
+```ts
+import { defineConfig } from "@micro-arch/cli";
+import { createRsbuildPlugin } from "@micro-arch/plugin-rsbuild";
+import { createElysiaPlugin } from "@micro-arch/plugin-elysia";
+
+export default defineConfig({
+  app: { scope: "admin", name: "catalog" },
+  preset: [createRsbuildPlugin(), createElysiaPlugin()],
+  plugins: [],
+});
+```
+
+Этот набор не включает MF. Пользовательский пресет полностью определяет состав; верхнеуровневая `federation` автоматически подключает MF только в стандартном пресете. Для явного стандартного набора доступен `createDefaultPreset({ federation: false })` из `@micro-arch/cli`; его параметры принадлежат этому вызову. Фабрики пользовательских пресетов возвращают массив; асинхронную фабрику можно дождаться внутри async `defineConfig`.
+
+Сервер выбирается зарегистрированным провайдером, отдельного поля `serverPlugin` нет. Удалённый ключ отклоняется. `server` задаёт настройки, а не реализацию сервера. [Контракт серверного плагина](docs/SERVER.md#серверный-arch-плагин).
 
 ## Расширенная настройка
 
@@ -188,7 +242,7 @@ export default defineConfig({
 
 ## Сервер
 
-Elysia настраивается через `server.configure(app, context)` в `arch.config.ts`. `arch dev` обслуживает фронт с HMR; `arch build` выпускает frontend и `dist/server/index.js`; `arch preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
+Стандартный пресет подключает Arch-плагин Elysia; другой сервер определяется составом плагинов в `preset` и `plugins`. Elysia настраивается через `server.configure(app, context)` в `arch.config.ts`. `arch dev` обслуживает фронт с HMR; `arch build` выпускает frontend и `dist/server/index.js`; `arch preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
 
 ## Архитектура и ограничения
 
@@ -196,11 +250,12 @@ Elysia настраивается через `server.configure(app, context)` в
 | -------------------------------------- | -------------------------------------------------------------------- |
 | `@micro-arch/core`                     | Контракты, граф плагинов, реестр команд, lifecycle и ресурсы         |
 | `@micro-arch/cli`                      | Launcher `arch`, Commander, Zod, `defineConfig` и стандартный пресет |
-| `@micro-arch/plugin-elysia`            | Elysia, server.configure, dev-мост и production runtime              |
+| `@micro-arch/server`                   | Серверный контракт, выбор провайдера и общий lifecycle ожидания      |
+| `@micro-arch/plugin-elysia`            | Arch-плагин Elysia, server.configure, dev-мост и production runtime  |
 | `@micro-arch/plugin-rsbuild`           | Build/dev/preview, композиция Rsbuild и проверки настроек            |
 | `@micro-arch/plugin-module-federation` | MF2 contributor, manifest и защита управляемого плагина              |
 
-Core не импортирует backend. Сборщик загружается только при выполнении сборочной команды.
+Core не импортирует backend или HTTP-контракты. Rsbuild зависит от `@micro-arch/server` и не импортирует Elysia. Elysia регистрирует `ServerProvider` через `setup`; реализация сервера и сборщик загружаются только при выполнении соответствующей команды.
 
 SSR, деплой, оркестрация нескольких проектов, сквозной remote HMR и другие сборщики не входят в MVP. Windows x64 входит в целевые платформы вместе с Linux/macOS; в CI добавлен Windows runner. Фактический Windows-прогон пока не выполнен, поэтому совместимость ещё не подтверждена. CLI выполняется под Bun, не под Node.js. В текущем upstream-графе остаются два peer warning для optional WASM dependencies `@emnapi/core/runtime`; native macOS arm64 и browser smoke проверены.
 

@@ -15,7 +15,8 @@
     "tests/**/*.ts",
     "scripts/**/*.ts",
     "examples/**/*.ts",
-    "examples/**/*.tsx"
+    "examples/**/*.tsx",
+    "tsdown.config.ts"
   ],
   "exclude": ["**/dist", "**/node_modules", "tests/fixtures", "tests/package"]
 }

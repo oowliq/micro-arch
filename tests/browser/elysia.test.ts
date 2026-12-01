@@ -13,12 +13,15 @@ test("Elysia forwards Rsbuild HMR without reloading the document", async () => {
   );
   const process = start(project.root, ["dev"]);
   const browser = await chromium.launch();
+
   try {
     await ready(31987, process, "/");
     const page = await browser.newPage();
     const socket = page.waitForEvent("websocket");
+
     await page.goto("http://127.0.0.1:31987/");
     const websocket = await socket;
+
     expect(websocket.url()).toContain(":31987/");
     await page.waitForFunction(() => document.body.textContent === "before");
     await page.evaluate(() => {

@@ -1,0 +1,140 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createRegistry,
+  createSession,
+  createArchLogger,
+} from "@micro-arch/core";
+import { serverProviderPoint, type ServerProvider } from "@micro-arch/server";
+import { run as build } from "../src/commands/build";
+import { run as dev } from "../src/commands/dev";
+import { run as preview } from "../src/commands/preview";
+import type { BuildConfig } from "../src/config";
+
+// Real Rsbuild compiles the fixture; the custom provider owns server operations.
+test("Rsbuild delegates build, dev and preview to a replacement provider", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arch-provider-"));
+  const calls: string[] = [];
+
+  try {
+    await mkdir(join(root, "src"));
+    await writeFile(
+      join(root, "src/index.ts"),
+      'document.body.textContent = "provider fixture";',
+    );
+    const outputDirectory = join(root, "dist");
+    const config: BuildConfig = {
+      basePath: "/app",
+      app: {
+        scope: "test",
+        name: "provider",
+        entry: join(root, "src/index.ts"),
+      },
+      server: { host: "127.0.0.1", port: 4321 },
+      output: { dir: outputDirectory, assetPrefix: "auto" },
+      backends: [{ from: "/api", to: "http://backend.invalid" }],
+      rsbuild: {
+        configure(config) {
+          config.logLevel = "silent";
+        },
+      },
+    };
+
+    for (const command of ["build", "dev", "preview"] as const) {
+      const controller = new AbortController();
+      const registry = createRegistry();
+      const provider: ServerProvider = {
+        id: "custom:server",
+
+        async build(input) {
+          calls.push("build");
+          expect(
+            await Bun.file(join(input.outputDirectory, "index.html")).exists(),
+          ).toBe(true);
+          expect(input.configFile).toBe(join(root, "custom.config.ts"));
+          expect(input.settings).toMatchObject({
+            base: "/app",
+            host: "127.0.0.1",
+            port: 4321,
+            mode: "production",
+            silent: true,
+          });
+        },
+
+        async startDev(input) {
+          calls.push("dev");
+          expect(input.server).toEqual({ host: "127.0.0.1", port: 4321 });
+          expect(input.context.command).toBe("dev");
+          expect(input.backends).toEqual([
+            { from: "/api", to: "http://backend.invalid" },
+          ]);
+          expect(typeof input.bridge.middlewares).toBe("function");
+          controller.abort();
+
+          return {
+            async close() {
+              calls.push("close dev");
+            },
+          };
+        },
+
+        async preview(input) {
+          calls.push("preview");
+          expect(input.outputDirectory).toBe(outputDirectory);
+          expect(input.overrides).toMatchObject({
+            command: "preview",
+            host: "127.0.0.1",
+            port: 4321,
+          });
+          controller.abort();
+
+          return {
+            async close() {
+              calls.push("close preview");
+            },
+          };
+        },
+      };
+
+      registry
+        .api("custom:server")
+        .extensions.contribute(serverProviderPoint, (providers) => [
+          ...providers,
+          provider,
+        ]);
+      registry.seal();
+      const session = createSession({
+        root,
+        configFile: join(root, "custom.config.ts"),
+        command,
+        mode: command === "dev" ? "development" : "production",
+        app: config.app,
+        config,
+        registry,
+        signal: controller.signal,
+        logger: createArchLogger({ stdout() {}, stderr() {} }),
+      });
+      const run = { build, dev, preview }[command];
+
+      await session.execute((context) =>
+        run({
+          ...context,
+          extensions: registry,
+          overrides: { host: "127.0.0.1", port: 4321 },
+        }),
+      );
+    }
+
+    expect(calls).toEqual([
+      "build",
+      "dev",
+      "close dev",
+      "preview",
+      "close preview",
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

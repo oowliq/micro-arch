@@ -1,8 +1,8 @@
-import { ArchError } from "./errors.js";
-import { registerCommand, type RegisteredCommand } from "./command-registry.js";
-import type { ExtensionPoint, Contributor } from "./extensions.js";
-import type { Hook, HookName } from "./hooks.js";
-import type { PluginAPI } from "./plugin-types.js";
+import { ArchError } from "./errors";
+import { registerCommand, type RegisteredCommand } from "./command-registry";
+import type { ExtensionPoint, Contributor } from "./extensions";
+import type { Hook, HookName } from "./hooks";
+import type { PluginAPI } from "./plugin-types";
 
 export function createRegistry() {
   let sealed = false;
@@ -16,14 +16,37 @@ export function createRegistry() {
     afterCommand: [],
     onCommandError: [],
   };
+
   const ensureRegistrationOpen = () => {
     if (sealed) {
       throw new ArchError("Регистрация плагинов уже завершена");
     }
   };
+
+  async function apply<T, C>(
+    point: ExtensionPoint<T, C>,
+    value: T,
+    context: C,
+  ): Promise<T> {
+    for (const contribution of contributions.get(point.id) ?? []) {
+      try {
+        value = (await contribution.run(value, context)) as T;
+      } catch (cause) {
+        throw new ArchError(
+          `Ошибка расширения ${point.id} (плагин ${contribution.owner})`,
+          1,
+          { cause },
+        );
+      }
+    }
+
+    return value;
+  }
+
   return {
     commands,
     hooks,
+
     api(owner: string): PluginAPI {
       return {
         commands: {
@@ -33,9 +56,20 @@ export function createRegistry() {
           },
         },
         extensions: {
+          async apply(point, value, context) {
+            if (!sealed) {
+              throw new ArchError(
+                "Расширения можно выполнять только после завершения setup всех плагинов",
+              );
+            }
+
+            return apply(point, value, context);
+          },
+
           contribute(point, run) {
             ensureRegistrationOpen();
             const list = contributions.get(point.id) ?? [];
+
             // Heterogeneous extension points share storage; registration retains their typed contract.
             list.push({ owner, run: run as Contributor<unknown, unknown> });
             contributions.set(point.id, list);
@@ -49,27 +83,13 @@ export function createRegistry() {
         },
       };
     },
+
     seal() {
       sealed = true;
     },
-    async apply<T, C>(
-      point: ExtensionPoint<T, C>,
-      value: T,
-      context: C,
-    ): Promise<T> {
-      for (const item of contributions.get(point.id) ?? []) {
-        try {
-          value = (await item.run(value, context)) as T;
-        } catch (cause) {
-          throw new ArchError(
-            `Ошибка расширения ${point.id} (плагин ${item.owner})`,
-            1,
-            { cause },
-          );
-        }
-      }
-      return value;
-    },
+
+    apply,
   };
 }
+
 export type Registry = ReturnType<typeof createRegistry>;

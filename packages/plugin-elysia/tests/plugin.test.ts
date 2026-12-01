@@ -1,0 +1,103 @@
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "bun:test";
+import { createRegistry, resolvePlugins } from "@micro-arch/core";
+import { resolveServerProvider } from "@micro-arch/server";
+import { createElysiaPlugin } from "../src/index";
+
+test("Elysia registers a server provider through the Arch plugin lifecycle", async () => {
+  const registry = createRegistry();
+
+  for (const plugin of resolvePlugins([createElysiaPlugin()])) {
+    expect(plugin.setup(registry.api(plugin.id))).toBeUndefined();
+  }
+
+  registry.seal();
+  const provider = await resolveServerProvider(registry);
+
+  expect(provider.id).toBe("arch:elysia");
+  await expect(
+    provider.preview({
+      outputDirectory: import.meta.dir,
+      overrides: {},
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toThrow(/Сначала выполните arch build/);
+});
+
+test("Elysia reads configure from the resolved server options before starting middleware", async () => {
+  const registry = createRegistry();
+  const plugin = createElysiaPlugin();
+
+  plugin.setup(registry.api(plugin.id));
+  const provider = await resolveServerProvider(registry);
+  const configured = new Error("configured from the command");
+  const server = {
+    host: "127.0.0.1",
+    port: 4321,
+
+    configure() {
+      throw configured;
+    },
+  };
+
+  await expect(
+    provider.startDev({
+      server,
+      context: {
+        command: "dev",
+        mode: "development",
+        logger: { info() {}, warn() {}, error() {} },
+      },
+      bridge: {
+        middlewares() {},
+
+        connectWebSocket() {
+          throw new Error("configure was ignored");
+        },
+
+        async afterListen() {},
+      },
+      websocketPath: "/hmr",
+    }),
+  ).rejects.toBe(configured);
+});
+
+test("preview does not start the artifact after cancellation during import", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arch-preview-cancel-"));
+
+  try {
+    await mkdir(join(root, "server"));
+    const marker = join(root, "started");
+
+    await writeFile(
+      join(root, "server/index.js"),
+      `
+      await Bun.sleep(20);
+      export async function start() {
+        await Bun.write(${JSON.stringify(marker)}, "started");
+        return { async close() {} };
+      }
+    `,
+    );
+    const registry = createRegistry();
+    const plugin = createElysiaPlugin();
+
+    plugin.setup(registry.api(plugin.id));
+    const provider = await resolveServerProvider(registry);
+    const controller = new AbortController();
+    const input = {
+      outputDirectory: root,
+      overrides: {},
+      signal: controller.signal,
+    };
+    const running = provider.preview(input);
+
+    controller.abort(new Error("cancelled"));
+    await expect(running).rejects.toBe(controller.signal.reason);
+    expect(await Bun.file(marker).exists()).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

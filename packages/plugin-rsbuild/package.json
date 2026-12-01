@@ -13,16 +13,17 @@
   ],
   "dependencies": {
     "@micro-arch/core": "workspace:*",
+    "@micro-arch/server": "workspace:*",
     "@rsbuild/core": "2.3.6",
-    "@micro-arch/plugin-elysia": "workspace:*",
-    "@rsbuild/plugin-react": "2.1.1"
+    "@rsbuild/plugin-react": "2.1.1",
+    "cli-table3": "0.6.5"
   },
   "engines": {
     "bun": ">=1.4.5"
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsdown src/index.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   }

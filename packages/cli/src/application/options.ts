@@ -1,4 +1,4 @@
-import { commandLineError } from "./localization.js";
+import { commandLineError } from "./localization";
 import { Command, Option } from "commander";
 import {
   ArchError,
@@ -39,31 +39,39 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
       definition.description,
       name,
     );
+
     option.default(definition.default);
     option.makeOptionMandatory(definition.required ?? false);
     option.argParser((value: string) => {
       if (definition.type === "number") {
         const number = Number(value);
+
         if (!value.trim() || !Number.isFinite(number)) {
           throw new ArchError(`Ожидалось конечное число для --${name}`);
         }
+
         return number;
       }
+
       if (definition.type === "boolean") {
         if (value !== "true" && value !== "false") {
           throw new ArchError(`Ожидалось true или false для --${name}`);
         }
+
         return value === "true";
       }
+
       return value;
     });
     command.addOption(option);
+
     if (definition.type === "boolean" && !definitions[`no-${name}`]) {
       command.addOption(
         new ArchOption(`--no-${name}`, `Отключить ${name}`, name, true),
       );
     }
   }
+
   return command;
 }
 
@@ -73,17 +81,22 @@ function rejectDuplicateOptions(
   definitions: OptionDefinitions,
 ): void {
   const seen = new Set<string>();
+
   for (const argument of args) {
     if (!argument.startsWith("--")) {
       continue;
     }
+
     let name = argument.slice(2).split("=")[0] ?? "";
+
     if (name.startsWith("no-") && !definitions[name]) {
       name = name.slice(3);
     }
+
     if (seen.has(name)) {
       throw new ArchError(`Параметр указан повторно --${name}`);
     }
+
     seen.add(name);
   }
 }
@@ -93,34 +106,31 @@ export function parseCommandOptions<
 >(args: readonly string[], definitions: Definitions): Options<Definitions> {
   rejectDuplicateOptions(args, definitions);
   const parser = createCommandParser(definitions);
+
   try {
     parser.parse([...args], { from: "user" });
   } catch (cause) {
     throw commandLineError(cause);
   }
 
-  const result: Record<string, unknown> = {};
+  const options: Record<string, unknown> = {};
   const values = parser.opts<Record<string, unknown>>();
+
   for (const [name, definition] of Object.entries(definitions)) {
-    const option = parser.options.find(
-      (candidate) => candidate.long === `--${name}`,
-    );
-    if (!option) {
-      throw new ArchError(`Не найдено описание параметра --${name}`);
-    }
-    const attribute = option.attributeName();
     // Negated boolean options introduce Commander defaults. Only Arch defaults are public.
     if (
-      parser.getOptionValueSource(attribute) === "cli" ||
+      parser.getOptionValueSource(name) === "cli" ||
       definition.default !== undefined
     ) {
-      result[name] = values[attribute];
+      options[name] = values[name];
     }
   }
+
   for (const [name, definition] of Object.entries(definitions)) {
-    if (definition.required && result[name] === undefined) {
+    if (definition.required && options[name] === undefined) {
       throw new ArchError(`Не указан обязательный параметр --${name}`);
     }
   }
-  return Object.freeze(result) as Options<Definitions>;
+
+  return Object.freeze(options) as Options<Definitions>;
 }

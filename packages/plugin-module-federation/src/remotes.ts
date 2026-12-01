@@ -1,4 +1,4 @@
-import type { FederationRemote } from "./config.js";
+import type { FederationRemote } from "./config";
 
 /** Script externals require a JS identifier; hex preserves every identity byte. */
 export function federationContainerName(name: string): string {
@@ -15,6 +15,7 @@ export function resolveFederationRemotes(
         typeof remote === "string"
           ? `/${name.slice(1)}/mf-manifest.json`
           : remote.entry;
+
       return [name, `${federationContainerName(name)}@${entry}`];
     }),
   );

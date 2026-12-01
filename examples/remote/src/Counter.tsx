@@ -2,6 +2,7 @@ import { useState } from "react";
 
 export default function Counter() {
   const [count, setCount] = useState(0);
+
   return (
     <section>
       <p data-testid="remote-loaded">Привет из React remote</p>

@@ -8,6 +8,7 @@ export function createResourceStack() {
 
   async function releaseResources(): Promise<void> {
     const errors: unknown[] = [];
+
     for (const callback of callbacks.reverse()) {
       try {
         await callback();
@@ -15,6 +16,7 @@ export function createResourceStack() {
         errors.push(error);
       }
     }
+
     if (errors.length > 0) {
       throw new AggregateError(errors, "Не удалось освободить ресурсы");
     }
@@ -25,13 +27,16 @@ export function createResourceStack() {
       if (closed) {
         throw new Error("Сессия уже завершена");
       }
+
       callbacks.push(callback);
     },
+
     dispose(): Promise<void> {
       if (!disposal) {
         closed = true;
         disposal = releaseResources();
       }
+
       return disposal;
     },
   };

@@ -20,6 +20,7 @@ export function commandLineError(cause: unknown): ArchError {
   if (cause instanceof ArchError) {
     return cause;
   }
+
   const original = cause instanceof Error ? cause.message : String(cause);
   const message = original
     .replace(/^error: /, "")
@@ -32,6 +33,7 @@ export function commandLineError(cause: unknown): ArchError {
     .replace(/option (.+) argument missing/, "Не задано значение параметра $1")
     .replace(/too many arguments\..*/, "Переданы лишние позиционные аргументы")
     .replace(/\(Did you mean (.+)\?\)/, "(Возможно, вы имели в виду $1?)");
+
   return new ArchError(`Ошибка параметров командной строки: ${message}`, 2, {
     cause,
   });

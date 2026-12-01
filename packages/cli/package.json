@@ -14,18 +14,21 @@
   ],
   "dependencies": {
     "@micro-arch/core": "workspace:*",
-    "@micro-arch/plugin-rsbuild": "workspace:*",
+    "@micro-arch/plugin-elysia": "workspace:*",
     "@micro-arch/plugin-module-federation": "workspace:*",
-    "zod": "4.6.7",
+    "@micro-arch/plugin-rsbuild": "workspace:*",
+    "@micro-arch/server": "workspace:*",
     "commander": "15.1.0",
-    "@micro-arch/plugin-elysia": "workspace:*"
+    "dotenv": "16.6.1",
+    "dotenv-expand": "12.0.3",
+    "zod": "4.6.7"
   },
   "engines": {
     "bun": ">=1.4.5"
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsdown src/index.ts src/bin.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   },

@@ -1,9 +1,10 @@
 export {
   defineConfig,
   type ArchConfig,
+  type ArchPreset,
   type ArchConfigExport,
   type ResolvedArchConfig,
-} from "./configuration/types.js";
+} from "./configuration/types";
 export {
   definePlugin,
   extensionPoint,
@@ -20,4 +21,7 @@ export {
   type Logger,
   type ArchLogger,
 } from "@micro-arch/core";
-export type { BackendProxy } from "@micro-arch/plugin-elysia";
+export type { BackendProxy } from "@micro-arch/server";
+export { createDefaultPreset } from "./preset";
+
+export type { EnvLoader, EnvLoaderContext } from "./configuration/environment";

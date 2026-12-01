@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ArchError } from "@micro-arch/core";
-import { projectServerConfig } from "./project-config.js";
-import type { ProductionMetadata } from "./types.js";
+import { projectServerConfig } from "./project-config";
+import type { ProductionMetadata } from "./types";
 
 export async function buildProduction(
   configFile: string,
@@ -25,14 +25,17 @@ export async function buildProduction(
       if (error.code === "ENOENT") {
         return undefined;
       }
+
       throw error;
     },
   );
+
   if (existing?.isSymbolicLink()) {
     throw new ArchError(
       "Каталог серверной сборки не должен быть символической ссылкой",
     );
   }
+
   const entries = await readdir(directory, {
     recursive: true,
     withFileTypes: true,
@@ -41,6 +44,7 @@ export async function buildProduction(
     .filter((entry) => entry.isFile())
     .map((entry) => {
       const full = join(entry.parentPath, entry.name);
+
       return full.slice(directory.length + 1).replaceAll("\\", "/");
     })
     .filter(
@@ -50,8 +54,10 @@ export async function buildProduction(
     );
   const metadata: ProductionMetadata = { ...settings, files };
   const temporary = await mkdtemp(join(tmpdir(), "arch-server-build-"));
+
   try {
     const entry = join(temporary, "index.ts");
+
     await writeFile(
       entry,
       `
@@ -75,6 +81,7 @@ if (import.meta.main) { await runStandalone(() => start()); }
       plugins: [
         {
           name: "arch-server-config",
+
           setup(build) {
             build.onLoad({ filter: /\.[cm]?[jt]s$/ }, async (args) => {
               if (
@@ -86,9 +93,11 @@ if (import.meta.main) { await runStandalone(() => start()); }
                   "Серверная конфигурация зависит от сборщика. Вынесите build-only настройки в rsbuild/plugins явного объекта arch.config.ts; они не должны использоваться серверными обработчиками.",
                 );
               }
+
               if (args.path !== configFile) {
                 return;
               }
+
               return {
                 contents: projectServerConfig(
                   await Bun.file(configFile).text(),
@@ -101,6 +110,7 @@ if (import.meta.main) { await runStandalone(() => start()); }
         },
       ],
     });
+
     if (!result.success) {
       throw new ArchError("Не удалось собрать production-сервер", 1);
     }

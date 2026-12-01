@@ -12,6 +12,7 @@ test("React Fast Refresh preserves state through Elysia", async () => {
   const project = await fixture(config);
   let serverProcess: ReturnType<typeof start> | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+
   try {
     await cp(join(example, "src"), join(project.root, "src"), {
       recursive: true,
@@ -27,6 +28,7 @@ test("React Fast Refresh preserves state through Elysia", async () => {
     browser = await chromium.launch();
     const page = await browser.newPage();
     const errors: string[] = [];
+
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("http://127.0.0.1:31994/");
     await page.getByTestId("remote-counter").click();
@@ -40,6 +42,7 @@ test("React Fast Refresh preserves state through Elysia", async () => {
     });
     const sourcePath = join(project.root, "src/Counter.tsx");
     const source = await readFile(sourcePath, "utf8");
+
     await writeFile(
       sourcePath,
       source.replace("Привет из React remote", "React обновлён"),
@@ -60,9 +63,11 @@ test("React Fast Refresh preserves state through Elysia", async () => {
     expect(errors).toEqual([]);
   } finally {
     await browser?.close();
+
     if (serverProcess) {
       await stop(serverProcess);
     }
+
     await project.close();
   }
 }, 30000);

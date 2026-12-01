@@ -1,23 +1,21 @@
-import type { BuildContext, RsbuildConfig } from "./config.js";
+import type { BuildContext, RsbuildConfig } from "./config";
 
 /** Translate the public Arch settings; native plugins are applied in a later phase. */
 export async function createMappedConfig(
   context: BuildContext,
 ): Promise<RsbuildConfig> {
-  const [{ loadEnv }, { pluginReact }] = await Promise.all([
-    import("@rsbuild/core"),
-    import("@rsbuild/plugin-react"),
-  ]);
-  const environment = loadEnv({
-    cwd: context.root,
-    mode: context.mode,
-    prefixes: ["PUBLIC_"],
-    processEnv: Object.fromEntries(
-      Object.entries(process.env).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined,
-      ),
-    ),
-  });
+  const { pluginReact } = await import("@rsbuild/plugin-react");
+  const publicVariables: Record<string, string> = {};
+
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("PUBLIC_") && value !== undefined) {
+      const serialized = JSON.stringify(value);
+
+      publicVariables[`import.meta.env.${key}`] = serialized;
+      publicVariables[`process.env.${key}`] = serialized;
+    }
+  }
+
   const mode =
     context.mode === "development" || context.mode === "production"
       ? context.mode
@@ -38,7 +36,7 @@ export async function createMappedConfig(
     dev: { assetPrefix: "auto" },
     source: {
       entry: { index: context.config.app.entry },
-      define: environment.publicVars,
+      define: publicVariables,
     },
     output: {
       distPath: { root: context.config.output.dir },
@@ -53,5 +51,6 @@ export async function createMappedConfig(
     },
     plugins: [pluginReact()],
   };
+
   return config;
 }

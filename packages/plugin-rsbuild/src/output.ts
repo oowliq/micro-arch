@@ -8,6 +8,7 @@ import {
   sep,
 } from "node:path";
 import { ArchError } from "@micro-arch/core";
+
 // Resolve existing ancestors too: output itself often does not exist yet.
 function resolveCanonicalPath(path: string): string {
   try {
@@ -16,6 +17,7 @@ function resolveCanonicalPath(path: string): string {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       throw error;
     }
+
     try {
       if (lstatSync(path).isSymbolicLink()) {
         throw new ArchError(
@@ -27,13 +29,17 @@ function resolveCanonicalPath(path: string): string {
         throw statError;
       }
     }
+
     const parent = dirname(path);
+
     if (parent === path) {
       throw error;
     }
+
     return resolve(resolveCanonicalPath(parent), basename(path));
   }
 }
+
 export function validateOutputDirectory(
   root: string,
   output: string,
@@ -42,6 +48,7 @@ export function validateOutputDirectory(
   const realRoot = resolveCanonicalPath(resolve(root));
   const realOutput = resolveCanonicalPath(resolve(root, output));
   const relativeOutputPath = relative(realRoot, realOutput);
+
   if (
     !relativeOutputPath ||
     relativeOutputPath === ".." ||
@@ -52,11 +59,13 @@ export function validateOutputDirectory(
       "Некорректный output.dir: нужен вложенный каталог внутри root",
     );
   }
+
   if (entry) {
     const relativeEntryPath = relative(
       realOutput,
       resolveCanonicalPath(resolve(root, entry)),
     );
+
     if (
       !relativeEntryPath ||
       (!relativeEntryPath.startsWith(`..${sep}`) &&

@@ -7,6 +7,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   test(`${signal} aborts the session and unregisters its handler`, () => {
     const initialListeners = process.listenerCount(signal);
     const signals = installSignals();
+
     try {
       process.emit(signal);
       expect(signals.signal.aborted).toBe(true);
@@ -14,6 +15,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     } finally {
       signals.dispose();
     }
+
     expect(process.listenerCount(signal)).toBe(initialListeners);
   });
 }

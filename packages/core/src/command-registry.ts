@@ -1,9 +1,9 @@
-import { ArchError } from "./errors.js";
+import { ArchError } from "./errors";
 import {
   globalFlags,
   type CommandDefinition,
   type OptionDefinitions,
-} from "./commands.js";
+} from "./commands";
 
 export interface RegisteredCommand {
   owner: string;
@@ -20,6 +20,7 @@ export function registerCommand<
   command: CommandDefinition<Definitions, Configuration>,
 ): void {
   const names = [command.name, ...(command.aliases ?? [])];
+
   for (const name of names) {
     if (
       !/^[a-z][a-z0-9:-]*$/.test(name) ||
@@ -27,28 +28,34 @@ export function registerCommand<
     ) {
       throw new ArchError(`Недопустимая команда ${name} (${owner})`);
     }
+
     if (
       ["build", "dev", "preview"].includes(name) &&
       owner !== "arch:rsbuild"
     ) {
       throw new ArchError(`Зарезервированная команда ${name} (${owner})`);
     }
+
     const previous = commands.get(name);
+
     if (previous) {
       throw new ArchError(
         `Конфликт команды ${name}: плагины ${previous.owner} и ${owner}`,
       );
     }
   }
+
   if (new Set(names).size !== names.length) {
     throw new ArchError(`Повторяющийся псевдоним команды (${owner})`);
   }
+
   for (const [name, option] of Object.entries(command.options)) {
     if (globalFlags.has(name) || !/^[a-z][a-z0-9-]*$/.test(name)) {
       throw new ArchError(
         `Зарезервированный или недопустимый параметр ${name} (${owner})`,
       );
     }
+
     if (
       !["boolean", "string", "number"].includes(option.type) ||
       (option.default !== undefined && typeof option.default !== option.type)
@@ -56,6 +63,7 @@ export function registerCommand<
       throw new ArchError(`Недопустимый параметр ${name} (${owner})`);
     }
   }
+
   const definition = Object.freeze({
     ...command,
     options: Object.freeze(
@@ -67,6 +75,7 @@ export function registerCommand<
       ),
     ),
   }) as unknown as CommandDefinition;
+
   for (const name of names) {
     commands.set(name, { owner, definition });
   }

@@ -3,6 +3,6 @@ export {
   type ArchConfig,
   type ArchConfigExport,
   type ResolvedArchConfig,
-} from "./configuration/types.js";
-export { resolveArchConfig } from "./configuration/resolve.js";
-export { validateConfig } from "./configuration/validation.js";
+} from "./configuration/types";
+export { resolveArchConfig } from "./configuration/resolve";
+export { validateConfig } from "./configuration/validation";

@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 // Import through owning workspace packages: no hoisted backend dependency assumed.
 const rsbuildUrl = new URL(
   "../../packages/plugin-rsbuild/node_modules/@rsbuild/core/dist/index.js",
@@ -11,8 +12,10 @@ const federationUrl = new URL(
   "../../packages/plugin-module-federation/node_modules/@module-federation/rsbuild-plugin/dist/index.js",
   import.meta.url,
 ).href;
+
 test("Bun can build MF manifest and start/close dev and preview", async () => {
   const root = await mkdtemp(join(tmpdir(), "arch-compat-"));
+
   try {
     await writeFile(join(root, "index.ts"), "export const value = 42;");
     const { createRsbuild } = await import(rsbuildUrl);
@@ -37,11 +40,13 @@ test("Bun can build MF manifest and start/close dev and preview", async () => {
         ],
       },
     });
+
     await rs.build();
     expect(await Bun.file(join(root, "dist/mf-manifest.json")).exists()).toBe(
       true,
     );
     const preview = await rs.preview();
+
     try {
       expect((await fetch("http://127.0.0.1:31981/mf-manifest.json")).ok).toBe(
         true,
@@ -49,7 +54,9 @@ test("Bun can build MF manifest and start/close dev and preview", async () => {
     } finally {
       await preview.server.close();
     }
+
     const dev = await rs.startDevServer();
+
     try {
       expect((await fetch("http://127.0.0.1:31981/mf-manifest.json")).ok).toBe(
         true,

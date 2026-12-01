@@ -1,5 +1,5 @@
+import type { BackendProxy } from "@micro-arch/server";
 import type {
-  BackendProxy,
   ServerOptions,
   ServerConfiguration,
 } from "@micro-arch/plugin-elysia";
@@ -7,12 +7,17 @@ import type { ArchPlugin, ConfigContext } from "@micro-arch/core";
 import type { FederationOptions } from "@micro-arch/plugin-module-federation";
 import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
 
+/** A complete plugin set; project plugins are appended before dependency resolution. */
+export type ArchPreset = readonly ArchPlugin[];
+
 /** Project settings accepted by arch.config.ts. Paths are relative to the project root. */
 export interface ArchConfig {
   basePath?: string;
   backends?: readonly BackendProxy[];
   app: { scope: string; name: string; entry?: string };
   server?: ServerOptions;
+  /** Replaces the entire default plugin set; an empty preset is valid. */
+  preset?: ArchPreset;
   output?: { dir?: string; assetPrefix?: string };
   federation?: FederationOptions | false;
   plugins?: readonly ArchPlugin[];

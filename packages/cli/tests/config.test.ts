@@ -2,14 +2,17 @@ import { test, expect } from "bun:test";
 import { resolveArchConfig, validateConfig } from "../src/config";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 const root = join(tmpdir(), "arch config root");
 const ctx = { root, command: "build", mode: "production" };
+
 test("config applies defaults and explicit overrides without undefined erasure", () => {
   const c = resolveArchConfig(
     { app: { scope: "test", name: "catalog" }, server: { port: 4000 } },
     { port: 5000, host: undefined },
     ctx,
   );
+
   expect(c.server).toEqual({ port: 5000, host: "localhost" });
   expect(c.app.entry).toBe(join(root, "src/index.ts"));
   expect(c.output.dir).toBe(join(root, "dist"));
@@ -27,6 +30,7 @@ test("config rejects unknown keys, invalid types, names, ports and paths", () =>
   ]) {
     expect(() => validateConfig(c)).toThrow();
   }
+
   expect(() =>
     validateConfig({
       app: { scope: "test", name: "x" },
@@ -43,6 +47,7 @@ test("federation false and custom output remain explicit", () => {
     { "out-dir": "build" },
     ctx,
   );
+
   expect(c.federation).toBe(false);
   expect(c.output.dir).toBe(join(root, "build"));
   expect(c.app.entry).toBe(join(root, "client/main.ts"));
@@ -85,6 +90,7 @@ test("scoped identity is required even with federation disabled", () => {
   expect(() =>
     validateConfig({ app: { name: "mfe" }, federation: false }),
   ).toThrow(/app.scope/);
+
   for (const scope of ["", "@admin", "../admin", "Admin", "admin/team"]) {
     expect(() => validateConfig({ app: { scope, name: "mfe" } })).toThrow(
       /app.scope/,
@@ -110,6 +116,7 @@ test("scoped remotes accept names and explicit entries with a scoped asset base"
     {},
     ctx,
   );
+
   expect(configuration.app.scope).toBe("admin");
   expect(configuration.app.name).toBe("mfe");
   expect(configuration.output.assetPrefix).toBe("auto");
@@ -169,6 +176,7 @@ test("manifest entries require the JSON suffix recognized by federation runtime"
       }),
     ).toThrow(/federation.remotes/);
   }
+
   expect(() =>
     validateConfig({
       app: { scope: "admin", name: "mfe" },
@@ -185,6 +193,7 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
   expect(
     resolveArchConfig({ app: { scope: "test", name: "x" } }, {}, ctx).basePath,
   ).toBe("");
+
   for (const [input, expected] of [
     ["", ""],
     ["/", ""],
@@ -199,6 +208,7 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
       ).basePath,
     ).toBe(expected);
   }
+
   for (const basePath of [
     "relative",
     "//host",
@@ -219,16 +229,19 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
 
 test("backends config defaults, normalizes and freezes proxy mappings", () => {
   const app = { scope: "test", name: "proxy" };
+
   expect(resolveArchConfig({ app }, {}, ctx).backends).toEqual([]);
   const config = resolveArchConfig(
     { app, backends: [{ from: "/api/", to: "http://localhost:8080/v1/" }] },
     {},
     ctx,
   );
+
   expect(config.backends).toEqual([
     { from: "/api", to: "http://localhost:8080/v1" },
   ]);
   expect(Object.isFrozen(config.backends[0])).toBe(true);
+
   for (const backends of [
     [{ from: "relative", to: "http://localhost" }],
     [{ from: "/api", to: "http://localhost", typo: true }],
@@ -238,5 +251,34 @@ test("backends config defaults, normalizes and freezes proxy mappings", () => {
     ],
   ]) {
     expect(() => validateConfig({ app, backends })).toThrow(/backends/);
+  }
+});
+
+test("backend errors retain individual schema paths without exposing target values", () => {
+  const validate = () =>
+    validateConfig({
+      app: { scope: "test", name: "proxy" },
+      backends: [
+        { from: "relative", to: "https://user:private-sentinel@example.com" },
+      ],
+    });
+
+  expect(validate).toThrow(/\n {2}backends\.0\.from:/);
+  expect(validate).toThrow(/\n {2}backends\.0\.to:/);
+  expect(() =>
+    validateConfig({
+      app: { scope: "test", name: "proxy" },
+      backends: [
+        { from: "/api", to: "http://example.com" },
+        { from: "/api/", to: "http://example.com" },
+      ],
+    }),
+  ).toThrow(/\n {2}backends\.1\.from:/);
+
+  try {
+    validate();
+  } catch (error) {
+    expect(String(error)).not.toContain("private-sentinel");
+    expect(String(error)).not.toContain("example.com");
   }
 });

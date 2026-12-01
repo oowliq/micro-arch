@@ -7,11 +7,14 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+
     async fetch(request) {
       const url = new URL(request.url);
+
       if (url.pathname === "/v1/missing") {
         return new Response("API missing", { status: 404 });
       }
+
       return Response.json({
         path: url.pathname,
         query: url.search,
@@ -31,6 +34,7 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
       body: "raw payload",
       headers: { "content-type": "application/json" },
     });
+
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       path: `${prefix}/users`,
@@ -50,26 +54,33 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
       ).status,
     ).toBe(404);
   };
+
   try {
     for (const command of ["dev", "preview"]) {
       if (command === "preview") {
         const built = await start(project.root, ["build"]).result();
+
         expect(built.code, built.err).toBe(0);
       }
+
       const handle = start(project.root, [command]);
+
       try {
         await ready(31992, handle, "/api/local");
         await verify("/v1");
         const missing = await fetch("http://127.0.0.1:31992/api/missing", {
           headers: { accept: "text/html" },
         });
+
         expect(missing.status).toBe(404);
         expect(await missing.text()).toBe("API missing");
       } finally {
         await stop(handle);
       }
     }
+
     const destination = join(project.root, "relocated");
+
     await mkdir(destination);
     await cp(join(project.root, "dist"), join(destination, "output"), {
       recursive: true,
@@ -102,6 +113,7 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
         err: await err,
       }),
     };
+
     try {
       await ready(31992, handle, "/api/local");
       await verify("/runtime");

@@ -4,7 +4,7 @@
 
 ## Реализация
 
-Отдельный @micro-arch/plugin-elysia владеет серверным контрактом, Elysia lifecycle, production runtime и упаковкой. Core независим от HTTP/backend. Rsbuild остаётся владельцем компиляции и MF2.
+Общий серверный контракт принадлежит @micro-arch/server. @micro-arch/plugin-elysia реализует ArchPlugin и регистрирует ServerProvider, владеет Elysia lifecycle, типом server.configure, production runtime и упаковкой. Core независим от HTTP/backend. Rsbuild остаётся владельцем компиляции и MF2, использует общий контракт без зависимости от Elysia. Стандартный пресет включает createElysiaPlugin(); пользовательский preset полностью заменяет набор, plugins дополняет его; детали — в 2026-12-01-server-plugin-design.md.
 
 Dev: нативный Elysia под Bun, внутренний node:http на loopback с middleware Rsbuild и подключённым WebSocket. HTTP/HMR проходят через публичный порт Elysia. Это мост между Node HTTP middleware и Web Request/Response; внутренний порт динамический, публичный — строгий. Пользовательские маршруты имеют приоритет перед fallback фронта.
 

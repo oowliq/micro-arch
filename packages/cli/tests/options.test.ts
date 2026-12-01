@@ -1,10 +1,12 @@
 import { test, expect } from "bun:test";
 import { parseCommandOptions } from "../src/application/options";
+
 const defs = {
   port: { type: "number" },
   verbose: { type: "boolean", default: false },
   name: { type: "string", required: true },
 } as const;
+
 test("parses typed values and boolean negation", () => {
   expect(
     parseCommandOptions(["--port=4000", "--name", "foo", "--verbose"], defs),
@@ -38,6 +40,7 @@ test("preserves kebab-case keys and absent boolean options", () => {
     verbose: { type: "boolean" },
   } as const;
   const outputOptions = parseCommandOptions(["--out-dir=build"], definitions);
+
   expect(outputOptions["out-dir"]).toBe("build");
   expect(Object.hasOwn(outputOptions, "verbose")).toBe(false);
   expect(parseCommandOptions(["--verbose=false"], definitions).verbose).toBe(
@@ -50,6 +53,7 @@ test("preserves kebab-case keys and absent boolean options", () => {
 
 test("literal no-prefixed options keep their own identity", () => {
   const booleans = { "no-cache": { type: "boolean" } } as const;
+
   expect(parseCommandOptions(["--no-cache"], booleans)["no-cache"]).toBe(true);
   expect(parseCommandOptions(["--no-no-cache"], booleans)["no-cache"]).toBe(
     false,
@@ -58,6 +62,7 @@ test("literal no-prefixed options keep their own identity", () => {
     cache: { type: "string" },
     "no-cache": { type: "string" },
   } as const;
+
   expect(
     parseCommandOptions(["--cache", "yes", "--no-cache", "no"], strings),
   ).toEqual({
@@ -68,6 +73,7 @@ test("literal no-prefixed options keep their own identity", () => {
 
 test("required booleans cannot be satisfied by implicit parser defaults", () => {
   const definitions = { confirm: { type: "boolean", required: true } } as const;
+
   expect(() => parseCommandOptions([], definitions)).toThrow();
   expect(parseCommandOptions(["--no-confirm"], definitions).confirm).toBe(
     false,

@@ -1,6 +1,10 @@
-import type { CommandDefinition, OptionDefinitions } from "./commands.js";
-import type { ExtensionPoint, Contributor } from "./extensions.js";
-import type { Hook, HookName } from "./hooks.js";
+import type { CommandDefinition, OptionDefinitions } from "./commands";
+import type {
+  ExtensionPoint,
+  Contributor,
+  ExtensionExecutor,
+} from "./extensions";
+import type { Hook, HookName } from "./hooks";
 
 export interface PluginAPI {
   commands: {
@@ -8,7 +12,7 @@ export interface PluginAPI {
       command: CommandDefinition<D, T>,
     ): void;
   };
-  extensions: {
+  extensions: ExtensionExecutor & {
     contribute<T, C>(
       point: ExtensionPoint<T, C>,
       contributor: Contributor<T, C>,
@@ -16,6 +20,7 @@ export interface PluginAPI {
   };
   hooks: { register(name: HookName, hook: Hook): void };
 }
+
 export interface ArchPlugin {
   id: string;
   apiVersion: 1;
@@ -24,4 +29,5 @@ export interface ArchPlugin {
   after?: readonly string[];
   setup(api: PluginAPI): void;
 }
+
 export const definePlugin = (plugin: ArchPlugin): ArchPlugin => plugin;

@@ -2,21 +2,26 @@ import { test, expect } from "bun:test";
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
 const bin = resolve("packages/cli/dist/bin.js");
+
 async function run(args: string[], cwd: string) {
   const p = Bun.spawn([process.execPath, "--no-env-file", bin, ...args], {
     cwd,
     stdout: "pipe",
     stderr: "pipe",
   });
+
   return {
     code: await p.exited,
     out: await new Response(p.stdout).text(),
     err: await new Response(p.stderr).text(),
   };
 }
+
 test("global help bypasses broken config; project command and help load lazily", async () => {
   const root = await mkdtemp(join(tmpdir(), "arch cli "));
+
   try {
     await writeFile(
       join(root, "arch.config.ts"),
@@ -25,6 +30,7 @@ test("global help bypasses broken config; project command and help load lazily",
     expect((await run(["--help"], root)).code).toBe(0);
     expect((await run(["--version"], root)).code).toBe(0);
     const marker = join(root, "handler-loaded");
+
     await writeFile(
       join(root, "command.ts"),
       `await Bun.write(${JSON.stringify(marker)},'yes'); export async function run(ctx,options){ console.log(ctx.config.app.name+':'+options.count); }`,
@@ -59,6 +65,7 @@ export default {
       "diagnostics",
     );
     const result = await run(["diagnostics", "--count", "7"], root);
+
     expect(result.code).toBe(0);
     expect(result.out).toContain("fixture:7");
     expect((await run(["diagnostics", "--wat"], root)).code).toBe(2);
@@ -70,6 +77,7 @@ export default {
 
 test("project commands stay lazy and resolve explicit root independently of cwd", async () => {
   const root = await mkdtemp(join(tmpdir(), "arch other root "));
+
   try {
     await mkdir(join(root, "config"));
     await writeFile(
@@ -92,7 +100,9 @@ export default async ({ root, mode }) => ({
                 Object.keys(require.cache).some(
                   (k) =>
                     k.replaceAll(String.fromCharCode(92), "/").includes("/@rsbuild/core/") ||
-                    k.replaceAll(String.fromCharCode(92), "/").includes("/@module-federation/rsbuild-plugin/"),
+                    k.replaceAll(String.fromCharCode(92), "/").includes("/@module-federation/rsbuild-plugin/") ||
+                    k.replaceAll(String.fromCharCode(92), "/").includes("/elysia/") ||
+                    k.replaceAll(String.fromCharCode(92), "/").includes("/ts-morph/"),
                 )
               )
                 throw new Error("Backend imported");
@@ -119,6 +129,7 @@ export default async ({ root, mode }) => ({
       ],
       tmpdir(),
     );
+
     expect(result.code).toBe(0);
     expect(result.out).toContain(join(root, "src/index.ts"));
     expect(result.out).toContain("staging");
@@ -129,6 +140,7 @@ export default async ({ root, mode }) => ({
 
 test("plugin command option names do not override backend config and options are frozen", async () => {
   const root = await mkdtemp(join(tmpdir(), "arch-command-options-"));
+
   try {
     await writeFile(
       join(root, "arch.config.ts"),
@@ -169,6 +181,7 @@ export default {
 `,
     );
     const r = await run(["custom"], root);
+
     expect(r.code).toBe(0);
     expect(r.out).toContain('["serial0",7,true,3000]');
   } finally {
@@ -178,6 +191,7 @@ export default {
 
 test("command conflict identifies the command and both plugin owners", async () => {
   const root = await mkdtemp(join(tmpdir(), "arch-conflict-"));
+
   try {
     await writeFile(
       join(root, "arch.config.ts"),
@@ -200,10 +214,57 @@ export default {
 `,
     );
     const r = await run(["same"], root);
+
     expect(r.code).toBe(2);
+
     for (const word of ["same", "first", "second"]) {
       expect(r.err).toContain(word);
     }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("custom preset replaces builtins while additional plugins join its command graph", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arch-custom-preset-"));
+
+  try {
+    const marker = join(root, "handler-loaded");
+
+    await writeFile(
+      join(root, "command.ts"),
+      `await Bun.write(${JSON.stringify(marker)}, "loaded"); export async function run(ctx) { ctx.logger.info("preset command"); }`,
+    );
+    await writeFile(
+      join(root, "arch.config.ts"),
+      `
+      const base = { id: "base", apiVersion: 1, setup(api) {
+        api.commands.register({ name: "base-command", description: "Базовая команда", options: {}, load: () => import("./command.ts") });
+      } };
+      const extra = { id: "extra", apiVersion: 1, requires: ["base"], setup(api) {
+        api.commands.register({ name: "extra-command", description: "Дополнительная команда", options: {}, load: () => import("./command.ts") });
+      } };
+      export default { app: { scope: "test", name: "preset" }, preset: [base], plugins: [extra] };
+    `,
+    );
+    const help = await run(["help", "--project"], root);
+
+    expect(help.code, help.err).toBe(0);
+    expect(help.out).toContain("base-command");
+    expect(help.out).toContain("extra-command");
+    expect(help.out).not.toContain("preview");
+    expect(await Bun.file(marker).exists()).toBe(false);
+    const result = await run(["extra-command"], root);
+
+    expect(result.code, result.err).toBe(0);
+    expect(result.out).toContain("preset command");
+    expect((await run(["build"], root)).err).toContain("Неизвестная команда");
+    await writeFile(
+      join(root, "arch.config.ts"),
+      'export default {app:{scope:"test",name:"empty"},preset:[]};',
+    );
+    expect((await run(["help", "--project"], root)).code).toBe(0);
+    expect((await run(["dev"], root)).err).toContain("Неизвестная команда");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -7,6 +7,7 @@ test("backends normalize paths and reject invalid runtime configuration without 
   expect(
     normalizeBackends([{ from: "/api/", to: "https://example.com/v1/" }]),
   ).toEqual([{ from: "/api", to: "https://example.com/v1" }]);
+
   for (const input of [
     null,
     {},
@@ -22,6 +23,7 @@ test("backends normalize paths and reject invalid runtime configuration without 
     ],
   ]) {
     expect(() => normalizeBackends(input as never)).toThrow(/backends/);
+
     try {
       normalizeBackends(input as never);
     } catch (error) {
@@ -34,8 +36,10 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+
     async fetch(request) {
       const url = new URL(request.url);
+
       return Response.json(
         {
           path: url.pathname,
@@ -57,6 +61,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
       );
     },
   });
+
   try {
     const handle = createBackendHandler(
       [
@@ -78,6 +83,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
         },
       }),
     );
+
     expect(response?.status).toBe(201);
     expect(response?.headers.get("set-cookie")).toBe("session=one; HttpOnly");
     expect(await response?.json()).toEqual({
@@ -93,6 +99,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
     expect(
       await handle(new Request("http://arch.test/apiary")),
     ).toBeUndefined();
+
     for (const path of ["/api", "/api/"]) {
       expect(
         (await (await handle(new Request(`http://arch.test${path}`)))?.json())
@@ -109,52 +116,65 @@ test("proxy preserves redirects, errors, cookies, binary data and compressed rep
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+
     fetch(request) {
       const path = new URL(request.url).pathname;
+
       if (path === "/redirect") {
         return new Response(null, {
           status: 302,
           headers: { location: "/login" },
         });
       }
+
       if (path === "/missing") {
         return new Response("API missing", { status: 404 });
       }
+
       if (path === "/empty") {
         return new Response(null, { status: 204 });
       }
+
       const headers = new Headers({
         "content-encoding": "gzip",
         "content-type": "application/octet-stream",
       });
+
       headers.append("set-cookie", "a=1; Path=/");
       headers.append("set-cookie", "b=2; Path=/");
+
       return new Response(Bun.gzipSync(bytes), { headers });
     },
   });
+
   try {
     const handle = createBackendHandler(
       [{ from: "/api", to: upstream.url.origin }],
       logger,
     );
     const redirect = await handle(new Request("http://arch.test/api/redirect"));
+
     expect(redirect?.status).toBe(302);
     expect(redirect?.headers.get("location")).toBe("/login");
     const missing = await handle(new Request("http://arch.test/api/missing"));
+
     expect(missing?.status).toBe(404);
     expect(await missing?.text()).toBe("API missing");
     expect(
       (await handle(new Request("http://arch.test/api/empty")))?.status,
     ).toBe(204);
     const response = await handle(new Request("http://arch.test/api/data"));
+
     expect(response?.headers.getSetCookie()).toEqual([
       "a=1; Path=/",
       "b=2; Path=/",
     ]);
     expect(response?.headers.get("content-encoding")).toBe("gzip");
+
     if (!response) {
       throw new Error("Прокси не обработал запрос");
     }
+
     expect(
       Bun.gunzipSync(new Uint8Array(await response.arrayBuffer())),
     ).toEqual(bytes);
@@ -170,6 +190,7 @@ test("unavailable backend returns 502 without exposing target or credentials", a
     fetch: () => new Response("ok"),
   });
   const target = upstream.url.origin;
+
   await upstream.stop(true);
   const errors: string[] = [];
   const handle = createBackendHandler([{ from: "/api", to: target }], {
@@ -181,6 +202,7 @@ test("unavailable backend returns 502 without exposing target or credentials", a
   const response = await handle(
     new Request("http://arch.test/api/private?token=secret"),
   );
+
   expect(response?.status).toBe(502);
   expect(await response?.text()).not.toContain("secret");
   expect(errors.join()).not.toContain(target);
@@ -193,11 +215,13 @@ test("exact prefix replacement preserves the difference between target path and 
     port: 0,
     fetch: (request) => new Response(new URL(request.url).pathname),
   });
+
   try {
     const handle = createBackendHandler(
       [{ from: "/api", to: `${upstream.url.origin}/v1` }],
       logger,
     );
+
     expect(
       await (await handle(new Request("http://arch.test/api")))?.text(),
     ).toBe("/v1");
@@ -222,12 +246,14 @@ test("proxy retains unsupported content encoding and representation metadata", a
         },
       }),
   });
+
   try {
     const handle = createBackendHandler(
       [{ from: "/api", to: upstream.url.origin }],
       logger,
     );
     const response = await handle(new Request("http://arch.test/api"));
+
     expect(response?.headers.get("content-encoding")).toBe("custom");
     expect(response?.headers.get("content-length")).toBe("12");
     expect(response?.headers.get("etag")).toBe("encoded-version");

@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 import { join } from "node:path";
 import { writeFile, readdir, readFile } from "node:fs/promises";
 import { fixture, start, ready, stop } from "./support";
+
 const config = `
 export default {
   app: { scope: "test", name: "fixture" }, basePath: "/test/fixture",
@@ -9,10 +10,13 @@ export default {
   federation: { exposes: { "./value": "./src/index.ts" } },
 };
 `;
+
 test("build produces MF manifest; preview serves existing output and releases port", async () => {
   const f = await fixture(config);
+
   try {
     const build = await start(f.root, ["build"]).result();
+
     expect(build.code).toBe(0);
     expect(await Bun.file(join(f.root, "dist/mf-manifest.json")).exists()).toBe(
       true,
@@ -22,8 +26,10 @@ test("build produces MF manifest; preview serves existing output and releases po
       process.platform === "win32"
         ? (["SIGTERM"] as const)
         : (["SIGINT", "SIGTERM"] as const);
+
     for (const signal of signals) {
       const p = start(f.root, ["preview"]);
+
       try {
         await ready(31982, p, "/test/fixture/");
         const response = await fetch(
@@ -32,23 +38,28 @@ test("build produces MF manifest; preview serves existing output and releases po
             headers: { Origin: "https://untrusted.invalid" },
           },
         );
+
         expect(response.ok).toBe(true);
         expect(response.headers.get("access-control-allow-origin")).not.toBe(
           "*",
         );
       } finally {
         const stopped = await stop(p, signal);
+
         expect(stopped.out).toContain("Адрес сервера:");
         expect(stopped.out).not.toContain("Local:");
+
         if (process.platform !== "win32") {
           expect(stopped.code).toBe(signal === "SIGINT" ? 130 : 143);
         }
+
         // Rebinding proves termination released the port on every platform.
         const probe = Bun.serve({
           hostname: "127.0.0.1",
           port: 31982,
           fetch: () => new Response("released"),
         });
+
         probe.stop(true);
       }
     }
@@ -58,6 +69,7 @@ test("build produces MF manifest; preview serves existing output and releases po
 }, 30000);
 test("preview never builds missing output and dev refuses occupied port", async () => {
   const f = await fixture(config);
+
   try {
     expect((await start(f.root, ["preview"]).result()).code).toBe(1);
     expect(await Bun.file(join(f.root, "dist/mf-manifest.json")).exists()).toBe(
@@ -68,13 +80,17 @@ test("preview never builds missing output and dev refuses occupied port", async 
       hostname: "127.0.0.1",
       fetch: () => new Response("occupied"),
     });
+
     try {
       const p = await start(f.root, ["dev"]).result();
+
       expect(p.code).toBe(1);
     } finally {
       occupied.stop(true);
     }
+
     const p = start(f.root, ["dev"]);
+
     try {
       await ready(31982, p, "/test/fixture/");
       expect(
@@ -83,6 +99,7 @@ test("preview never builds missing output and dev refuses occupied port", async 
       ).toBe(true);
     } finally {
       const stopped = await stop(p);
+
       if (process.platform !== "win32") {
         expect(stopped.code).toBe(143);
       }
@@ -96,6 +113,7 @@ test("custom env mode chooses public value without embedding private variables",
     `export default {app: { scope: "test", name:'env'},federation:false};`,
     `document.body.textContent=import.meta.env.PUBLIC_MESSAGE;console.log(import.meta.env.SECRET_TOKEN);`,
   );
+
   try {
     await writeFile(
       join(f.root, ".env"),
@@ -106,6 +124,7 @@ test("custom env mode chooses public value without embedding private variables",
       "PUBLIC_MESSAGE=staging-sentinel-937\n",
     );
     const r = await start(f.root, ["build", "--mode", "staging"]).result();
+
     expect(r.code).toBe(0);
     const dir = join(f.root, "dist/static/js");
     const content = (
@@ -113,6 +132,7 @@ test("custom env mode chooses public value without embedding private variables",
         (await readdir(dir)).map((n) => readFile(join(dir, n), "utf8")),
       )
     ).join("");
+
     expect(content).toContain("staging-sentinel-937");
     expect(content).not.toContain("private-sentinel-937");
   } finally {
@@ -123,8 +143,10 @@ test("configure cannot remove managed federation plugin", async () => {
   const f = await fixture(
     `export default {app: { scope: "test", name:'x'},rsbuild:{configure(c){c.plugins=[];}}};`,
   );
+
   try {
     const r = await start(f.root, ["build"]).result();
+
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/federation|федераци/i);
   } finally {
@@ -154,13 +176,16 @@ export default {
 };
 `,
   );
+
   try {
     const p = start(f.root, ["dev", "--port", "31983"]);
+
     try {
       const result = await Promise.race([
         p.result(),
         Bun.sleep(2000).then(() => ({ code: -1, err: "still running" })),
       ]);
+
       expect(result.code).toBe(2);
     } finally {
       if (p.p.exitCode === null) {
@@ -180,8 +205,10 @@ test("duplicate federation plugin and changed root fail before emitting assets",
     const f = await fixture(
       `export default {app: { scope: "test", name:'x'},rsbuild:{configure(c){${body};}}};`,
     );
+
     try {
       const r = await start(f.root, ["build"]).result();
+
       expect(r.code).toBe(2);
       expect(await Bun.file(join(f.root, "dist/index.html")).exists()).toBe(
         false,
@@ -217,22 +244,26 @@ export default {
 `,
   );
   const p = start(f.root, ["dev"]);
+
   try {
     const result = await Promise.race([
       p.result(),
       Bun.sleep(2000).then(() => ({ code: -1 })),
     ]);
+
     expect(result.code).toBe(1);
     const probe = Bun.serve({
       port: 31985,
       hostname: "127.0.0.1",
       fetch: () => new Response("ok"),
     });
+
     probe.stop(true);
   } finally {
     if (p.p.exitCode === null) {
       await stop(p);
     }
+
     await f.close();
   }
 }, 10000);
@@ -244,6 +275,7 @@ test("output symlink cannot redirect cleaning outside the project", async () => 
     `export default {app: { scope: "test", name:'safe'},federation:false,output:{dir:'linked'}};`,
   );
   const outside = await mkdtemp(join(tmpdir(), "arch-neighbor-"));
+
   try {
     await writeFile(join(outside, "keep.txt"), "keep");
     await symlink(
@@ -252,6 +284,7 @@ test("output symlink cannot redirect cleaning outside the project", async () => 
       process.platform === "win32" ? "junction" : "dir",
     );
     const r = await start(f.root, ["build"]).result();
+
     expect(r.code).toBe(2);
     expect(await Bun.file(join(outside, "keep.txt")).text()).toBe("keep");
   } finally {
@@ -283,8 +316,10 @@ export default {
 };
 `,
   );
+
   try {
     const r = await start(f.root, ["build"]).result();
+
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/federation|федераци/i);
   } finally {
@@ -318,8 +353,10 @@ export default {
 };
 `,
   );
+
   try {
     const r = await start(f.root, ["build"]).result();
+
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/federation|федераци/i);
   } finally {
@@ -343,9 +380,11 @@ export default {
 };
 `,
   );
+
   try {
     await writeFile(join(outside, "keep"), "keep");
     const r = await start(f.root, ["build"]).result();
+
     expect(r.code).toBe(2);
     expect(await Bun.file(join(outside, "keep")).text()).toBe("keep");
   } finally {
@@ -358,10 +397,14 @@ test("build logs use Russian statuses, file summary and preserve compiler diagno
   const project = await fixture(
     'export default { app: { scope: "test", name: "logging" }, federation: false };',
   );
+
   try {
     const success = await start(project.root, ["build"]).result();
+
     expect(success.code).toBe(0);
-    expect(success.out).toContain("Сборка началась");
+    expect(success.out).toContain("INFO @test/logging › Сборка началась");
+    expect(success.out).not.toContain("micro-arch /");
+    expect(success.out).not.toContain("/ Rsbuild ›");
     expect(success.out).toContain("Сборка завершена");
     expect(success.out).toContain("Файлы сборки");
     expect(success.out).not.toContain("build started");
@@ -371,8 +414,9 @@ test("build logs use Russian statuses, file summary and preserve compiler diagno
       'const text = "10s "; export const broken = ;',
     );
     const failure = await start(project.root, ["build"]).result();
+
     expect(failure.code).toBe(1);
-    expect(failure.err).toContain("ОШИБКА");
+    expect(failure.err).toContain("ERROR");
     expect(failure.err).toContain("index.ts");
     expect(failure.err).toContain("broken");
     expect(failure.err).toContain("10s ");
@@ -387,8 +431,10 @@ test("Rsbuild silent level also suppresses the custom file summary", async () =>
     app: { scope: "test", name: 'silent' }, federation: false,
     rsbuild: { configure(config) { config.logLevel = 'silent'; } },
   };`);
+
   try {
     const result = await start(project.root, ["build"]).result();
+
     expect(result.code).toBe(0);
     expect(result.out).toBe("");
     expect(result.err).toBe("");
@@ -396,3 +442,40 @@ test("Rsbuild silent level also suppresses the custom file summary", async () =>
     await project.close();
   }
 });
+
+test("file summary aligns Unicode names and truncates long names without losing sizes", async () => {
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "table" }, federation: false,
+    rsbuild: {
+      configure(config) {
+        config.source.entry = {
+          aa: "./src/index.ts",
+          "界": "./src/index.ts",
+          ["long".repeat(30)]: "./src/index.ts",
+        };
+        config.output.filename = { js: "[name].js" };
+      },
+    },
+  };`);
+
+  try {
+    const result = await start(project.root, ["build"]).result();
+
+    expect(result.code).toBe(0);
+    expect(result.out).not.toContain("\u001b");
+    expect(result.out).toContain("Всего:");
+    const rows = result.out
+      .split("\n")
+      .filter((line) => /static\/js\/(aa|界|long)/.test(line));
+
+    expect(rows).toHaveLength(3);
+    expect(rows.every((line) => /\d+\.\d{2} КБ$/.test(line))).toBe(true);
+    const widths = rows.map((line) => Bun.stringWidth(line));
+
+    expect(new Set(widths).size).toBe(1);
+    expect(result.out).not.toContain("long".repeat(30));
+    expect(rows.some((line) => line.includes("…"))).toBe(true);
+  } finally {
+    await project.close();
+  }
+}, 30000);

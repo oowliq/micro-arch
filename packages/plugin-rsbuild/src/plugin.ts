@@ -1,12 +1,11 @@
-import { definePlugin, type Registry } from "@micro-arch/core";
-import type { BuildContext } from "./config.js";
-export function createRsbuildPlugin(
-  registry: Registry,
-  overrides: Readonly<Record<string, unknown>>,
-) {
+import { definePlugin, type OptionDefinitions } from "@micro-arch/core";
+import type { BuildConfig } from "./config";
+
+export function createRsbuildPlugin() {
   return definePlugin({
     id: "arch:rsbuild",
     apiVersion: 1,
+
     setup(api) {
       const server = {
         port: { type: "number", description: "Фиксированный порт сервера" },
@@ -18,25 +17,40 @@ export function createRsbuildPlugin(
           description: "Каталог результатов сборки",
         },
       } as const;
-      for (const name of ["build", "dev", "preview"] as const) {
-        api.commands.register({
-          name,
-          description: {
-            build: "Собрать проект для production",
-            dev: "Запустить сервер разработки",
-            preview: "Запустить предпросмотр готовой сборки",
-          }[name],
-          options:
-            name === "build"
-              ? output
-              : name === "dev"
-                ? server
-                : { ...server, ...output },
+      const commands = [
+        {
+          name: "build",
+          description: "Собрать проект для production",
+          options: output,
+          load: () => import("./commands/build"),
+        },
+        {
+          name: "dev",
+          description: "Запустить сервер разработки",
+          options: server,
+          load: () => import("./commands/dev"),
+        },
+        {
+          name: "preview",
+          description: "Запустить предпросмотр готовой сборки",
+          options: { ...server, ...output },
+          load: () => import("./commands/preview"),
+        },
+      ];
+
+      for (const definition of commands) {
+        api.commands.register<OptionDefinitions, BuildConfig>({
+          ...definition,
           load: async () => {
-            const mod = await import(`./commands/${name}.js`);
+            const command = await definition.load();
+
             return {
-              run: async (ctx, opts) =>
-                mod.run({ ...ctx, registry, overrides } as BuildContext, opts),
+              run: async (context, options) =>
+                command.run({
+                  ...context,
+                  extensions: api.extensions,
+                  overrides: options,
+                }),
             };
           },
         });

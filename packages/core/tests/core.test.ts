@@ -6,8 +6,10 @@ import {
   definePlugin,
   extensionPoint,
 } from "../src/index";
+
 const plugin = (id: string, extra: object = {}) =>
   definePlugin({ id, apiVersion: 1, setup() {}, ...extra });
+
 test("sorts required plugins and preserves unrelated order", () => {
   expect(
     resolvePlugins([
@@ -17,6 +19,27 @@ test("sorts required plugins and preserves unrelated order", () => {
     ]).map((p) => p.id),
   ).toEqual(["a", "b", "c"]);
   expect(resolvePlugins([plugin("a", { after: ["missing"] })]).length).toBe(1);
+});
+test("graph prioritizes the earliest eligible plugin across mixed relationships", () => {
+  expect(
+    resolvePlugins([
+      plugin("first", { requires: ["last"], after: ["last", "missing"] }),
+      plugin("second"),
+      plugin("third", { before: ["second", "missing"] }),
+      plugin("last"),
+    ]).map(({ id }) => id),
+  ).toEqual(["third", "second", "last", "first"]);
+  expect(() => resolvePlugins([plugin("self", { before: ["self"] })])).toThrow(
+    "Циклическая зависимость плагинов: self",
+  );
+  expect(() =>
+    resolvePlugins([
+      plugin("a", { after: ["b"] }),
+      plugin("b", { after: ["a"] }),
+      plugin("dependent", { requires: ["a"] }),
+      plugin("independent"),
+    ]),
+  ).toThrow("Циклическая зависимость плагинов: a → b → dependent");
 });
 test("rejects graph errors before setup", () => {
   for (const ps of [
@@ -31,6 +54,7 @@ test("rejects graph errors before setup", () => {
 test("registry detects alias conflicts, reserves builtins, and seals", () => {
   const r = createRegistry();
   const a = r.api("a");
+
   a.commands.register({
     name: "check",
     aliases: ["c"],
@@ -67,6 +91,7 @@ test("registry detects alias conflicts, reserves builtins, and seals", () => {
 });
 test("extensions use stable id and run in registration order", async () => {
   const r = createRegistry();
+
   r.api("a").extensions.contribute(
     extensionPoint<number>("sum"),
     async (x) => x + 1,
@@ -79,9 +104,11 @@ test("extensions use stable id and run in registration order", async () => {
   expect(await r.apply(extensionPoint<number>("sum"), 2, {})).toBe(9);
 });
 const logger = { info() {}, error() {}, warn() {} };
+
 test("session runs hooks and disposes resources in reverse order exactly once", async () => {
   const order: string[] = [];
   const r = createRegistry();
+
   r.api("a").hooks.register("beforeCommand", async () => {
     order.push("before");
   });
@@ -98,6 +125,7 @@ test("session runs hooks and disposes resources in reverse order exactly once", 
     logger,
     registry: r,
   });
+
   await s.execute(async (ctx) => {
     ctx.onDispose(() => {
       order.push("first");
@@ -115,8 +143,10 @@ test("session preserves primary failure and runs every disposer and error hook",
   const r = createRegistry();
   const order: string[] = [];
   const error = new Error("primary");
+
   r.api("a").hooks.register("onCommandError", async () => {
     order.push("error");
+
     throw new Error("hook");
   });
   const s = createSession({
@@ -129,6 +159,7 @@ test("session preserves primary failure and runs every disposer and error hook",
     logger,
     registry: r,
   });
+
   try {
     await s.execute(async (ctx) => {
       ctx.onDispose(() => {
@@ -137,16 +168,20 @@ test("session preserves primary failure and runs every disposer and error hook",
       ctx.onDispose(() => {
         throw new Error("cleanup");
       });
+
       throw error;
     });
+
     throw new Error("did not fail");
   } catch (e) {
     expect(e).toBe(error);
   }
+
   expect(order).toEqual(["error", "last"]);
 });
 test("already aborted session never calls handler", async () => {
   const c = new AbortController();
+
   c.abort();
   let called = false;
   const s = createSession({
@@ -159,10 +194,70 @@ test("already aborted session never calls handler", async () => {
     logger,
     registry: createRegistry(),
   });
+
   await expect(
     s.execute(async () => {
       called = true;
     }),
   ).rejects.toThrow();
   expect(called).toBe(false);
+});
+
+test("session preserves falsy rejections when cleanup also fails", async () => {
+  for (const reason of [undefined, null, false, 0, ""]) {
+    const session = createSession({
+      root: ".",
+      command: "check",
+      mode: "production",
+      app: { scope: "test", name: "app" },
+      config: {},
+      signal: new AbortController().signal,
+      logger,
+      registry: createRegistry(),
+    });
+    const completion = session.execute(async (context) => {
+      context.onDispose(() => {
+        throw new Error("cleanup");
+      });
+
+      throw reason;
+    });
+
+    await expect(completion).rejects.toBe(reason);
+  }
+});
+
+test("session reports cleanup failure after an otherwise successful command", async () => {
+  const cleanupError = new Error("cleanup");
+  const session = createSession({
+    root: ".",
+    command: "check",
+    mode: "production",
+    app: { scope: "test", name: "app" },
+    config: {},
+    signal: new AbortController().signal,
+    logger,
+    registry: createRegistry(),
+  });
+  const completion = session.execute(async (context) => {
+    context.onDispose(() => {
+      throw cleanupError;
+    });
+  });
+
+  await expect(completion).rejects.toBeInstanceOf(AggregateError);
+  await expect(completion).rejects.toHaveProperty("errors", [cleanupError]);
+});
+
+test("plugin extension execution waits for setup completion and sees later contributors", async () => {
+  const registry = createRegistry();
+  const api = registry.api("consumer");
+  const point = extensionPoint<number>("complete-graph");
+
+  await expect(api.extensions.apply(point, 1, {})).rejects.toThrow(/setup/);
+  registry.api("later").extensions.contribute(point, (value) => value + 4);
+  registry.seal();
+  expect(await api.extensions.apply(point, 1, {})).toBe(5);
+  expect(api.extensions).not.toHaveProperty("commands");
+  expect(api.extensions).not.toHaveProperty("hooks");
 });

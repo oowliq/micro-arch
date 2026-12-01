@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeBackends } from "@micro-arch/plugin-elysia";
+import { backendsSchema } from "@micro-arch/server";
 import type { ServerOptions } from "@micro-arch/plugin-elysia";
 import type { ArchPlugin } from "@micro-arch/core";
 import type { RsbuildOptions } from "@micro-arch/plugin-rsbuild";
@@ -65,8 +65,10 @@ const remoteEntrySchema = nonEmptyString.refine(
     ) {
       return false;
     }
+
     try {
       const url = new URL(entry, "https://arch.invalid");
+
       if (
         !["http:", "https:"].includes(url.protocol) ||
         url.username ||
@@ -76,9 +78,11 @@ const remoteEntrySchema = nonEmptyString.refine(
       ) {
         return false;
       }
+
       if (entry.startsWith("/")) {
         return url.pathname === entry.split("?")[0];
       }
+
       return /^https?:\/\//.test(entry);
     } catch {
       return false;
@@ -101,6 +105,7 @@ const remotesSchema = z
       const names = remotes.map((remote) =>
         typeof remote === "string" ? remote : remote.name,
       );
+
       return new Set(names).size === names.length;
     },
     { error: "Имена подключаемых микрофронтов не должны повторяться" },
@@ -149,22 +154,7 @@ const basePathSchema = z
 
 export const archConfigSchema = z.strictObject({
   basePath: basePathSchema,
-  backends: z
-    .array(z.strictObject({ from: z.string(), to: z.string() }))
-    .default([])
-    .transform((value, context) => {
-      try {
-        return normalizeBackends(value);
-      } catch (error) {
-        context.issues.push({
-          code: "custom",
-          message:
-            error instanceof Error ? error.message : "Некорректные backends",
-          input: value,
-        });
-        return z.NEVER;
-      }
-    }),
+  backends: backendsSchema,
   app: z.strictObject({
     scope: identitySegmentSchema,
     name: identitySegmentSchema,
@@ -190,6 +180,7 @@ export const archConfigSchema = z.strictObject({
     .prefault({}),
   federation: z.union([z.literal(false), federationSchema]).prefault({}),
   plugins: z.array(pluginSchema).optional(),
+  preset: z.array(pluginSchema).optional(),
   rsbuild: z
     .strictObject({
       configure: configureCallbackSchema.optional(),

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { test, expect } from "bun:test";
 import { createRegistry } from "@micro-arch/core";
 import { composeConfig } from "../src/backend";
+
 const root = join(tmpdir(), "arch backend root");
 const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
   root,
@@ -18,13 +19,17 @@ const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
   },
   signal: new AbortController().signal,
   logger: console,
+
   onDispose() {},
-  registry: createRegistry(),
+
+  extensions: createRegistry(),
   overrides: {},
   ...extra,
 });
+
 test("backend maps strict port, production mode and public env only", async () => {
   const c = await composeConfig(ctx());
+
   expect(c.server?.strictPort).toBe(true);
   expect(c.server?.base).toBe("/");
   expect(c.server?.cors).toEqual({ origin: [] });
@@ -32,6 +37,7 @@ test("backend maps strict port, production mode and public env only", async () =
 });
 test("configure cannot override explicit port or root", async () => {
   const c = ctx();
+
   c.overrides = { port: 3000 };
   c.config.rsbuild.configure = (config) => {
     config.server = { ...config.server, port: 4000 };
@@ -41,8 +47,10 @@ test("configure cannot override explicit port or root", async () => {
 
 test("configuration callbacks cannot access mutable registry internals", async () => {
   const c = ctx();
+
   c.config.rsbuild.configure = (_config, context) => {
     expect("registry" in context).toBe(false);
+    expect("extensions" in context).toBe(false);
     expect("overrides" in context).toBe(false);
   };
   await composeConfig(c);
@@ -51,6 +59,7 @@ test("configuration callbacks cannot access mutable registry internals", async (
 test("backend includes React support without project configuration", async () => {
   const config = await composeConfig(ctx());
   const plugins = await Promise.all(config.plugins ?? []);
+
   expect(
     plugins.some(
       (plugin) =>

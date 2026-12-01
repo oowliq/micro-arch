@@ -3,5 +3,6 @@ export type {
   ServerOptions,
   ServerContext,
   ServerConfiguration,
-} from "./types.js";
-export { normalizeBackends } from "./backend-config.js";
+} from "./types";
+export { normalizeBackends } from "@micro-arch/server";
+export { createElysiaPlugin } from "./plugin";
