@@ -3,6 +3,7 @@ import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
+import { createBackendWebSocketProxy } from "./backend-websocket";
 import type {
   BackendProxy,
   ServerConfiguration,
@@ -19,7 +20,12 @@ export async function startDevelopment(
   configuration?: ServerConfig,
   csp?: CspHeader,
 ) {
-  const proxy = createBackendHandler(backends, context.logger);
+  const websockets = createBackendWebSocketProxy(context.logger);
+  const proxy = createBackendHandler(
+    backends,
+    context.logger,
+    websockets.upgrade,
+  );
   const app = await createApplication(configuration, context, csp);
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
@@ -43,6 +49,7 @@ export async function startDevelopment(
     }
 
     closed = true;
+    websockets.close();
 
     for (const upstream of upstreams.values()) {
       upstream.socket.close();
@@ -142,11 +149,11 @@ export async function startDevelopment(
     });
     app.all(
       "*",
-      async ({ request }: { request: Request }) => {
-        const proxied = await proxy(request);
+      async ({ request, server }) => {
+        const proxied = await proxy(request, server);
 
-        if (proxied) {
-          return proxied;
+        if (proxied !== undefined) {
+          return proxied ?? undefined;
         }
 
         const url = new URL(request.url);

@@ -1,5 +1,8 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-02: `backends` поддерживает HTTP и WebSocket в dev,
+> preview и standalone. См. [контракт backend-прокси](2026-12-01-backends-design.md).
+
 > Расширение 2026-12-02: строковые `attributes` у приложения, federation remotes
 > и backend-прокси доступны трансформерам и плагинам. См.
 > [контракт атрибутов](2026-12-02-attributes-design.md).

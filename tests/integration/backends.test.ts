@@ -8,8 +8,19 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
     hostname: "127.0.0.1",
     port: 0,
 
-    async fetch(request) {
+    async fetch(request, server) {
       const url = new URL(request.url);
+
+      if (request.headers.get("upgrade") === "websocket") {
+        if (
+          server.upgrade(request, {
+            data: { path: url.pathname, query: url.search },
+          })
+        ) {
+          return;
+        }
+        return new Response("Bad upgrade", { status: 400 });
+      }
 
       if (url.pathname === "/v1/missing") {
         return new Response("API missing", { status: 404 });
@@ -22,6 +33,15 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
         body: await request.text(),
       });
     },
+    websocket: {
+      data: {} as { path: string; query: string },
+      open(ws) {
+        ws.send(JSON.stringify(ws.data));
+      },
+      message(ws, message) {
+        ws.send(message);
+      },
+    },
   });
   const project = await fixture(
     `export default async () => ({
@@ -33,6 +53,26 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
     `export default {configure(app){return app.get('/api/local',()=> 'local route');}};`,
   );
   const verify = async (prefix: string) => {
+    const socket = new WebSocket("ws://127.0.0.1:31992/api/events?q=a%2Fb");
+    try {
+      const greeting = await new Promise<MessageEvent>((resolve, reject) => {
+        socket.onmessage = resolve;
+        socket.onerror = () =>
+          reject(new Error("Backend WebSocket connection failed"));
+      });
+      expect(JSON.parse(greeting.data)).toEqual({
+        path: `${prefix}/events`,
+        query: "?q=a%2Fb",
+      });
+      const echoed = new Promise<MessageEvent>((resolve) => {
+        socket.onmessage = resolve;
+      });
+      socket.send(' { "raw": true } ');
+      expect((await echoed).data).toBe(' { "raw": true } ');
+    } finally {
+      socket.close();
+    }
+
     const response = await fetch("http://127.0.0.1:31992/api/users?q=a%2Fb", {
       method: "POST",
       body: "raw payload",

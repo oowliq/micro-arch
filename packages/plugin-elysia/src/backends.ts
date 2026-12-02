@@ -1,17 +1,26 @@
 import type { Logger } from "@micro-chef/core";
 import type { BackendProxy } from "./types";
+import type {
+  BackendUpgrade,
+  BackendWebSocketServer,
+} from "./backend-websocket";
 import { normalizeBackends, forwardingHeaders } from "@micro-chef/server";
 export { normalizeBackends, forwardingHeaders } from "@micro-chef/server";
 
 export function createBackendHandler(
   backends: readonly BackendProxy[] | undefined,
   logger: Logger,
+  upgrade?: BackendUpgrade,
 ) {
   const mappings = normalizeBackends(backends).sort(
     (left, right) => right.from.length - left.from.length,
   );
 
-  return async (request: Request): Promise<Response | undefined> => {
+  // null means that the request was upgraded and needs no HTTP response.
+  return async (
+    request: Request,
+    server?: BackendWebSocketServer | null,
+  ): Promise<Response | undefined | null> => {
     const url = new URL(request.url);
     const backend = mappings.find(
       ({ from }) =>
@@ -24,17 +33,20 @@ export function createBackendHandler(
       return undefined;
     }
 
-    if (request.headers.get("upgrade")) {
-      return new Response("WebSocket для backends не поддерживается", {
-        status: 501,
-      });
-    }
-
     const suffix =
       backend.from === "/"
         ? url.pathname
         : url.pathname.slice(backend.from.length);
     const target = `${backend.to}${suffix}${url.search}`;
+
+    if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
+      if (!upgrade || !server || request.method !== "GET") {
+        return new Response("Некорректный WebSocket-запрос", { status: 400 });
+      }
+
+      return (await upgrade(request, target, server)) ?? null;
+    }
+
     const headers = forwardingHeaders(request.headers);
 
     headers.delete("host");

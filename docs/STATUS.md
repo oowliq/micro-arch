@@ -1,5 +1,25 @@
 # Состояние Micro Chef
 
+## WebSocket в backends
+
+Добавлен общий WebSocket relay для dev, preview и standalone без новых полей
+конфигурации и зависимостей. Сохраняются выбор backend, замена префикса, query,
+request credentials/Origin, subprotocol, текстовые и бинарные сообщения.
+Пользовательские Elysia-маршруты и HMR сохраняют приоритет. Handshake ограничен
+30 секундами, очереди — 1 MiB на направление; shutdown очищает активные и
+ожидающие подключения. Подробнее — [SERVER.md](SERVER.md#backend-прокси).
+
+Подтверждён RED→GREEN сетевого теста; локально проходят сценарии заголовков,
+неизменённых JSON/числовых/пустых строк, бинарных сообщений, ошибок, закрытия
+обеими сторонами и отмены pending handshake при shutdown. Интеграция проверила
+dev, preview и перенесённый standalone без исходников. Проведены отдельный
+проход code-simplifier, финальный craftsmanship review и проверка diff.
+Полный `pnpm check` прошёл на macOS arm64 / Bun 1.4.5: 22/22 задач (12 из кеша),
+format/lint/build/typecheck, 148 unit-тестов, 82 integration/compatibility,
+20 Chromium-сценариев (включая HMR) и установка 6 tarballs. Сохраняются
+предупреждение tsdown о TypeScript 7.0 и две прежние lint info в elysia.test.ts.
+Windows CI не запускался. Коммит/push не выполнялись.
+
 ## Строковые атрибуты фронтов и бэкендов
 
 Добавлен необязательный attributes у app, объектных federation.remotes и backends.
@@ -686,7 +706,7 @@ Host/remote используют async bootstrap и TSX. Host через lazy/Su
 
 Добавлено верхнеуровневое `backends: [{ from, to }]` с общей реализацией HTTP-прокси в Elysia для dev, preview и самостоятельного production. Префикс from заменяется путём из to, query сохраняется, выбирается самый длинный префикс по границе сегмента. Пути независимы от basePath, пользовательские маршруты имеют приоритет. CLI строго валидирует и нормализует конфиг, standalone повторно проверяет runtime backends. Тип BackendProxy экспортируется CLI и серверным пакетом; Core не менялся.
 
-Передаются сырые тела запросов и ответов, включая сжатые данные, cookies и статусы. Hop-by-hop headers удаляются, redirect не выполняется и не переписывается. Недоступный upstream даёт 502, таймаут — 504 до начала ответа. WebSocket backend не входит в контракт (501); HMR сохраняется отдельно. Подробнее: [SERVER.md](SERVER.md#backend-прокси).
+Передаются сырые тела запросов и ответов, включая сжатые данные, cookies и статусы. Hop-by-hop headers удаляются, redirect не выполняется и не переписывается. Недоступный upstream даёт 502, таймаут — 504 до начала ответа. В исходной реализации WebSocket возвращал 501; расширение 2026-12-02 добавило WebSocket relay, см. раздел выше. HMR сохраняется отдельно. Подробнее: [SERVER.md](SERVER.md#backend-прокси).
 
 Проверено на macOS arm64: failing config/proxy tests до реализации; реальные dev/preview и перенесённый standalone без исходников с runtime URL из env; приоритет API, boundary paths, raw POST, cookies, redirect, 404, gzip и недоступный upstream. Независимое ревью выявило лишний slash при точном префиксе и потерю Content-Encoding неизвестного кодирования. Оба исправлены с воспроизведёнными RED→GREEN тестами; прокси сохраняет исходные representation bytes и headers через Bun fetch decompress:false.
 

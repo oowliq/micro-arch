@@ -1,5 +1,6 @@
 import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
+import { createBackendWebSocketProxy } from "./backend-websocket";
 import {
   createResourceProxyHandler,
   type ProductionOverrides,
@@ -29,7 +30,12 @@ export async function startProduction(
     throw new ChefError("Некорректный host/port сервера");
   }
 
-  const proxy = createBackendHandler(metadata.backends, logger);
+  const websockets = createBackendWebSocketProxy(logger);
+  const proxy = createBackendHandler(
+    metadata.backends,
+    logger,
+    websockets.upgrade,
+  );
   const resources = createResourceProxyHandler(
     metadata.resourceProxies,
     logger,
@@ -48,8 +54,15 @@ export async function startProduction(
 
   app.all(
     "*",
-    async ({ request }: { request: Request }) =>
-      (await resources(request)) ?? (await proxy(request)) ?? assets(request),
+    async ({ request, server }) => {
+      const resource = await resources(request);
+      if (resource) {
+        return resource;
+      }
+
+      const proxied = await proxy(request, server);
+      return proxied !== undefined ? (proxied ?? undefined) : assets(request);
+    },
     {
       parse: "none",
     },
@@ -58,6 +71,7 @@ export async function startProduction(
   try {
     app.listen({ hostname: host, port, reusePort: false });
   } catch (cause) {
+    websockets.close();
     if (app.server) {
       await app.stop(true);
     }
@@ -82,6 +96,7 @@ export async function startProduction(
       }
 
       closed = true;
+      websockets.close();
       await app.stop(true);
     },
   };
