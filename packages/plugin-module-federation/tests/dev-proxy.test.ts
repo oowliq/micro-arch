@@ -30,7 +30,7 @@ test("development remotes use the common origin unless entry is absolute", () =>
   ).toThrow(/devOrigin/);
 });
 
-test("proxy serves only configured remote directories and diagnoses incompatible manifests", async () => {
+test("proxy serves configured remote resources without restricting manifest public paths", async () => {
   const requests: string[] = [];
   let streamCancelled = false;
   const upstream = Bun.serve({
@@ -60,9 +60,9 @@ test("proxy serves only configured remote directories and diagnoses incompatible
       if (url.pathname.endsWith("manifest.json")) {
         return Response.json({ metaData: { publicPath: "auto" } });
       }
-      if (url.pathname.endsWith("bad.json")) {
+      if (url.pathname.endsWith("custom.json")) {
         return Response.json({
-          metaData: { publicPath: "https://cdn.example/" },
+          metaData: JSON.parse(url.searchParams.get("metadata") ?? "{}"),
         });
       }
       if (url.pathname.endsWith("stream.js")) {
@@ -124,7 +124,7 @@ test("proxy serves only configured remote directories and diagnoses incompatible
   const remotes = resolveDevelopmentRemotes({
     remotes: [
       { name: "@test/remote", entry: `${origin}/nested/manifest.json` },
-      { name: "@test/bad", entry: `${origin}/bad.json` },
+      { name: "@test/custom", entry: `${origin}/custom.json` },
       { name: "@test/compressed", entry: `${origin}/zstd-manifest.json` },
     ],
   });
@@ -153,7 +153,7 @@ test("proxy serves only configured remote directories and diagnoses incompatible
     expect((await fetch(host + remotes[0].entry)).status).toBe(200);
     expect((await fetch(`${host}${prefix}cached.js`)).status).toBe(304);
     const compressedManifest = await fetch(host + remotes[2].entry);
-    expect(compressedManifest.headers.has("content-encoding")).toBe(false);
+    expect(compressedManifest.headers.get("content-encoding")).toBe("zstd");
     expect(await compressedManifest.json()).toMatchObject({
       metaData: { publicPath: "auto" },
     });
@@ -183,8 +183,19 @@ test("proxy serves only configured remote directories and diagnoses incompatible
       (await fetch(`${host}${prefix}redirect.js`, { redirect: "manual" }))
         .status,
     ).toBe(502);
-    expect((await fetch(host + remotes[1].entry)).status).toBe(502);
-    expect(errors.join(" ")).toContain("assetPrefix");
+    for (const metaData of [
+      { publicPath: "https://cdn.example/" },
+      { publicPath: "/assets/" },
+      { getPublicPath: 'return "https://cdn.example/";' },
+      {},
+    ]) {
+      const entry = new URL(host + remotes[1].entry);
+      entry.searchParams.set("metadata", JSON.stringify(metaData));
+      const manifest = await fetch(entry);
+      expect(manifest.status).toBe(200);
+      expect(await manifest.json()).toEqual({ metaData });
+    }
+    expect(errors.join(" ")).not.toContain("assetPrefix");
     expect(errors.join(" ")).not.toContain("private-sentinel");
     expect(
       (await fetch(`${host}${prefix}chunk.js`, { method: "POST" })).status,

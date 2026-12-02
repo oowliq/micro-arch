@@ -2,6 +2,21 @@
 
 Обновлено: 2026-12-02. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
+## Dev-прокси без ограничения publicPath
+
+По запросу пользователя удалена проверка manifest на publicPath auto и запрет
+getPublicPath. Прокси передаёт manifest потоком без разбора и изменения содержимого,
+сохраняя исходное кодирование; явные адреса ресурсов остаются на стороне remote.
+Регрессионный HTTP-тест сначала получил 502 вместо 200, затем прошёл для
+абсолютного/относительного publicPath, getPublicPath и отсутствующих полей.
+Сохранены проверки HEAD, сжатия, статусов, ограничений маршрутов и отмены.
+
+Выполнены code-simplifier, финальный craftsmanship review и проверка diff.
+`pnpm check` прошёл на macOS arm64: 22/22 задач (12 из кеша), format/lint,
+build/typecheck, unit/integration, 11 Chromium scenarios и 6 tarballs.
+Windows CI не запускался. Прежние незакоммиченные правки сохранены;
+коммит/push не выполнялись.
+
 ## Исправления архитектурного аудита
 
 Три сабагента реализовали независимые исправления и перекрёстно проверили
@@ -66,21 +81,21 @@ dev-мост прошла; предполагаемая порча zstd не п�
 
 Реализован `federation.devOrigin`: строковые remotes и entry от `/` используют
 общий origin, абсолютный entry конкретного MFE имеет приоритет. В dev browser
-entry заменяется локальным маршрутом для каждого remote; manifest, JS/CSS и
-динамические чанки проходят через origin host. Без devOrigin относительный
-entry в dev даёт понятную ошибку. Для типов в dev используется
+entry заменяется локальным маршрутом для каждого remote; при assetPrefix auto
+manifest, JS/CSS и динамические чанки проходят через origin host. Без devOrigin
+относительный entry в dev даёт понятную ошибку. Для типов в dev используется
 `typesOrigin ?? devOrigin`; build/types/preview сохраняют прежний контракт.
 
 MF-плагин регистрирует защищённый Rsbuild-плагин, который компонует server.setup
 после пользовательского configure. Core и Elysia/server-контракт не менялись.
 Прокси ограничен GET/HEAD и настроенными каталогами, сохраняет query/status,
-потоково передаёт исходные байты ресурсов, декодирует только manifest для
-валидации. Redirect отклоняется; 304 сохраняется. Отмена закрывает upstream;
+потоково передаёт исходные байты ресурсов, включая manifest. Redirect отклоняется;
+304 сохраняется. Отмена закрывает upstream;
 ошибки не раскрывают адреса/секреты. Cookies/Authorization host не пересылаются.
 
-Remote требует manifest с publicPath auto (стандартный assetPrefix Chef).
-Явный publicPath/getPublicPath диагностируется. Браузер воспроизвёл зависание
-lazy compilation: trigger обращался к host; для dev-приложений с exposes
+Manifest с любым publicPath/getPublicPath передаётся без проверки и изменения.
+Явные адреса remote могут вести напрямую на другой origin. Браузер воспроизвёл
+зависание lazy compilation: trigger обращался к host; для dev-приложений с exposes
 lazy compilation теперь отключена, чанки собираются заранее. Host без exposes
 сохраняет прежнее поведение. Сквозной remote HMR/WebSocket, транзитивное
 обнаружение remotes и произвольные CDN-сборки не входят в гарантии.

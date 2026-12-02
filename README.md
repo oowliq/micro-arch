@@ -148,13 +148,14 @@ federation: {
 Строковое имя и entry от `/` используют общий origin; абсолютный entry имеет
 приоритет и не требует devOrigin. `chef dev` направляет browser entry на
 локальный прокси для каждого объявленного remote. Manifest, remoteEntry,
-JS/CSS и динамические чанки загружаются с origin host, поэтому remote не нужен
-CORS для этих запросов. Origin без пути; query в entry сохраняется.
+JS/CSS и динамические чанки при стандартном `assetPrefix: "auto"` загружаются
+с origin host, поэтому remote не нужен CORS для этих запросов. Origin без пути;
+query в entry сохраняется.
 Без devOrigin относительный entry в dev вызывает ошибку настройки.
 
-Remote должен использовать стандартный `assetPrefix: "auto"` и manifest с
-`publicPath: "auto"`. Явный publicPath/getPublicPath отклоняется с диагностикой;
-redirect также отклоняется — укажите конечный URL. Для приложений с exposes
+Manifest передаётся без проверки и изменения `publicPath`/`getPublicPath`.
+Явные адреса ресурсов сохраняются и могут вести напрямую на другой origin.
+Redirect отклоняется — укажите конечный URL. Для приложений с exposes
 Chef отключает lazy compilation в dev, чтобы динамические чанки не пытались
 запустить компиляцию на сервере host. Повторное включение этой настройки
 в `rsbuild.configure` требует собственной маршрутизации lazy compilation.

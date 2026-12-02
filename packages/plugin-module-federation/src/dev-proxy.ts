@@ -4,29 +4,9 @@ import { pipeline } from "node:stream/promises";
 import { ChefError, type Logger } from "@micro-chef/core";
 import type { DevelopmentRemote } from "./remotes";
 
-function validateManifest(content: string): void {
-  const manifest: unknown = JSON.parse(content);
-
-  if (
-    !manifest ||
-    typeof manifest !== "object" ||
-    !("metaData" in manifest) ||
-    !manifest.metaData ||
-    typeof manifest.metaData !== "object" ||
-    !("publicPath" in manifest.metaData) ||
-    manifest.metaData.publicPath !== "auto" ||
-    "getPublicPath" in manifest.metaData
-  ) {
-    throw new ChefError(
-      'Dev-прокси требует manifest с publicPath: "auto"; соберите remote с assetPrefix: "auto"',
-    );
-  }
-}
-
 function copyResponseHeaders(
   upstream: Response,
   response: ServerResponse,
-  decodedManifest: boolean,
 ): void {
   const omitted = new Set([
     "connection",
@@ -43,12 +23,6 @@ function copyResponseHeaders(
       .split(",")
       .map((name) => name.trim()),
   ]);
-
-  // Only manifests are decoded for validation. Other resources retain their wire representation.
-  if (decodedManifest) {
-    omitted.add("content-encoding");
-    omitted.add("content-length");
-  }
 
   upstream.headers.forEach((value, name) => {
     if (!omitted.has(name)) {
@@ -78,11 +52,10 @@ async function forwardResource(
     target.pathname += suffix;
     target.search = search;
 
-    const isManifest = target.pathname === remote.upstream.pathname;
     const upstream = await fetch(target, {
-      method: isManifest ? "GET" : request.method,
+      method: request.method,
       redirect: "manual",
-      decompress: isManifest,
+      decompress: false,
       signal,
     });
 
@@ -93,24 +66,12 @@ async function forwardResource(
       );
     }
 
-    let manifest: string | undefined;
-
-    if (isManifest && upstream.ok) {
-      manifest = await upstream.text();
-      validateManifest(manifest);
-    }
-
     response.statusCode = upstream.status;
-    copyResponseHeaders(upstream, response, isManifest);
+    copyResponseHeaders(upstream, response);
 
     if (request.method === "HEAD") {
-      if (manifest === undefined) {
-        await upstream.body?.cancel();
-      }
-
+      await upstream.body?.cancel();
       response.end();
-    } else if (manifest !== undefined) {
-      response.end(manifest);
     } else if (upstream.body) {
       await pipeline(Readable.from(upstream.body), response, { signal });
     } else {
