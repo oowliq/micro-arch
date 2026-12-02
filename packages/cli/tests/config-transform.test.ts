@@ -197,3 +197,71 @@ test("transformer errors remain safe with debug enabled", async () => {
   expect(result.messages).toContain("resolveEndpoints");
   expect(result.messages).not.toContain("private-sentinel");
 });
+
+test("plugin commands consume transformed frontend and backend attributes", async () => {
+  const result = await runProject(["inspect"], {
+    app: { ...app, attributes: { team: "catalog" } },
+    preset: {},
+    backends: [
+      {
+        from: "/api",
+        to: "http://localhost:8080",
+        attributes: { service: "catalog-api" },
+      },
+    ],
+    federation: {
+      remotes: [
+        {
+          name: "@test/widgets",
+          entry: "/widgets/mf-manifest.json",
+          attributes: { service: "widgets" },
+        },
+      ],
+    },
+    configTransformers: [
+      (config) => ({
+        ...config,
+        app: {
+          ...config.app,
+          attributes: { ...config.app?.attributes, region: "eu" },
+        },
+      }),
+    ],
+    plugins: [
+      {
+        id: "attributes",
+        apiVersion: 1,
+        setup(api) {
+          api.commands.register<Record<string, never>, ResolvedChefConfig>({
+            name: "inspect",
+            description: "Проверить атрибуты",
+            options: {},
+            load: async () => ({
+              async run(context) {
+                const { app, backends, federation } = context.config;
+                const remote =
+                  federation === false ? undefined : federation.remotes?.[0];
+                context.logger.info(
+                  JSON.stringify({
+                    app: app.attributes,
+                    backend: backends[0]?.attributes,
+                    remote:
+                      typeof remote === "object"
+                        ? remote.attributes
+                        : undefined,
+                  }),
+                );
+              },
+            }),
+          });
+        },
+      },
+    ],
+  });
+  expect(result.code, result.messages).toBe(0);
+  expect(JSON.parse(result.messages)).toEqual({
+    app: { team: "catalog", region: "eu" },
+    backend: { service: "catalog-api" },
+    remote: { service: "widgets" },
+  });
+});

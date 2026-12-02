@@ -15,11 +15,16 @@ const backendProxySchema = z.strictObject(
       )
       .transform((value) => value.replace(/\/+$/, "") || "/"),
     to: z.string({ error: "ожидалась строка" }),
+    attributes: z
+      .record(z.string(), z.string({ error: "ожидалась строка" }), {
+        error: "ожидался объект строковых атрибутов",
+      })
+      .optional(),
   },
   {
     error: (issue) =>
       issue.code === "unrecognized_keys"
-        ? "допускаются только поля from и to"
+        ? "допускаются только поля from, to и attributes"
         : "ожидался объект с from и to",
   },
 );

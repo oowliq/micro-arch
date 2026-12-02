@@ -2,7 +2,13 @@ import type { pluginModuleFederation } from "@module-federation/rsbuild-plugin";
 
 type NativeOptions = Parameters<typeof pluginModuleFederation>[0];
 
-export type FederationRemote = string | { name: string; entry: string };
+export type FederationRemote =
+  | string
+  | {
+      name: string;
+      entry: string;
+      attributes?: Readonly<Record<string, string>>;
+    };
 
 export interface FederationOptions {
   /** Upstream origin for root-relative remote entries during development and build --proxy-remotes. */

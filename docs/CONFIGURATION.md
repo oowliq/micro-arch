@@ -77,6 +77,74 @@ export default defineConfig({ preset: product, app: { name: "catalog" } });
 Callback-поля сборки, например `rsbuild.configure`, заменяются последним заданным
 callback. Chef не составляет цепочку обработчиков автоматически.
 
+## Атрибуты фронтов и бэкендов
+
+Необязательный `attributes` — словарь `ключ: строковое значение` у `app`,
+объектов `federation.remotes` и элементов `backends`. Chef сохраняет атрибуты
+для трансформеров и плагинов; смысл ключей определяет их потребитель.
+
+```ts
+export default defineConfig({
+  app: {
+    scope: "demo",
+    name: "shell",
+    attributes: { team: "catalog" },
+  },
+  federation: {
+    remotes: [
+      {
+        name: "@demo/widgets",
+        entry: "/demo-widgets/mf-manifest.json",
+        attributes: { service: "widgets", region: "eu" },
+      },
+    ],
+  },
+  backends: [
+    {
+      from: "/api",
+      to: "http://localhost:8080",
+      attributes: { service: "catalog-api", region: "eu" },
+    },
+  ],
+});
+```
+
+Ключи и значения — строки, включая пустые; пробелы сохраняются.
+Числа, boolean, null, массивы и вложенные объекты не допускаются и не приводятся
+к строкам. Для remote с атрибутами используется объект с обязательными `name`
+и `entry`; строковая форма без атрибутов сохраняется.
+
+Пресет может задавать атрибуты. Явный `app.attributes` заменяет родительский
+словарь целиком, `{}` очищает его, отсутствие поля или `undefined` сохраняет
+унаследованный словарь. Массивы `backends` и `federation.remotes` по-прежнему
+заменяются целиком вместе с атрибутами их элементов.
+
+`configTransformers` получают атрибуты до итогового разрешения конфигурации.
+Например, трансформер может вычислять адрес по имени сервиса:
+
+```ts
+const resolveServices: ChefConfigTransformer = (config) => ({
+  ...config,
+  backends: config.backends?.map((backend) => {
+    const service = backend.attributes?.service;
+
+    return service ? { ...backend, to: `http://${service}:8080` } : backend;
+  }),
+});
+```
+
+Тип `ChefConfigTransformer` импортируется из `@micro-chef/cli`.
+В обработчике команды с `CommandContext<ResolvedChefConfig>` атрибуты доступны
+через `context.config.app.attributes`, `context.config.backends[i].attributes`
+и объектные элементы `context.config.federation.remotes` (при включённой
+federation). Итоговые словари заморожены; для изменения настроек используется
+ранний трансформер. В `rsbuild.configure` доступен `context.config.app.attributes`
+и атрибуты бэкендов.
+
+Атрибуты сами по себе не меняют маршрутизацию, заголовки или параметры MF,
+не добавляются автоматически в клиентский bundle или MF manifest.
+Атрибуты бэкендов сохраняются в серверном снимке сборки вместе с маршрутами.
+
 ## Порядок выполнения
 
 1. Chef загружает локальные env, `chef.env.ts`, затем конфиг и вызывает его factory.

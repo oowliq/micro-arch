@@ -18,7 +18,12 @@ export interface BuildConfig {
   security?: SecurityOptions;
   basePath: string;
   backends?: readonly BackendProxy[];
-  app: { scope: string; name: string; entry: string };
+  app: {
+    scope: string;
+    name: string;
+    entry: string;
+    attributes?: Readonly<Record<string, string>>;
+  };
   server: ServerConfiguration;
   output: { dir: string; assetPrefix: string };
   rsbuild: RsbuildOptions;

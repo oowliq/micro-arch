@@ -8,6 +8,8 @@ import type { ChefPlugin } from "@micro-chef/core";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 import type { ChefConfigTransformer } from "./types";
 
+const attributesSchema = z.record(z.string(), z.string());
+
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, {
   error: "Значение не должно быть пустым или состоять из пробелов",
 });
@@ -101,7 +103,11 @@ const remotesSchema = z
   .array(
     z.union([
       remoteNameSchema,
-      z.strictObject({ name: remoteNameSchema, entry: remoteEntrySchema }),
+      z.strictObject({
+        name: remoteNameSchema,
+        entry: remoteEntrySchema,
+        attributes: attributesSchema.optional(),
+      }),
     ]),
   )
   .refine(
@@ -191,6 +197,7 @@ export const chefConfigSchema = z.strictObject({
     scope: identitySegmentSchema,
     name: identitySegmentSchema,
     entry: nonEmptyString.default("./src/index.ts"),
+    attributes: attributesSchema.optional(),
   }),
   server: z
     .strictObject({
@@ -224,10 +231,17 @@ export const chefConfigValuesSchema = z.strictObject({
       scope: z.string().optional(),
       name: z.string().optional(),
       entry: z.string().optional(),
+      attributes: attributesSchema.optional(),
     })
     .optional(),
   backends: z
-    .array(z.strictObject({ from: z.string(), to: z.string() }))
+    .array(
+      z.strictObject({
+        from: z.string(),
+        to: z.string(),
+        attributes: attributesSchema.optional(),
+      }),
+    )
     .optional(),
   server: z
     .strictObject({
@@ -254,7 +268,11 @@ export const chefConfigValuesSchema = z.strictObject({
           .array(
             z.union([
               z.string(),
-              z.strictObject({ name: z.string(), entry: z.string() }),
+              z.strictObject({
+                name: z.string(),
+                entry: z.string(),
+                attributes: attributesSchema.optional(),
+              }),
             ]),
           )
           .optional(),

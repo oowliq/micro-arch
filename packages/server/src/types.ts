@@ -5,6 +5,7 @@ import type { Logger } from "@micro-chef/core";
 export interface BackendProxy {
   readonly from: string;
   readonly to: string;
+  readonly attributes?: Readonly<Record<string, string>>;
 }
 
 /** Read-only remote assets; upstream is the absolute manifest URL. */

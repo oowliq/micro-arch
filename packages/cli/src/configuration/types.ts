@@ -17,7 +17,12 @@ export interface ChefConfigValues {
   security?: SecurityOptions;
   basePath?: string;
   backends?: readonly BackendProxy[];
-  app?: { scope?: string; name?: string; entry?: string };
+  app?: {
+    scope?: string;
+    name?: string;
+    entry?: string;
+    attributes?: Record<string, string>;
+  };
   server?: ServerOptions;
   output?: { dir?: string; assetPrefix?: string };
   federation?: FederationOptions | false;
@@ -59,7 +64,12 @@ export interface ResolvedChefConfig {
   security: Readonly<SecurityOptions>;
   basePath: string;
   backends: readonly BackendProxy[];
-  app: Readonly<{ scope: string; name: string; entry: string }>;
+  app: Readonly<{
+    scope: string;
+    name: string;
+    entry: string;
+    attributes?: Readonly<Record<string, string>>;
+  }>;
   server: Readonly<ServerConfiguration>;
   output: Readonly<{ dir: string; assetPrefix: string }>;
   federation: FederationOptions | false;

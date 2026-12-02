@@ -43,3 +43,50 @@ const invalidEnvLoader: import("../src/index").EnvLoader = async () => ({
   PORT: 3000,
 });
 void invalidEnvLoader;
+
+const attributedConfig: import("../src/index").ChefConfig = {
+  app: { scope: "test", name: "typed", attributes: { team: "catalog" } },
+  backends: [
+    {
+      from: "/api",
+      to: "http://localhost:8080",
+      attributes: { service: "catalog" },
+    },
+  ],
+  federation: {
+    remotes: [
+      {
+        name: "@test/widgets",
+        entry: "/widgets/mf-manifest.json",
+        attributes: { region: "eu" },
+      },
+    ],
+  },
+};
+void attributedConfig;
+
+const invalidAttributes: import("../src/index").ChefConfig = {
+  app: {
+    // @ts-expect-error App attribute values must be strings.
+    attributes: { enabled: true },
+  },
+  backends: [
+    {
+      from: "/api",
+      to: "http://localhost:8080",
+      // @ts-expect-error Backend attribute values must be strings.
+      attributes: { port: 8080 },
+    },
+  ],
+  federation: {
+    remotes: [
+      {
+        name: "@test/widgets",
+        entry: "/widgets/mf-manifest.json",
+        // @ts-expect-error Remote attribute values must be strings.
+        attributes: { labels: ["catalog"] },
+      },
+    ],
+  },
+};
+void invalidAttributes;

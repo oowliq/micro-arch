@@ -1,5 +1,9 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-02: строковые `attributes` у приложения, federation remotes
+> и backend-прокси доступны трансформерам и плагинам. См.
+> [контракт атрибутов](2026-12-02-attributes-design.md).
+
 > Расширение 2026-12-02: `--target standalone|kubernetes` выбирает назначение
 > независимо от mode; трансформеры вычисляют backend-адреса при build.
 > См. [контракт target](2026-12-02-build-target-design.md).
