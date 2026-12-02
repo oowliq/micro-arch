@@ -47,6 +47,29 @@ runtime-секреты читайте из process.env внутри сервер
 `server.options`. Для типизации используйте `@micro-chef/cli/server`;
 основной `@micro-chef/cli` предназначен для build-конфигурации.
 
+## Статические файлы public
+
+Положите статические файлы в `public/` в root проекта. Дополнительная
+конфигурация не требуется: стандартный backend использует `server.publicDir`
+Rsbuild. Имена и содержимое файлов сохраняются, вложенные каталоги тоже.
+
+Для `public/images/logo.svg`:
+
+| basePath        | URL в dev, preview и production | Файл после build       |
+| --------------- | ------------------------------- | ---------------------- |
+| `""`            | `/images/logo.svg`              | `dist/images/logo.svg` |
+| `"/demo/shell"` | `/demo/shell/images/logo.svg`   | `dist/images/logo.svg` |
+
+`chef dev` читает файлы из `public/`; изменения доступны при следующем запросе.
+`chef build` копирует содержимое в `output.dir` (по умолчанию `dist`), без
+промежуточного каталога `public`. `chef preview` и standalone-сервер используют
+эту копию: исходная папка `public/` при запуске готовой сборки не нужна.
+Для обновления файлов production нужна повторная сборка.
+
+Каталог `server/` в сборке зарезервирован для серверного кода; production
+не раздаёт его и файлы с сегментами пути, начинающимися с точки.
+В `public/` размещайте только файлы, предназначенные для публикации.
+
 ## Серверный Chef-плагин
 
 По умолчанию CLI регистрирует `createElysiaPlugin()` (`id: "chef:elysia"`, `apiVersion: 1`). Плагин синхронно добавляет провайдер в `serverProviderPoint` из `@micro-chef/server`. Elysia и серверные handlers импортируются лениво. Help/version и сторонние команды не загружают серверный модуль.

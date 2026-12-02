@@ -2,6 +2,25 @@
 
 Обновлено: 2026-12-02. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
+## Статические файлы public
+
+Проверена существующая поддержка `public/` стандартным backend Rsbuild:
+dev раздаёт файлы и читает их изменения, build копирует содержимое в output,
+preview и standalone Elysia обслуживают копию без исходной папки.
+Runtime-изменения не потребовались. Контракт описан в README и SERVER.md.
+
+Добавлены HTTP-интеграции для корня и basePath `/demo/shell`: вложенные файлы,
+обновление в dev, содержимое сборки, GET/HEAD, MIME и 404 в preview.
+Существующий тест переноса production-артефакта дополнен файлом из public.
+Проведены code-simplifier, финальный craftsmanship review и проверка diff.
+
+`pnpm check` прошёл на macOS arm64 / Bun 1.4.5: 22/22 задач (18 из кеша),
+67 integration/compat tests, 11 Chromium scenarios, проверка 6 tarballs,
+format/lint, build/typecheck и unit. HTTP-проверки выполнены вне sandbox;
+Bun запущен из установленного pnpm-пакета, поскольку отсутствовал в PATH.
+Windows CI не запускался. Прежняя правка STATUS о Bun lint сохранена.
+Коммит/push не выполнялись.
+
 ## Target назначения сборки
 
 Добавлен глобальный `--target standalone|kubernetes`, по умолчанию standalone.

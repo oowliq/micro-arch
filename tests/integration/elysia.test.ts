@@ -143,6 +143,8 @@ test("production artifact runs after relocation without project files and reads 
   const destination = join(project.root, "relocated");
 
   try {
+    await mkdir(join(project.root, "public"));
+    await writeFile(join(project.root, "public/message.txt"), "public asset");
     await writeFile(
       join(project.root, "message.ts"),
       'export const message = "closure";',
@@ -160,6 +162,7 @@ test("production artifact runs after relocation without project files and reads 
     await rm(join(project.root, "chef.config.ts"));
     await rm(join(project.root, "message.ts"));
     await rm(join(project.root, "chef.server.config.ts"));
+    await rm(join(project.root, "public"), { recursive: true });
     const child = Bun.spawn(
       [
         process.execPath,
@@ -192,6 +195,11 @@ test("production artifact runs after relocation without project files and reads 
       expect((await fetch("http://127.0.0.1:31986/test/elysia/")).status).toBe(
         200,
       );
+      expect(
+        await (
+          await fetch("http://127.0.0.1:31986/test/elysia/message.txt")
+        ).text(),
+      ).toBe("public asset");
     } finally {
       await stop(handle);
     }
