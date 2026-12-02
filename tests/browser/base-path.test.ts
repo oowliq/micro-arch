@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fixture, ready, start, stop } from "../integration/support";
 
 for (const mode of ["dev", "preview"] as const) {
-  for (const basePath of ["", "/nvbo/layout"]) {
+  for (const basePath of ["", "/demo/shell"]) {
     test(`assets load on slashless and nested routes: ${basePath || "root"} (${mode})`, async () => {
       const project = await fixture(
         `export default {app:{scope:"test",name:"base"},${basePath ? `basePath:${JSON.stringify(basePath)},` : ""}federation:false,server:{host:"127.0.0.1",port:31995}};`,
@@ -46,7 +46,7 @@ for (const mode of ["dev", "preview"] as const) {
 
         for (const route of [
           basePath || "/",
-          `${basePath}/nvbo/layout`,
+          `${basePath}/demo/shell`,
           `${basePath}/orders/42`,
           `${basePath}/orders/42/`,
         ]) {

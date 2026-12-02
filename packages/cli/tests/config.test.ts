@@ -133,7 +133,7 @@ test("scoped remotes accept names and explicit entries with a scoped asset base"
       app: { scope: "admin", name: "mfe" },
       federation: {
         remotes: [
-          "@admin/contracts",
+          "@admin/widgets",
           { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
           {
             name: "@other/mfe",
@@ -151,7 +151,7 @@ test("scoped remotes accept names and explicit entries with a scoped asset base"
   expect(configuration.output.assetPrefix).toBe("auto");
   expect(configuration.federation).toMatchObject({
     remotes: [
-      "@admin/contracts",
+      "@admin/widgets",
       { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
       {
         name: "@other/mfe",
@@ -170,9 +170,9 @@ test("scoped remotes accept names and explicit entries with a scoped asset base"
 
 test("remote validation rejects ambiguous identities and unsafe or page-relative entries", () => {
   for (const remotes of [
-    ["contracts"],
-    ["@admin/../contracts"],
-    ["@admin/contracts", { name: "@admin/contracts", entry: "/other.json" }],
+    ["widgets"],
+    ["@admin/../widgets"],
+    ["@admin/widgets", { name: "@admin/widgets", entry: "/other.json" }],
     ...[
       "",
       "relative.json",
@@ -181,7 +181,7 @@ test("remote validation rejects ambiguous identities and unsafe or page-relative
       "https://user:secret@example.com/mf.json",
       "/bad\\path",
       "/../mf.json",
-    ].map((entry) => [{ name: "@admin/contracts", entry }]),
+    ].map((entry) => [{ name: "@admin/widgets", entry }]),
   ]) {
     expect(() =>
       validateConfig({
@@ -201,7 +201,7 @@ test("manifest entries require the JSON suffix recognized by federation runtime"
     expect(() =>
       validateConfig({
         app: { scope: "admin", name: "mfe" },
-        federation: { remotes: [{ name: "@admin/contracts", entry }] },
+        federation: { remotes: [{ name: "@admin/widgets", entry }] },
       }),
     ).toThrow(/federation.remotes/);
   }
@@ -211,7 +211,7 @@ test("manifest entries require the JSON suffix recognized by federation runtime"
       app: { scope: "admin", name: "mfe" },
       federation: {
         remotes: [
-          { name: "@admin/contracts", entry: "/custom/manifest.json?v=2" },
+          { name: "@admin/widgets", entry: "/custom/manifest.json?v=2" },
         ],
       },
     }),
@@ -226,8 +226,8 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
   for (const [input, expected] of [
     ["", ""],
     ["/", ""],
-    ["/nvbo/layout", "/nvbo/layout"],
-    ["/nvbo/layout/", "/nvbo/layout"],
+    ["/demo/shell", "/demo/shell"],
+    ["/demo/shell/", "/demo/shell"],
   ]) {
     expect(
       resolveChefConfig(

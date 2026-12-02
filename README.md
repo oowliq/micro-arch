@@ -90,7 +90,7 @@ export default defineConfig({
     devOrigin: "https://apps.example.com",
     exposes: { "./mount": "./src/mount.ts" },
     remotes: [
-      "@admin/contracts",
+      "@admin/widgets",
       { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
     ],
     shared: {},
@@ -99,9 +99,9 @@ export default defineConfig({
 ```
 
 - `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
-- `remotes: ["@admin/contracts"]` в production подключает `/admin/contracts/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin/contracts"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/contracts/mount")`.
-- `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/nvbo/layout"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
-- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
+- `remotes: ["@admin/widgets"]` в production подключает `/admin/widgets/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin/widgets"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/widgets/mount")`.
+- `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/demo/shell"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
+- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/widgets/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `backends`: массив HTTP-прокси `{ from, to }` для dev, preview и standalone production. Например, `/api/users?q=1` → `http://localhost:8080/users?q=1`. Префикс `from` заменяется путём из `to`, не зависит от `basePath`; побеждает самый длинный префикс. Подробности и runtime env — [SERVER.md](docs/SERVER.md#backend-прокси).
@@ -294,7 +294,7 @@ export default defineConfig({
 для любой проектной команды, включая справку. Глобальные help/version проект
 не загружают. Явные CLI overrides имеют последний приоритет.
 
-Это позволяет хранить `https://{{SVC_LAYOUT_BFF}}/api/v1` в исходном конфиге,
+Это позволяет хранить `https://{{API_HOST}}/api/v1` в исходном конфиге,
 а получение значений и подстановку реализовать своим трансформером. Готовые backend
 URL фиксируются в серверной сборке. [Контракт и пример](docs/CONFIGURATION.md).
 

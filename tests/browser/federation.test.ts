@@ -94,10 +94,10 @@ for (const mode of ["dev", "preview"] as const) {
         server: { host: "127.0.0.1", port: 31991 },
         federation: {
           devOrigin: "http://127.0.0.1:31992",
-          remotes: ["@admin/contracts", { name: "@other/contracts", entry: "${mode === "dev" ? "http://127.0.0.1:31993" : ""}/custom/contracts/mf-manifest.json" }]
+          remotes: ["@admin/widgets", { name: "@other/widgets", entry: "${mode === "dev" ? "http://127.0.0.1:31993" : ""}/custom/widgets/mf-manifest.json" }]
         },
       };`,
-          `Promise.all([import("@admin/contracts/value"), import("@other/contracts/value")]).then(([a,b]) => {
+          `Promise.all([import("@admin/widgets/value"), import("@other/widgets/value")]).then(([a,b]) => {
         document.body.innerHTML = '<div data-testid="combined">' + a.value + ':' + b.value + '</div>';
       });`,
         ),
@@ -105,7 +105,7 @@ for (const mode of ["dev", "preview"] as const) {
       projects.push(
         await fixture(
           `export default {
-        app: { scope: "admin", name: "contracts" }, basePath: "/admin/contracts",
+        app: { scope: "admin", name: "widgets" }, basePath: "/admin/widgets",
         server: { host: "127.0.0.1", port: 31992 },
         federation: { exposes: { "./value": "./src/index.ts" } },
       };`,
@@ -115,7 +115,7 @@ for (const mode of ["dev", "preview"] as const) {
       projects.push(
         await fixture(
           `export default {
-        app: { scope: "other", name: "contracts" }, basePath: "/custom/contracts",
+        app: { scope: "other", name: "widgets" }, basePath: "/custom/widgets",
         server: { host: "127.0.0.1", port: 31993 },
         federation: { exposes: { "./value": "./src/index.ts" } },
       };`,
@@ -136,7 +136,7 @@ for (const mode of ["dev", "preview"] as const) {
         await ready(
           31991 + index,
           process,
-          ["/admin/mfe/", "/admin/contracts/", "/custom/contracts/"][index],
+          ["/admin/mfe/", "/admin/widgets/", "/custom/widgets/"][index],
         );
       }
 
@@ -150,9 +150,9 @@ for (const mode of ["dev", "preview"] as const) {
             url.pathname.startsWith("/admin/mfe/") ||
             url.pathname.startsWith("/__chef/remotes/")
               ? 31991
-              : url.pathname.startsWith("/admin/contracts/")
+              : url.pathname.startsWith("/admin/widgets/")
                 ? 31992
-                : url.pathname.startsWith("/custom/contracts/")
+                : url.pathname.startsWith("/custom/widgets/")
                   ? 31993
                   : undefined;
 
@@ -201,11 +201,8 @@ for (const mode of ["dev", "preview"] as const) {
       );
 
       for (const path of mode === "dev"
-        ? [
-            "/__chef/remotes/admin/contracts/",
-            "/__chef/remotes/other/contracts/",
-          ]
-        : ["/admin/contracts/", "/custom/contracts/"]) {
+        ? ["/__chef/remotes/admin/widgets/", "/__chef/remotes/other/widgets/"]
+        : ["/admin/widgets/", "/custom/widgets/"]) {
         expect(requests).toContain(`${origin}${path}mf-manifest.json`);
         expect(
           requests.some(

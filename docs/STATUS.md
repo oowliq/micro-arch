@@ -17,6 +17,21 @@ build/typecheck, unit/integration, 11 Chromium scenarios и 6 tarballs.
 Windows CI не запускался. Прежние незакоммиченные правки сохранены;
 коммит/push не выполнялись.
 
+## Нейтральные примеры и тестовые данные
+
+Удалены привязки примеров к предметной области конкретного рабочего проекта.
+Префикс приложения заменён на `/demo/shell`, демонстрационный remote — на
+`widgets`, шаблон backend-хоста — на `API_HOST`. Обновлены README, серверная
+документация, конфигурационные примеры, дизайны, план и тестовые данные.
+В AGENTS.md закреплено использование нейтральных названий. Runtime-логика
+не менялась; проверены согласованность путей, импортов и ожидаемых запросов.
+
+На macOS arm64 прошли format/lint/typecheck, сборка пакетов (5 из 6 задач
+из кеша), 14 config tests и 8 Chromium scenarios для basePath и federation.
+Браузерные тесты запущены вне sandbox для доступа к локальным портам.
+Сохраняются две прежние lint info. Полный `pnpm check` и Windows CI
+в этой задаче не запускались. Коммит/push не выполнялись.
+
 ## Исправления архитектурного аудита
 
 Три сабагента реализовали независимые исправления и перекрёстно проверили
@@ -395,11 +410,11 @@ Host/remote используют async bootstrap и TSX. Host через lazy/Su
 
 ## Корневой basePath и HTML assets
 
-По запросу пользователя приложение по умолчанию размещается в корне: верхнеуровневый basePath имеет значение "". Префикс задаётся явно, например basePath: "/nvbo/layout", и не выводится из app.scope/name. Входной trailing slash нормализуется; URL точного mount и вложенные SPA-маршруты доступны без принудительного редиректа со слешем. Примеры host/remote используют корень разных origin. Соглашение remotes по имени /scope/name/mf-manifest.json сохранено: для него remote явно задаёт basePath; для remote в корне указывается полный entry.
+По запросу пользователя приложение по умолчанию размещается в корне: верхнеуровневый basePath имеет значение "". Префикс задаётся явно, например basePath: "/demo/shell", и не выводится из app.scope/name. Входной trailing slash нормализуется; URL точного mount и вложенные SPA-маршруты доступны без принудительного редиректа со слешем. Примеры host/remote используют корень разных origin. Соглашение remotes по имени /scope/name/mf-manifest.json сохранено: для него remote явно задаёт basePath; для remote в корне указывается полный entry.
 
 Причина исходных JS 404: auto assetPrefix оставлял в HTML относительные пути, которые браузер вычислял от URL страницы. CLI задаёт отдельный HTML publicPath от итогового server.base, сохраняя auto для runtime чанков и origin federation. Явные CDN assetPrefix и пользовательский HTML publicPath сохраняются. Production static проверяет границу префикса, обслуживает mount без slash и SPA-навигацию с вложенным trailing slash.
 
-Проверено на macOS arm64: регрессионные config/root browser tests падали до исправления. Новый browser набор проверяет root и /nvbo/layout в dev/preview, отсутствие изменения URL, JS/CSS/dynamic import, соседний префикс и production 404 для missing JS. Существующие cross-origin и same-origin federation и React Fast Refresh проходят. Дополнительная интеграция проверяет native server.base, CDN и HTML override реальной сборкой. Windows CI не запускался. Сквозной remote HMR не заявляется.
+Проверено на macOS arm64: регрессионные config/root browser tests падали до исправления. Новый browser набор проверяет root и /demo/shell в dev/preview, отсутствие изменения URL, JS/CSS/dynamic import, соседний префикс и production 404 для missing JS. Существующие cross-origin и same-origin federation и React Fast Refresh проходят. Дополнительная интеграция проверяет native server.base, CDN и HTML override реальной сборкой. Windows CI не запускался. Сквозной remote HMR не заявляется.
 
 Заключительный pnpm check прошёл: 18/18 задач, 64 unit/compatibility/integration tests, 10 Chromium scenarios, format/lint/typecheck, сборка и проверка пяти tarballs. Коммит и push этой работы не выполнялись.
 

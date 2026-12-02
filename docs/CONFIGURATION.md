@@ -28,7 +28,7 @@ const company = definePreset({
 export default defineConfig({
   presets: [createDefaultPreset(), company],
   app: { name: "catalog" },
-  backends: [{ from: "/api/layout", to: "https://{{SVC_LAYOUT_BFF}}/api/v1" }],
+  backends: [{ from: "/api/catalog", to: "https://{{API_HOST}}/api/v1" }],
 });
 ```
 

@@ -75,7 +75,7 @@ export default defineConfig({
   output: { dir: "dist", assetPrefix: "auto" },
   federation: {
     exposes: { "./mount": "./src/mount.ts" },
-    remotes: ["@admin/contracts"],
+    remotes: ["@admin/widgets"],
     shared: {},
   },
   plugins: [diagnostics({ verbose: true })],
