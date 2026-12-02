@@ -304,6 +304,9 @@ importers:
       '@micro-chef/plugin-rsbuild':
         specifier: workspace:*
         version: link:../plugin-rsbuild
+      '@micro-chef/server':
+        specifier: workspace:*
+        version: link:../server
       '@module-federation/dts-plugin':
         specifier: 2.9.4
         version: 2.9.4(typescript@7.0.2)

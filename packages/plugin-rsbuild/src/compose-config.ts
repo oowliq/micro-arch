@@ -3,6 +3,7 @@ import { configureHtmlAssets } from "./html-assets";
 import { createMappedConfig } from "./mapped-config";
 import type { RsbuildPlugin } from "@rsbuild/core";
 import { ChefError } from "@micro-chef/core";
+import type { ResourceProxy } from "@micro-chef/server";
 import type { RsbuildConfig, BuildContext, NativeValidator } from "./config";
 import { rsbuildConfigPoint } from "./extension";
 import { validateOutputRoot } from "./output";
@@ -29,11 +30,18 @@ export async function prepareConfig(context: BuildContext) {
   const { extensions, overrides, ...publicContext } = context;
   const protectedPlugins: RsbuildPlugin[] = [];
   const nativeValidators: NativeValidator[] = [];
+  const resourceProxies: ResourceProxy[] = [];
   let config = await createMappedConfig(context);
   const mode = config.mode;
 
   config = await extensions.apply(rsbuildConfigPoint, config, {
     ...publicContext,
+    proxyRemotes:
+      context.command === "build" && overrides["proxy-remotes"] === true,
+
+    addResourceProxy(proxy) {
+      resourceProxies.push({ ...proxy });
+    },
 
     protectPlugin(plugin, validateNative) {
       protectedPlugins.push(Object.freeze(plugin));
@@ -100,7 +108,7 @@ export async function prepareConfig(context: BuildContext) {
   configureHtmlAssets(config, context.command);
   const cspHeader = configureCsp(config, context);
 
-  return { config, nativeValidators, cspHeader };
+  return { config, nativeValidators, cspHeader, resourceProxies };
 }
 
 export async function composeConfig(

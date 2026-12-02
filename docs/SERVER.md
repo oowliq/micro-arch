@@ -130,11 +130,11 @@ export default defineConfig({
 
 `@micro-chef/server` использует Core, Zod и стандартные типы Node HTTP. Общая `backendsSchema` принадлежит серверному пакету: CLI включает её в полную схему `ChefConfig`, а standalone проверяет runtime-конфигурацию через `normalizeBackends`. Core по-прежнему не знает про серверы. Контракт:
 
-| Метод провайдера  | Вход и ответственность                                                                                                                                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build(input)`    | После frontend-сборки получает `root`, `configFile`, фактический `outputDirectory` и `settings`: base, host/port, mode, CORS origins, headers, silent, готовые backends и options. Создаёт собственный production-артефакт. |
-| `startDev(input)` | Получает `root`, resolved `server`, контекст command/mode/logger, `backends`, `websocketPath` и `bridge` (middleware, подключение WebSocket, afterListen). Возвращает `ServerHandle`.                                       |
-| `preview(input)`  | Получает `outputDirectory`, `signal` и явные host/port overrides с logger/command. Запускает свой готовый артефакт без компилятора; перед запуском проверяет отмену после асинхронных загрузок.                             |
+| Метод провайдера  | Вход и ответственность                                                                                                                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build(input)`    | После frontend-сборки получает `root`, `configFile`, фактический `outputDirectory` и `settings`: base, host/port, mode, CORS origins, headers, silent, готовые backends, resourceProxies и options. Создаёт собственный production-артефакт. |
+| `startDev(input)` | Получает `root`, resolved `server`, контекст command/mode/logger, `backends`, `websocketPath` и `bridge` (middleware, подключение WebSocket, afterListen). Возвращает `ServerHandle`.                                                        |
+| `preview(input)`  | Получает `outputDirectory`, `signal` и явные host/port overrides с logger/command. Запускает свой готовый артефакт без компилятора; перед запуском проверяет отмену после асинхронных загрузок.                                              |
 
 `ServerHandle.close()` освобождает серверные ресурсы; необязательный `onError(listener)` возвращает функцию отписки для ошибок после запуска. При неуспешном startup провайдер сам освобождает частично созданные ресурсы. При успешном startup командный lifecycle закрывает провайдер перед компилятором и снимает подписки. Провайдер не владеет сигналами процесса и не вызывает `process.exit` в dev/preview. Тяжёлые импорты располагаются внутри методов, а не в setup или верхнем уровне локального модуля.
 
@@ -249,3 +249,26 @@ Rsbuild передаёт вычисленный `csp?: CspHeader` в `ServerDeve
 эту политику после пользовательского configure и загрузки его плагинов.
 Обычные `headers` по-прежнему доступны альтернативным серверным провайдерам;
 для покрытия собственных маршрутов им нужно обработать поле `csp`.
+
+## Прокси ресурсов микрофронтов в сборке
+
+`chef build --proxy-remotes` сохраняет в серверном артефакте маршруты
+`/__chef/remotes/scope-name/`. Для каждого remote источник определяется как
+в dev: абсолютный entry или относительный entry на `federation.devOrigin`.
+Preview и standalone используют снимок build; изменение конфигурации или env
+при запуске не заменяет upstream. Без флага маршруты не добавляются.
+
+Прокси обрабатывает GET/HEAD перед backends и static/SPA fallback;
+явные маршруты из chef.server.config.ts сохраняют приоритет. Cookies и
+Authorization приложения не отправляются upstream, Set-Cookie не возвращается
+браузеру. Query, статусы и исходное кодирование ресурсов сохраняются.
+Redirect даёт 502, недоступный upstream — 502, таймаут до ответа — 504.
+Manifest не переписывается: явные publicPath/getPublicPath могут вести на CDN.
+
+Rsbuild contributor получает `proxyRemotes` и `addResourceProxy(mapping)`.
+MF регистрирует сериализуемые `{ name, prefix, upstream }`, где upstream — полный
+URL manifest. Сторонний ServerProvider получает `settings.resourceProxies`
+и должен обслуживать их в своём артефакте. Можно использовать
+`createResourceProxyHandler` из @micro-chef/server; Elysia подключает его
+автоматически. Core не зависит от этих типов. Один статический хостинг
+не исполняет серверный артефакт и сам прокси не создаёт.

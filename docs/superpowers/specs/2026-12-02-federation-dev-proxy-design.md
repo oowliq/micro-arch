@@ -43,8 +43,9 @@ federation: {
   Явный typesOrigin сохраняет приоритет для относительных entry; иначе
   используется devOrigin. `chef types` и build сохраняют прежний контракт
   typesOrigin. Политика автоматического отключения типов не меняется.
-- Build/preview сохраняют исходные entry. Dev-прокси не записывается
-  в standalone production и не меняет backends.
+- Обычный build сохраняет исходные entry. Расширение `build --proxy-remotes`
+  записывает маршруты в standalone production; preview читает их из сборки.
+  Backends не меняются. См. [контракт build-прокси](2026-12-02-build-remote-proxy-design.md).
 
 ## Подходы
 
@@ -93,7 +94,7 @@ Set-Cookie upstream не применяется к локальному origin. 
 через общий origin, абсолютный entry на другом сервере, два remote из корня
 разных серверов, CSS и динамический JS. Все запросы ресурсов этих remote должны
 идти через origin host. Дополнительно: получение типов, basePath host/remote,
-query, ошибки upstream, отсутствие dev-путей в production, сохранение host HMR.
+query, ошибки upstream, отсутствие proxy-путей в production без флага, сохранение host HMR.
 
 После реализации — отдельное упрощение, craftsmanship/diff review и pnpm check.
 Windows считается проверенной только после Windows CI.

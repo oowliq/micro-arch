@@ -21,7 +21,13 @@ export function createRsbuildPlugin() {
         {
           name: "build",
           description: "Собрать проект для production",
-          options: output,
+          options: {
+            ...output,
+            "proxy-remotes": {
+              type: "boolean" as const,
+              description: "Добавить в сборку прокси микрофронтов как в dev",
+            },
+          },
           load: () => import("./commands/build"),
         },
         {

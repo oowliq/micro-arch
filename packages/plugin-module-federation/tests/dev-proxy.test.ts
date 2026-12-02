@@ -1,22 +1,22 @@
 import { expect, test } from "bun:test";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { resolveDevelopmentRemotes } from "../src/remotes";
+import { resolveProxiedRemotes } from "../src/remotes";
 import { createFederationProxy } from "../src/dev-proxy";
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 
 test("development remotes reject names that produce the same proxy path", () => {
   expect(() =>
-    resolveDevelopmentRemotes({
+    resolveProxiedRemotes({
       devOrigin: "https://common.example",
       remotes: ["@test-tools/catalog", "@test/tools-catalog"],
     }),
-  ).toThrow(/путь dev-прокси/);
+  ).toThrow(/путь прокси/);
 });
 
 test("development remotes use the common origin unless entry is absolute", () => {
-  const remotes = resolveDevelopmentRemotes({
+  const remotes = resolveProxiedRemotes({
     devOrigin: "https://common.example",
     remotes: [
       "@test/catalog",
@@ -24,7 +24,7 @@ test("development remotes use the common origin unless entry is absolute", () =>
       { name: "@test/local", entry: "http://localhost:3002/mf-manifest.json" },
     ],
   });
-  expect(remotes.map((remote) => remote.upstream.href)).toEqual([
+  expect(remotes.map((remote) => remote.upstream)).toEqual([
     "https://common.example/test-catalog/mf-manifest.json",
     "https://common.example/custom/manifest.json?v=2",
     "http://localhost:3002/mf-manifest.json",
@@ -34,9 +34,9 @@ test("development remotes use the common origin unless entry is absolute", () =>
     "/__chef/remotes/test-custom/manifest.json?v=2",
     "/__chef/remotes/test-local/mf-manifest.json",
   ]);
-  expect(() =>
-    resolveDevelopmentRemotes({ remotes: ["@test/missing"] }),
-  ).toThrow(/devOrigin/);
+  expect(() => resolveProxiedRemotes({ remotes: ["@test/missing"] })).toThrow(
+    /devOrigin/,
+  );
 });
 
 test("proxy serves configured remote resources without restricting manifest public paths", async () => {
@@ -130,7 +130,7 @@ test("proxy serves configured remote resources without restricting manifest publ
     },
   });
   const origin = `http://127.0.0.1:${upstream.port}`;
-  const remotes = resolveDevelopmentRemotes({
+  const remotes = resolveProxiedRemotes({
     remotes: [
       { name: "@test/remote", entry: `${origin}/nested/manifest.json` },
       { name: "@test/custom", entry: `${origin}/custom.json` },

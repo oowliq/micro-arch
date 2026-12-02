@@ -6,7 +6,7 @@ import {
 import {
   federationContainerName,
   resolveFederationRemotes,
-  resolveDevelopmentRemotes,
+  resolveProxiedRemotes,
 } from "./remotes";
 import type { FederationOptions } from "./config";
 
@@ -43,10 +43,16 @@ export function createFederationPlugin(
         const { automaticTypesDisabled, consumeRemoteTypes } =
           await import("./types");
         const typesDisabled = automaticTypesDisabled();
-        const developmentRemotes =
-          ctx.command === "dev"
-            ? resolveDevelopmentRemotes(options)
+        const proxiedRemotes =
+          ctx.command === "dev" || ctx.proxyRemotes
+            ? resolveProxiedRemotes(options)
             : undefined;
+
+        if (ctx.proxyRemotes) {
+          for (const { name, prefix, upstream } of proxiedRemotes ?? []) {
+            ctx.addResourceProxy({ name, prefix, upstream });
+          }
+        }
 
         if (
           ctx.command === "dev" &&
@@ -62,9 +68,7 @@ export function createFederationPlugin(
         const plugin = pluginModuleFederation({
           name: federationContainerName(applicationName),
           exposes: { ...options.exposes },
-          remotes: resolveFederationRemotes(
-            developmentRemotes ?? options.remotes,
-          ),
+          remotes: resolveFederationRemotes(proxiedRemotes ?? options.remotes),
           shared: structuredClone(options.shared ?? {}),
           manifest: true,
           dts: typesDisabled
@@ -129,7 +133,7 @@ export function createFederationPlugin(
 
         const plugins = [...(config.plugins ?? []), plugin, typeConsumer];
 
-        if (developmentRemotes?.length) {
+        if (ctx.command === "dev" && proxiedRemotes?.length) {
           const { createFederationProxy } = await import("./dev-proxy");
           const proxyPlugin: typeof plugin = {
             name: "chef:federation-dev-proxy",
@@ -148,7 +152,7 @@ export function createFederationPlugin(
                     setup: [
                       ({ server }) => {
                         server.middlewares.use(
-                          createFederationProxy(developmentRemotes, ctx.logger),
+                          createFederationProxy(proxiedRemotes, ctx.logger),
                         );
                       },
                       ...setup,

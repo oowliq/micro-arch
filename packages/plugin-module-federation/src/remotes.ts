@@ -1,5 +1,6 @@
 import { ChefError } from "@micro-chef/core";
 import type { FederationOptions, FederationRemote } from "./config";
+import type { ResourceProxy } from "@micro-chef/server";
 
 /** Script externals require a JS identifier; hex preserves every identity byte. */
 export function federationContainerName(name: string): string {
@@ -36,16 +37,13 @@ export function resolveFederationRemotes(
   );
 }
 
-export interface DevelopmentRemote {
-  name: string;
+export interface ProxiedRemote extends ResourceProxy {
   entry: string;
-  upstream: URL;
-  prefix: string;
 }
 
-export function resolveDevelopmentRemotes(
+export function resolveProxiedRemotes(
   options: FederationOptions,
-): DevelopmentRemote[] {
+): ProxiedRemote[] {
   const prefixes = new Set<string>();
 
   return (options.remotes ?? []).map((remote) => {
@@ -53,7 +51,7 @@ export function resolveDevelopmentRemotes(
 
     if (entry.startsWith("/") && !options.devOrigin) {
       throw new ChefError(
-        `Для разработки ${name} задайте federation.devOrigin или абсолютный entry`,
+        `Для прокси ${name} задайте federation.devOrigin или абсолютный entry`,
       );
     }
 
@@ -62,7 +60,7 @@ export function resolveDevelopmentRemotes(
 
     if (prefixes.has(prefix)) {
       throw new ChefError(
-        `Remote ${name} использует уже занятый путь dev-прокси ${prefix}`,
+        `Remote ${name} использует уже занятый путь прокси ${prefix}`,
       );
     }
 
@@ -74,7 +72,7 @@ export function resolveDevelopmentRemotes(
 
     return {
       name,
-      upstream,
+      upstream: upstream.href,
       prefix,
       entry: `${prefix}${filename}${upstream.search}`,
     };

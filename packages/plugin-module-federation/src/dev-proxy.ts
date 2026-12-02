@@ -1,152 +1,63 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { ChefError, type Logger } from "@micro-chef/core";
-import type { DevelopmentRemote } from "./remotes";
-
-function copyResponseHeaders(
-  upstream: Response,
-  response: ServerResponse,
-): void {
-  const omitted = new Set([
-    "connection",
-    "keep-alive",
-    "proxy-authenticate",
-    "proxy-authorization",
-    "te",
-    "trailer",
-    "transfer-encoding",
-    "upgrade",
-    "set-cookie",
-    ...(upstream.headers.get("connection") ?? "")
-      .toLowerCase()
-      .split(",")
-      .map((name) => name.trim()),
-  ]);
-
-  upstream.headers.forEach((value, name) => {
-    if (!omitted.has(name)) {
-      response.setHeader(name, value);
-    }
-  });
-}
-
-async function forwardResource(
-  request: IncomingMessage,
-  response: ServerResponse,
-  remote: DevelopmentRemote,
-  suffix: string,
-  search: string,
-  logger: Logger,
-): Promise<void> {
-  const cancelled = new AbortController();
-  const timeout = AbortSignal.timeout(30_000);
-  const signal = AbortSignal.any([cancelled.signal, timeout]);
-  const cancel = () => cancelled.abort();
-
-  response.once("close", cancel);
-
-  try {
-    const target = new URL(".", remote.upstream);
-
-    target.pathname += suffix;
-    target.search = search;
-
-    const upstream = await fetch(target, {
-      method: request.method,
-      redirect: "manual",
-      decompress: false,
-      signal,
-    });
-
-    if ([301, 302, 303, 307, 308].includes(upstream.status)) {
-      await upstream.body?.cancel();
-      throw new ChefError(
-        "Dev-прокси не поддерживает redirect; укажите конечный entry и пути ресурсов",
-      );
-    }
-
-    response.statusCode = upstream.status;
-    copyResponseHeaders(upstream, response);
-
-    if (request.method === "HEAD") {
-      await upstream.body?.cancel();
-      response.end();
-    } else if (upstream.body) {
-      await pipeline(Readable.from(upstream.body), response, { signal });
-    } else {
-      response.end();
-    }
-  } catch (error) {
-    if (cancelled.signal.aborted) {
-      return;
-    }
-
-    let message = timeout.aborted
-      ? "Превышено время ожидания remote"
-      : "Не удалось получить ресурс remote";
-
-    if (error instanceof ChefError) {
-      message = error.message;
-    }
-
-    logger.error(`${remote.name}: ${message}`);
-
-    if (response.headersSent) {
-      response.destroy();
-    } else {
-      response.statusCode = timeout.aborted ? 504 : 502;
-      response.end(`${remote.name}: ${message}`);
-    }
-  } finally {
-    response.off("close", cancel);
-  }
-}
+import type { Logger } from "@micro-chef/core";
+import {
+  createResourceProxyHandler,
+  type ResourceProxy,
+} from "@micro-chef/server";
 
 export function createFederationProxy(
-  remotes: readonly DevelopmentRemote[],
+  remotes: readonly ResourceProxy[],
   logger: Logger,
 ) {
+  const proxy = createResourceProxyHandler(remotes, logger);
+
   return (
     request: IncomingMessage,
     response: ServerResponse,
     next: () => void,
   ): void => {
-    const url = new URL(request.url ?? "/", "http://chef.invalid");
-    const remote = remotes.find(({ prefix }) =>
-      url.pathname.startsWith(prefix),
-    );
+    const cancelled = new AbortController();
+    const cancel = () => cancelled.abort();
 
-    if (!remote) {
-      next();
-      return;
-    }
+    response.once("close", cancel);
 
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      response.statusCode = 405;
-      response.setHeader("allow", "GET, HEAD");
-      response.end("Прокси микрофронтов поддерживает только GET и HEAD");
-      return;
-    }
+    const forward = async () => {
+      try {
+        const upstream = await proxy({
+          url: new URL(request.url ?? "/", "http://chef.invalid").href,
+          method: request.method ?? "GET",
+          signal: cancelled.signal,
+        });
 
-    const suffix = url.pathname.slice(remote.prefix.length);
+        if (!upstream) {
+          next();
+          return;
+        }
 
-    try {
-      if (
-        !suffix ||
-        suffix.split("/").some((segment) => {
-          const decoded = decodeURIComponent(segment);
-          return decoded === "." || decoded === ".." || /[\\/]/.test(decoded);
-        })
-      ) {
-        throw new Error("Invalid resource path");
+        response.statusCode = upstream.status;
+        upstream.headers.forEach((value, name) => {
+          response.setHeader(name, value);
+        });
+
+        if (upstream.body) {
+          await pipeline(Readable.from(upstream.body), response, {
+            signal: cancelled.signal,
+          });
+        } else {
+          response.end();
+        }
+      } catch {
+        if (!cancelled.signal.aborted) {
+          logger.error("Не удалось передать ресурс микрофронта");
+          response.destroy();
+        }
+      } finally {
+        response.off("close", cancel);
       }
-    } catch {
-      response.statusCode = 400;
-      response.end("Некорректный путь ресурса микрофронта");
-      return;
-    }
+    };
 
-    void forwardResource(request, response, remote, suffix, url.search, logger);
+    void forward();
   };
 }

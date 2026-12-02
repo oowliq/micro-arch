@@ -155,6 +155,8 @@ dev: запускает Rsbuild dev server с MF manifest и доступным�
 
 preview: обслуживает уже собранный output.dir; не запускает сборку автоматически. Отсутствующий/пустой dist — понятная ошибка. Это локальная проверка production build, не production server. Порт также фиксирован.
 
+Build также принимает `--proxy-remotes`: сохраняет прокси из federation remotes в серверной сборке, см. [контракт](2026-12-02-build-remote-proxy-design.md).
+
 Поддерживаем flags --port/--host у dev/preview; общий --mode; --out-dir у build/preview. Dev не принимает out-dir. Доступ извне и CORS не включаются глобальным wildcard. Интеграционный пример host/remote явно настраивает разрешённый origin через rsbuild.configure. Пользовательские deployment URL задаются через assetPrefix и remotes; Chef не переписывает production endpoints из локальных адресов.
 
 ## Ошибки, доверие и совместимость

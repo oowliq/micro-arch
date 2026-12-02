@@ -103,9 +103,13 @@ Rsbuild-фабрика больше не принимает Registry и mutable 
 
 `federation.devOrigin` дополняет относительные entry; абсолютные entry имеют
 приоритет. MF-плагин в dev строит отдельные browser URL и подключает потоковый
-HTTP middleware через Rsbuild server.setup. Серверный контракт и Core не меняются.
-Types используют typesOrigin, затем devOrigin только в dev. Production entries
-сохраняются. Remote с exposes собирает динамические чанки заранее: lazy compilation
+HTTP middleware через Rsbuild server.setup. `chef build --proxy-remotes`
+сохраняет такие же маршруты в ServerBuildSettings.resourceProxies; preview
+и standalone читают их из артефакта. Общий потоковый обработчик и фильтрация
+hop-by-hop headers находятся в @micro-chef/server. Core не знает о federation;
+обёртка ошибок contributor сохраняет сообщения и exitCode известных ChefError.
+Types используют typesOrigin, затем devOrigin только в dev. Без флага production
+entries сохраняются. Remote с exposes собирает динамические чанки заранее: lazy compilation
 по origin страницы иначе обращается к host. Подробности и границы —
 [контракт dev-прокси](superpowers/specs/2026-12-02-federation-dev-proxy-design.md).
 

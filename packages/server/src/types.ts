@@ -7,6 +7,13 @@ export interface BackendProxy {
   readonly to: string;
 }
 
+/** Read-only remote assets; upstream is the absolute manifest URL. */
+export interface ResourceProxy {
+  readonly name: string;
+  readonly prefix: string;
+  readonly upstream: string;
+}
+
 export interface ServerAddress {
   readonly host: string;
   readonly port: number;
@@ -57,6 +64,7 @@ export interface ServerHandle {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  readonly resourceProxies?: readonly ResourceProxy[];
   readonly csp?: CspHeader;
   readonly options?: ServerOptionsData;
   readonly backends?: readonly BackendProxy[];

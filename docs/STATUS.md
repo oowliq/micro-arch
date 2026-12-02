@@ -1,5 +1,39 @@
 # Состояние Micro Chef
 
+## Прокси микрофронтов в build
+
+Добавлен `chef build --proxy-remotes`. Он использует `federation.devOrigin`
+и абсолютные entry как в dev, подменяет browser entry на `/__chef/remotes/`
+и сохраняет маршруты в серверном артефакте. Preview и перенесённый standalone
+используют снимок сборки. Обычный build сохраняет прежние entry и не добавляет
+прокси; статическому хостингу нужен внешний сервер с соответствующими маршрутами.
+Типы по-прежнему используют typesOrigin при build.
+
+MF владеет разрешением remotes; Rsbuild передаёт `ResourceProxy[]` серверному
+провайдеру. Общий потоковый Fetch-обработчик и фильтрация hop-by-hop headers
+вынесены в @micro-chef/server; dev использует небольшой Node HTTP адаптер.
+Сохранены GET/HEAD, query, исходное кодирование, отмена и запрет redirect;
+credentials host и Set-Cookie upstream не передаются. Core не зависит от
+federation. Исправлена скрытая диагностика расширений: сообщение и exitCode
+известного ChefError сохраняются вместе с владельцем; произвольные ошибки
+не раскрываются без debug.
+
+Новые integration-тесты сначала падали из-за отсутствующего флага. Проверены
+build help, отказ при отсутствии upstream, обычный build, preview после
+изменения исходного конфига и перенос standalone без исходников. Chromium
+проверил dev и production preview: именованный, custom и абсолютный remote,
+CSS и динамические чанки без CORS, basePath host и query entry. Проверены
+изоляция credentials, сжатые ответы, пути, 304/405/502 и отмена потока.
+
+Выполнены отдельный code-simplifier, финальный craftsmanship/diff review
+и независимое ревью без замечаний. `pnpm check` прошёл на macOS arm64:
+**22/22 задач без кеша**, format/lint/build/typecheck,
+**217 unit/compatibility/integration tests**, **20 Chromium scenarios**,
+установка и проверка **6 tarballs**. Windows CI не запускался. Сохраняются
+прежнее предупреждение tsdown о TypeScript 7.0 и две lint info в elysia.test.ts.
+Существующее изменение STATUS о Bun lint сохранено. Коммит/push не выполнялись.
+Контракт: [build-прокси](superpowers/specs/2026-12-02-build-remote-proxy-design.md).
+
 ## Общая CSP в Elysia
 
 Управляемая security.csp теперь применяется к HTTP-ответам всего приложения

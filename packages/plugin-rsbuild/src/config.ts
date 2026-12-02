@@ -2,6 +2,7 @@ import type {
   BackendProxy,
   ServerConfiguration,
   SecurityOptions,
+  ResourceProxy,
 } from "@micro-chef/server";
 import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
 import type { CommandContext, ExtensionExecutor } from "@micro-chef/core";
@@ -33,5 +34,7 @@ export type { RsbuildConfig };
 export type NativeValidator = (configs: Rspack.Configuration[]) => void;
 
 export interface ContributionContext extends CommandContext<BuildConfig> {
+  readonly proxyRemotes: boolean;
+  addResourceProxy(proxy: ResourceProxy): void;
   protectPlugin(plugin: RsbuildPlugin, validateNative?: NativeValidator): void;
 }

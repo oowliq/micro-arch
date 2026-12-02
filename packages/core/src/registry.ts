@@ -34,9 +34,11 @@ export function createRegistry(
       try {
         value = (await contribution.run(value, context)) as T;
       } catch (cause) {
+        const message = `Ошибка расширения ${point.id} (плагин ${contribution.owner})`;
+
         throw new ChefError(
-          `Ошибка расширения ${point.id} (плагин ${contribution.owner})`,
-          1,
+          cause instanceof ChefError ? `${message}: ${cause.message}` : message,
+          cause instanceof ChefError ? cause.exitCode : 1,
           { cause },
         );
       }

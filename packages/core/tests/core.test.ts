@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import {
+  ChefError,
   resolvePlugins,
   createRegistry,
   createSession,
@@ -260,4 +261,22 @@ test("plugin extension execution waits for setup completion and sees later contr
   expect(await api.extensions.apply(point, 1, {})).toBe(5);
   expect(api.extensions).not.toHaveProperty("commands");
   expect(api.extensions).not.toHaveProperty("hooks");
+});
+test("extension errors retain actionable Chef diagnostics without exposing arbitrary errors", async () => {
+  for (const known of [true, false]) {
+    const registry = createRegistry();
+    const point = extensionPoint<number>("test:diagnostic");
+    registry.api("test:plugin").extensions.contribute(point, () => {
+      throw known
+        ? new ChefError("Укажите federation.devOrigin", 2)
+        : new Error("private-sentinel");
+    });
+    registry.seal();
+    await expect(registry.apply(point, 0, undefined)).rejects.toMatchObject({
+      message: known
+        ? "Ошибка расширения test:diagnostic (плагин test:plugin): Укажите federation.devOrigin"
+        : "Ошибка расширения test:diagnostic (плагин test:plugin)",
+      exitCode: known ? 2 : 1,
+    });
+  }
 });

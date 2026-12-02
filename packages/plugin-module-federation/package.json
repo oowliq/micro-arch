@@ -14,6 +14,7 @@
   "dependencies": {
     "@micro-chef/core": "workspace:*",
     "@micro-chef/plugin-rsbuild": "workspace:*",
+    "@micro-chef/server": "workspace:*",
     "@module-federation/dts-plugin": "2.9.4",
     "@module-federation/rsbuild-plugin": "2.9.4"
   },

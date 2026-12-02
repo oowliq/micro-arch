@@ -1,4 +1,6 @@
 export type * from "./types";
+export { createResourceProxyHandler } from "./resource-proxy";
+export { forwardingHeaders } from "./http-headers";
 export { serverProviderPoint, resolveServerProvider } from "./provider";
 export { waitForServer } from "./lifecycle";
 export { backendsSchema, normalizeBackends } from "./backend-config";

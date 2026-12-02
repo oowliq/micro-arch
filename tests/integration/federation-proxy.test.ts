@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fixture, ready, start, stop } from "./support";
 
@@ -51,3 +51,149 @@ test("dev proxy survives rsbuild.configure server.setup callbacks", async () => 
     upstream.stop(true);
   }
 }, 15000);
+
+test("build optionally persists remote proxies in preview and relocated standalone", async () => {
+  const requests: string[] = [];
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const url = new URL(request.url);
+      requests.push(url.pathname + url.search);
+      return Response.json({ path: url.pathname, query: url.search });
+    },
+  });
+  const project = await fixture(
+    `export default {
+    app: { scope: "test", name: "proxy-build" }, basePath: "/app",
+    server: { host: "127.0.0.1", port: 31964 },
+    federation: { devOrigin: "${upstream.url.origin}", remotes: ["@test/remote"] }
+  }`,
+    'import("@test/remote/value");',
+  );
+  const resource =
+    "http://127.0.0.1:31964/__chef/remotes/test-remote/chunk.js?v=2";
+  const verify = async () => {
+    const response = await fetch(resource);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      path: "/test-remote/chunk.js",
+      query: "?v=2",
+    });
+  };
+
+  try {
+    await writeFile(join(project.root, ".env"), "CHEF_TYPES_DISABLED=true\n");
+    const help = await start(project.root, ["build", "--help"]).result();
+    expect(help.out).toContain("--proxy-remotes");
+    const built = await start(project.root, [
+      "build",
+      "--proxy-remotes",
+    ]).result();
+    expect(built.code, built.err).toBe(0);
+    expect(requests).toEqual([]);
+    // Preview must use the build snapshot, not recompute the upstream from config.
+    await writeFile(
+      join(project.root, "chef.config.ts"),
+      `export default {
+      app: { scope: "test", name: "proxy-build" }, federation: false,
+      server: { host: "127.0.0.1", port: 31964 }
+    }`,
+    );
+    const preview = start(project.root, ["preview"]);
+    try {
+      await ready(31964, preview, "/app/");
+      await verify();
+    } finally {
+      await stop(preview);
+    }
+
+    const destination = join(project.root, "relocated");
+    await mkdir(destination);
+    await cp(join(project.root, "dist"), join(destination, "output"), {
+      recursive: true,
+    });
+    await rm(join(project.root, "chef.config.ts"));
+    await rm(join(project.root, "src"), { recursive: true });
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "--no-env-file",
+        join(destination, "output/server/index.js"),
+      ],
+      {
+        cwd: destination,
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    const out = new Response(child.stdout).text();
+    const err = new Response(child.stderr).text();
+    const standalone = {
+      p: child,
+      result: async () => ({
+        code: await child.exited,
+        out: await out,
+        err: await err,
+      }),
+    };
+    try {
+      await ready(31964, standalone, "/app/");
+      await verify();
+    } finally {
+      await stop(standalone);
+    }
+  } finally {
+    await project.close();
+    upstream.stop(true);
+  }
+}, 30000);
+
+test("ordinary build keeps original entries and proxy build requires an upstream", async () => {
+  const project = await fixture(
+    `export default {
+    app: { scope: "test", name: "proxy-default" },
+    server: { host: "127.0.0.1", port: 31964 },
+    federation: { remotes: ["@test/remote"] }
+  }`,
+    'import("@test/remote/value");',
+  );
+  try {
+    await writeFile(join(project.root, ".env"), "CHEF_TYPES_DISABLED=true\n");
+    const built = await start(project.root, ["build"]).result();
+    expect(built.code, built.err).toBe(0);
+    const preview = start(project.root, ["preview"]);
+    try {
+      await ready(31964, preview);
+      expect(
+        (
+          await fetch(
+            "http://127.0.0.1:31964/__chef/remotes/test-remote/chunk.js",
+          )
+        ).status,
+      ).toBe(404);
+      const manifest = await (
+        await fetch("http://127.0.0.1:31964/mf-manifest.json")
+      ).text();
+      expect(manifest).toContain("/test-remote/mf-manifest.json");
+      expect(manifest).not.toContain("/__chef/remotes/");
+    } finally {
+      await stop(preview);
+    }
+    const invalid = await start(project.root, [
+      "build",
+      "--proxy-remotes",
+    ]).result();
+    expect(invalid.code).not.toBe(0);
+    expect(invalid.err).toContain("devOrigin");
+    for (const command of ["dev", "preview"]) {
+      const rejected = await start(project.root, [
+        command,
+        "--proxy-remotes",
+      ]).result();
+      expect(rejected.code).toBe(2);
+    }
+  } finally {
+    await project.close();
+  }
+}, 30000);

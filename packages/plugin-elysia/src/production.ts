@@ -1,6 +1,9 @@
 import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
-import type { ProductionOverrides } from "@micro-chef/server";
+import {
+  createResourceProxyHandler,
+  type ProductionOverrides,
+} from "@micro-chef/server";
 import { createApplication } from "./application";
 import { createAssetHandler } from "./static";
 import { validateServerConfig } from "./config-loader";
@@ -27,6 +30,10 @@ export async function startProduction(
   }
 
   const proxy = createBackendHandler(metadata.backends, logger);
+  const resources = createResourceProxyHandler(
+    metadata.resourceProxies,
+    logger,
+  );
   const app = await createApplication(
     configuration,
     {
@@ -42,7 +49,7 @@ export async function startProduction(
   app.all(
     "*",
     async ({ request }: { request: Request }) =>
-      (await proxy(request)) ?? assets(request),
+      (await resources(request)) ?? (await proxy(request)) ?? assets(request),
     {
       parse: "none",
     },

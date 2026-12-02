@@ -101,7 +101,7 @@ export default defineConfig({
 - `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
 - `remotes: ["@admin/widgets"]` в production подключает `/admin-widgets/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin-widgets"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/widgets/mount")`.
 - `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/demo/shell"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
-- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin-widgets/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
+- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin-widgets/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote; `chef build --proxy-remotes` включает такой же прокси в сервере сборки. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `security.csp`: `true` включает ограничивающую CSP; объект с `directives` разрешает внешние источники по типам ресурсов. Поддерживаются пресеты и `reportOnly`; без поля CSP не добавляется. [Контракт и примеры](docs/CONFIGURATION.md#content-security-policy).
@@ -120,7 +120,7 @@ export default defineConfig({
 
 | Команда               | Назначение                                 | Опции                           |
 | --------------------- | ------------------------------------------ | ------------------------------- |
-| `chef build`          | Собрать production assets                  | `--out-dir`                     |
+| `chef build`          | Собрать production assets                  | `--out-dir`, `--proxy-remotes`  |
 | `chef dev`            | Запустить dev server                       | `--port`, `--host`              |
 | `chef preview`        | Обслуживать существующую сборку            | `--port`, `--host`, `--out-dir` |
 | `chef types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)          |
@@ -170,11 +170,24 @@ Chef отключает lazy compilation в dev, чтобы динамическ
 перезагрузкой host. Host HMR сохраняется.
 
 В dev для скачивания типов используется `typesOrigin ?? devOrigin`; абсолютный
-entry сохраняет приоритет. Build, `chef types` и preview сохраняют прежний
-контракт: build/types используют typesOrigin, browser entry при сборке не
-подменяется локальным адресом. Dev-прокси обслуживает GET/HEAD только для
+entry сохраняет приоритет. Build и `chef types` используют typesOrigin.
+Обычный build сохраняет исходные browser entry. Прокси обслуживает GET/HEAD только для
 явно объявленных remotes, без автоматического поиска транзитивных зависимостей
 и без передачи cookies/Authorization локального приложения на стенд.
+
+Чтобы сохранить эти прокси в сборке:
+
+```sh
+chef build --proxy-remotes
+chef preview
+# Или запустить самостоятельный сервер сборки:
+bun dist/server/index.js
+```
+
+Флаг использует те же `federation.devOrigin` и абсолютные entry, что и dev.
+Маршруты и upstream-адреса фиксируются при build; preview и standalone берут
+их из артефакта. `basePath` приложения не меняет пути прокси. Без флага прокси
+не создаются. При раздаче только статики нужен внешний сервер с этими маршрутами.
 
 ## Типы микрофронтов
 

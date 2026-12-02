@@ -51,6 +51,7 @@ async function initializeBackend(
     config,
     nativeValidators,
     cspHeader: initialCspHeader,
+    resourceProxies,
   } = await prepareConfig(context);
 
   if (context.command === "dev") {
@@ -173,6 +174,7 @@ async function initializeBackend(
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory: context.config.output.dir,
         settings: {
+          resourceProxies,
           csp: cspHeader,
           options: context.config.server.options ?? {},
           backends: context.config.backends ?? [],
