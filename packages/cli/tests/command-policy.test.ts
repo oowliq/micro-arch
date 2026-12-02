@@ -22,7 +22,7 @@ async function runProject(args: string[], plugin: ChefPlugin) {
           {
             app: { scope: "test", name: "commands" },
             server: { host: "127.0.0.1", port: 4100 },
-            presets: [],
+            preset: {},
             plugins: [plugin],
           },
           context,

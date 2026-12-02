@@ -1,8 +1,8 @@
 # Пресеты и преобразование конфигурации
 
-Пресет — плоская часть `chef.config.ts`: настройки приложения, сервера, MF,
+Пресет — часть `chef.config.ts`: настройки приложения, сервера, MF,
 `plugins` и `configTransformers`. `definePreset` сохраняет типизацию объекта.
-Вложенные `presets` не поддерживаются.
+Проект выбирает один `preset`. Пресет может наследовать одного родителя через `extends`.
 
 ```ts
 import {
@@ -13,6 +13,7 @@ import {
 import { resolveBackends } from "./infrastructure";
 
 const company = definePreset({
+  extends: createDefaultPreset(),
   app: { scope: "company" },
   configTransformers: [
     async (config, context) => ({
@@ -26,7 +27,7 @@ const company = definePreset({
 });
 
 export default defineConfig({
-  presets: [createDefaultPreset(), company],
+  preset: company,
   app: { name: "catalog" },
   backends: [{ from: "/api/catalog", to: "https://{{API_HOST}}/api/v1" }],
 });
@@ -37,15 +38,32 @@ export default defineConfig({
 для работы механизма не требуется. Получение значений из Kubernetes или другой
 репы в Chef не встроено.
 
-Без `presets` используется `[createDefaultPreset()]`: Rsbuild, Elysia и MF.
-Явный массив полностью определяет набор пресетов, `presets: []` отключает
-неявный стандартный. Для дополнения стандартного набора укажите его первым.
+Без `preset` используется `createDefaultPreset()`: Rsbuild, Elysia и MF.
+Явный `preset` полностью заменяет неявный стандартный; `preset: {}` отключает его.
+Собственный пресет без `extends` не наследует стандартный автоматически.
+Для дополнения стандартного набора задайте `extends: createDefaultPreset()`.
+
+Цепочка может состоять из нескольких пресетов:
+
+```ts
+const product = definePreset({ extends: company, server: { port: 4000 } });
+export default defineConfig({ preset: product, app: { name: "catalog" } });
+```
+
+Пресет должен быть обычным объектом настроек; Promise и экземпляры классов
+не поддерживаются. Циклы и неверные родители отклоняются до трансформеров и setup.
+Ошибка содержит путь, например `preset.extends.server.port`, без входных значений.
+Плагины добавляются, дубликаты id остаются ошибкой; замены родительского плагина нет.
+Вложенные данные настроек копируются перед трансформерами: изменения не затрагивают
+родительский пресет, который может использоваться несколькими проектами. Экземпляры
+плагинов и функции сохраняют идентичность.
+
 `createDefaultPreset({ federation: false })` задаёт значение в пресете;
 следующие слои могут его переопределить.
 
 ## Правила композиции
 
-Приоритет: defaults → пресеты слева направо → конфиг проекта → трансформеры →
+Приоритет: defaults → дальний родитель → потомки → конфиг проекта → трансформеры →
 явные CLI overrides. `undefined` не стирает предыдущее значение.
 
 | Поле                                      | Правило                                                                              |
@@ -54,7 +72,7 @@ export default defineConfig({
 | `federation`                              | Такое же объединение; `false` сбрасывает секцию, следующий объект включает её заново |
 | `basePath`, `backends`                    | Замена целиком                                                                       |
 | `federation.exposes`, `remotes`, `shared` | Замена целиком, без рекурсивного merge                                               |
-| `plugins`, `configTransformers`           | Конкатенация в порядке пресетов, затем проекта                                       |
+| `plugins`, `configTransformers`           | Конкатенация от родителя к потомку, затем проекта                                    |
 
 Callback-поля сборки, например `rsbuild.configure`, заменяются последним заданным
 callback. Chef не составляет цепочку обработчиков автоматически.
@@ -85,7 +103,7 @@ build/dev/preview/types, сторонние команды, `chef help --project
 `ChefConfigTransformer` — sync/async функция `(config, context) => config`.
 Она видит `ChefConfigValues` с применёнными defaults; обязательные поля
 приложения ещё могут отсутствовать и должны появиться до конца цепочки.
-`presets` и `configTransformers` уже извлечены. Возвращать их нельзя: цепочка
+`preset`, `extends` и `configTransformers` уже извлечены. Возвращать их нельзя: цепочка
 фиксируется один раз, повторного раскрытия пресетов нет.
 
 Можно менять обычные настройки, `plugins` и включение `federation`: setup ещё
@@ -177,8 +195,11 @@ Inline `server.configure` больше не поддерживается. Рек
 
 ## Переход со старого API
 
-`preset: [pluginA, pluginB]` заменяется на
-`presets: [definePreset({ plugins: [pluginA, pluginB] })]`.
-`ChefPreset` теперь объект, `createDefaultPreset()` возвращает объект.
+`presets: [base, custom]` заменяется цепочкой: в `custom` задайте `extends: base`,
+а в проекте — `preset: custom`. `presets: []` заменяется на `preset: {}`.
+Старое поле `presets` и массивы в `preset`/`extends` отклоняются.
+Исторический `preset: [pluginA, pluginB]` заменяется на
+`preset: definePreset({ plugins: [pluginA, pluginB] })`.
+`ChefPreset` и результат `createDefaultPreset()` — объекты.
 Вместо регистрации contributor через `chefConfigPoint` укажите функцию
 в `configTransformers`. Старое поле и старый extension point удалены.

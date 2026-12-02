@@ -4,6 +4,7 @@ import {
   definePreset,
   type ChefConfigTransformer,
   type ChefConfigValues,
+  type ChefPreset,
 } from "../src/configuration/types";
 import { prepareChefConfig } from "../src/configuration/transform";
 import { resolveChefConfig } from "../src/configuration/resolve";
@@ -20,7 +21,7 @@ const context = {
 };
 const app = { scope: "test", name: "presets" };
 
-test("presets compose known sections and append plugins and transformers in order", async () => {
+test("preset inheritance composes settings and appends plugins and transformers parent first", async () => {
   const events: string[] = [];
   const first = { id: "first", apiVersion: 1 as const, setup() {} };
   const second = { id: "second", apiVersion: 1 as const, setup() {} };
@@ -33,8 +34,8 @@ test("presets compose known sections and append plugins and transformers in orde
     };
   const config = await prepareChefConfig(
     {
-      presets: [
-        definePreset({
+      preset: definePreset({
+        extends: definePreset({
           app: { scope: "test" },
           server: { host: "127.0.0.1", port: 4000 },
           backends: [{ from: "/old", to: "http://old.test" }],
@@ -45,14 +46,12 @@ test("presets compose known sections and append plugins and transformers in orde
             shared: { react: { singleton: true } },
           },
         }),
-        definePreset({
-          app: { name: "presets" },
-          server: { port: 4100 },
-          plugins: [second],
-          configTransformers: [record("second")],
-          federation: { exposes: { "./new": "./new.ts" } },
-        }),
-      ],
+        app: { name: "presets" },
+        server: { port: 4100 },
+        plugins: [second],
+        configTransformers: [record("second")],
+        federation: { exposes: { "./new": "./new.ts" } },
+      }),
       server: { port: 4200, host: undefined },
       backends: [],
       plugins: [third],
@@ -70,7 +69,8 @@ test("presets compose known sections and append plugins and transformers in orde
     exposes: { "./new": "./new.ts" },
     shared: { react: { singleton: true } },
   });
-  expect(config).not.toHaveProperty("presets");
+  expect(config).not.toHaveProperty("preset");
+  expect(config).not.toHaveProperty("extends");
   expect(config).not.toHaveProperty("configTransformers");
   expect(Object.isFrozen(first)).toBe(false);
 });
@@ -79,7 +79,7 @@ test("transformers see defaults and may supply required fields and change plugin
   const added = { id: "added", apiVersion: 1 as const, setup() {} };
   const config = await prepareChefConfig(
     {
-      presets: [],
+      preset: {},
       federation: false,
       configTransformers: [
         async (config: ChefConfigValues) => {
@@ -117,26 +117,40 @@ test("standard preset respects final federation selection and explicit empty pre
   ]);
   expect(
     resolveProjectPlugins(
-      await prepareChefConfig({ app, presets: [] }, context),
+      await prepareChefConfig({ app, preset: {} }, context),
     ),
   ).toEqual([]);
 });
 
-test("nested presets, old preset and transformer pipeline changes are explicit errors", async () => {
+test("legacy preset arrays and transformer pipeline changes are explicit errors", async () => {
   for (const config of [
     { app, preset: [] },
-    { app, presets: [{ presets: [] }] },
+    { app, presets: [] },
+    { app, preset: { presets: [] } },
+    { app, preset: { preset: {} } },
+    { app, extends: {} },
+    { app, preset: null },
+    { app, preset: { extends: [] } },
+    { app, preset: { extends: null } },
     { app, configTransformers: ["wrong"] },
     {
       app,
-      presets: [],
+      configTransformers: [(config: object) => ({ ...config, preset: {} })],
+    },
+    {
+      app,
+      configTransformers: [(config: object) => ({ ...config, extends: {} })],
+    },
+    {
+      app,
+      preset: {},
       configTransformers: [
         (config: object) => ({ ...config, configTransformers: [] }),
       ],
     },
     {
       app,
-      presets: [],
+      preset: {},
       configTransformers: [(config: object) => ({ ...config, presets: [] })],
     },
   ]) {
@@ -152,7 +166,7 @@ test("disabling federation does not hide invalid plugin registrations", async ()
     [{ ...federation, requires: ["missing"] }],
   ]) {
     const config = await prepareChefConfig(
-      { app, presets: [], federation: false, plugins },
+      { app, preset: {}, federation: false, plugins },
       context,
     );
     expect(() => resolveProjectPlugins(config)).toThrow();
@@ -163,11 +177,13 @@ test("federation false resets the section before a later object enables it", asy
   const config = await prepareChefConfig(
     {
       app,
-      presets: [
-        { federation: { exposes: { "./old": "./old.ts" } } },
-        { federation: false },
-        { federation: { remotes: ["@test/remote"] } },
-      ],
+      preset: {
+        extends: {
+          extends: { federation: { exposes: { "./old": "./old.ts" } } },
+          federation: false,
+        },
+        federation: { remotes: ["@test/remote"] },
+      },
     },
     context,
   );
@@ -181,7 +197,7 @@ test("cancellation stops the pipeline and errors never include external secrets"
     prepareChefConfig(
       {
         app,
-        presets: [],
+        preset: {},
         configTransformers: [
           (config: ChefConfigValues) => {
             controller.abort(new Error("cancelled"));
@@ -201,7 +217,7 @@ test("cancellation stops the pipeline and errors never include external secrets"
     prepareChefConfig(
       {
         app,
-        presets: [],
+        preset: {},
         configTransformers: [
           function resolveEndpoints() {
             throw new Error("private-sentinel");
@@ -215,7 +231,7 @@ test("cancellation stops the pipeline and errors never include external secrets"
     await prepareChefConfig(
       {
         app,
-        presets: [],
+        preset: {},
         configTransformers: [
           () => {
             throw new Error("private-sentinel");
@@ -228,4 +244,119 @@ test("cancellation stops the pipeline and errors never include external secrets"
     expect(String(error)).not.toContain("private-sentinel");
     expect((error as Error).cause).toBeUndefined();
   }
+});
+
+test("preset cycles are reported before transformers run", async () => {
+  let calls = 0;
+  const parent: ChefPreset = {
+    configTransformers: [
+      (config) => {
+        calls += 1;
+        return config;
+      },
+    ],
+  };
+  parent.extends = parent;
+  await expect(
+    prepareChefConfig({ app, preset: parent }, context),
+  ).rejects.toThrow(/Цикл.*preset/);
+
+  const child: ChefPreset = { extends: parent };
+  parent.extends = child;
+  await expect(
+    prepareChefConfig({ app, preset: child }, context),
+  ).rejects.toThrow(/Цикл.*preset/);
+  expect(calls).toBe(0);
+});
+
+test("invalid inherited settings identify their path without leaking values", async () => {
+  const error = await prepareChefConfig(
+    { app, preset: { extends: { server: { port: "private-sentinel" } } } },
+    context,
+  ).catch((cause: unknown) => cause);
+
+  expect(error).toBeInstanceOf(Error);
+  expect(String(error)).toMatch(/preset\.extends\.server\.port/);
+  expect(String(error)).not.toContain("private-sentinel");
+});
+
+test("deep preset inheritance is iterative and does not mutate reusable parents", async () => {
+  const base = Object.freeze({ server: Object.freeze({ port: 4100 }) });
+  let preset: ChefPreset = base;
+  for (let index = 0; index < 12000; index += 1) {
+    preset = { extends: preset };
+  }
+  const first = await prepareChefConfig(
+    { app, preset, server: { port: 4200 } },
+    context,
+  );
+  const second = await prepareChefConfig({ app, preset }, context);
+  expect(first.server?.port).toBe(4200);
+  expect(second.server?.port).toBe(4100);
+  expect(base.server.port).toBe(4100);
+});
+
+test("non-configuration objects are rejected before transformers run", async () => {
+  let calls = 0;
+  const configTransformers: ChefConfigTransformer[] = [
+    (config) => {
+      calls += 1;
+      return config;
+    },
+  ];
+  for (const invalid of [
+    Promise.resolve({ server: { port: 4100 } }),
+    new Date(),
+    new Map(),
+    /preset/,
+  ]) {
+    await expect(
+      prepareChefConfig({ app, preset: invalid, configTransformers }, context),
+    ).rejects.toThrow(/preset/);
+    await expect(
+      prepareChefConfig(
+        { app, preset: { extends: invalid }, configTransformers },
+        context,
+      ),
+    ).rejects.toThrow(/preset\.extends/);
+  }
+  expect(calls).toBe(0);
+});
+
+test("transformers can edit nested settings without changing reusable parent presets", async () => {
+  const plugin = { id: "custom", apiVersion: 1 as const, setup() {} };
+  const configure = () => undefined;
+  const base = definePreset({
+    plugins: [plugin],
+    rsbuild: { configure },
+    server: { options: { nested: { label: "original" } } },
+    federation: { exposes: { "./value": "./original.ts" } },
+  });
+  const changed = await prepareChefConfig(
+    {
+      app,
+      preset: { extends: base },
+      configTransformers: [
+        (config: ChefConfigValues) => {
+          if (config.federation !== false && config.federation?.exposes) {
+            config.federation.exposes["./value"] = "./changed.ts";
+          }
+          return config;
+        },
+      ],
+    },
+    context,
+  );
+  const reused = await prepareChefConfig({ app, preset: base }, context);
+
+  expect(changed.federation).toMatchObject({
+    exposes: { "./value": "./changed.ts" },
+  });
+  expect(changed.server?.options).toEqual({ nested: { label: "original" } });
+  expect(reused.federation).toMatchObject({
+    exposes: { "./value": "./original.ts" },
+  });
+  expect(reused.server?.options).toEqual({ nested: { label: "original" } });
+  expect(changed.plugins?.[0]).toBe(plugin);
+  expect(changed.rsbuild?.configure).toBe(configure);
 });

@@ -302,7 +302,7 @@ test("custom preset and extra Elysia plugin preserve API and CLI overrides", asy
   );
   const source = `import { createElysiaPlugin } from ${JSON.stringify(elysia)};
 import { createRsbuildPlugin } from ${JSON.stringify(rsbuild)};
-${config.replace("app:", "presets: [{plugins:[createRsbuildPlugin()]}], plugins: [createElysiaPlugin()], app:")}`;
+${config.replace("app:", "preset: {plugins:[createRsbuildPlugin()]}, plugins: [createElysiaPlugin()], app:")}`;
   const project = await fixture(source, undefined, serverConfig);
 
   try {

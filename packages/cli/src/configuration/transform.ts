@@ -30,7 +30,11 @@ function mergeFragment(
   previous: ChefConfigValues,
   next: ChefPreset,
 ): ChefConfigValues {
-  const { configTransformers: _transformers, ...values } = next;
+  const {
+    extends: _parent,
+    configTransformers: _transformers,
+    ...values
+  } = next;
   let federation = previous.federation;
 
   if (next.federation === false) {
@@ -59,13 +63,29 @@ export async function prepareChefConfig(
 ): Promise<ChefConfigValues> {
   validateConfigInput(input);
 
-  const { presets = [createDefaultPreset()], ...project } = input;
-  const fragments = [...presets, project];
+  const { preset = createDefaultPreset(), ...project } = input;
+  const fragments: ChefPreset[] = [];
+
+  for (
+    let current: ChefPreset | undefined = preset;
+    current;
+    current = current.extends
+  ) {
+    fragments.push(current);
+  }
+
+  fragments.reverse();
+  fragments.push(project);
   let config: ChefConfigValues = createConfigDefaults();
 
   for (const fragment of fragments) {
     config = mergeFragment(config, fragment);
   }
+
+  // Transformers may edit nested settings; reusable presets keep their own data.
+  // Plugin instances and configure callbacks retain their identity.
+  const { plugins, rsbuild, ...settings } = config;
+  config = { ...structuredClone(settings), plugins, rsbuild };
 
   const transformers = fragments.flatMap(
     (fragment) => fragment.configTransformers ?? [],

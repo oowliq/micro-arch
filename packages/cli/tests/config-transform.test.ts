@@ -48,7 +48,7 @@ test("every project command transforms before setup and help never loads a handl
       [...args, "--mode", "staging", "--target", "kubernetes"],
       {
         app,
-        presets: [],
+        preset: {},
         backends: [{ from: "/api", to: "{{BACKEND}}" }],
         configTransformers: [
           async (config, context) => {
@@ -126,7 +126,7 @@ test("final config validation prevents setup and errors do not leak external val
   let setupRan = false;
   const result = await runProject(["help", "--project", "--debug"], {
     app,
-    presets: [],
+    preset: {},
     plugins: [
       {
         id: "never",
@@ -155,7 +155,7 @@ test("CLI overrides win over transformed server settings", async () => {
   let port: number | undefined;
   const result = await runProject(["dev", "--port", "4200"], {
     app,
-    presets: [],
+    preset: {},
     configTransformers: [(config) => ({ ...config, server: { port: 4100 } })],
     plugins: [
       {
@@ -186,7 +186,7 @@ test("CLI overrides win over transformed server settings", async () => {
 test("transformer errors remain safe with debug enabled", async () => {
   const result = await runProject(["help", "--project", "--debug"], {
     app,
-    presets: [],
+    preset: {},
     configTransformers: [
       function resolveEndpoints() {
         throw new Error("private-sentinel");

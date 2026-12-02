@@ -262,14 +262,20 @@ const configTransformerSchema = z.custom<ChefConfigTransformer>(
   { error: "Ожидалась функция преобразования конфигурации" },
 );
 
-export const chefPresetSchema = z.strictObject({
+const configFragmentShape = {
   ...chefConfigValuesSchema.shape,
   configTransformers: z.array(configTransformerSchema).optional(),
+};
+
+// Inheritance links are checked iteratively by validateConfigInput.
+export const chefPresetSchema = z.strictObject({
+  ...configFragmentShape,
+  extends: z.unknown().optional(),
 });
 
 export const chefConfigInputSchema = z.strictObject({
-  ...chefPresetSchema.shape,
-  presets: z.array(chefPresetSchema).optional(),
+  ...configFragmentShape,
+  preset: z.unknown().optional(),
 });
 
 export function createConfigDefaults() {

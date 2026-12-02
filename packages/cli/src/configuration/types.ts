@@ -35,14 +35,16 @@ export type ChefConfigTransformer = (
   context: ChefConfigTransformContext,
 ) => ChefConfigValues | Promise<ChefConfigValues>;
 
-/** A flat configuration fragment; nested presets are intentionally unsupported. */
+/** A configuration fragment that may inherit one parent preset. */
 export interface ChefPreset extends ChefConfigValues {
+  extends?: ChefPreset;
   configTransformers?: readonly ChefConfigTransformer[];
 }
 
-/** An explicit preset list replaces the implicit standard preset. */
-export interface ChefConfig extends ChefPreset {
-  presets?: readonly ChefPreset[];
+/** An explicit preset replaces the implicit standard preset. */
+export interface ChefConfig extends ChefConfigValues {
+  preset?: ChefPreset;
+  configTransformers?: readonly ChefConfigTransformer[];
 }
 
 export function definePreset<Preset extends ChefPreset>(

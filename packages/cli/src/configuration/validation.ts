@@ -4,6 +4,7 @@ import {
   chefConfigSchema,
   chefConfigInputSchema,
   chefConfigValuesSchema,
+  chefPresetSchema,
 } from "./schema";
 import type { ChefConfig, ChefConfigValues } from "./types";
 
@@ -59,11 +60,46 @@ export function validateConfigInput(
   if (!result.success) {
     throw configurationError(result.error.issues);
   }
+
+  let preset = result.data.preset;
+  const visited = new Set<unknown>();
+  const path = ["preset"];
+
+  while (preset !== undefined) {
+    if (
+      typeof preset !== "object" ||
+      preset === null ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(preset))
+    ) {
+      throw new ChefError(`${path.join(".")}: ожидался обычный объект пресета`);
+    }
+
+    if (visited.has(preset)) {
+      throw new ChefError(`Цикл наследования пресетов в ${path.join(".")}`);
+    }
+
+    visited.add(preset);
+    const validatedPreset = chefPresetSchema.safeParse(preset, {
+      error: z.locales.ru().localeError,
+    });
+
+    if (!validatedPreset.success) {
+      throw configurationError(validatedPreset.error.issues, path);
+    }
+
+    preset = validatedPreset.data.extends;
+    path.push("extends");
+  }
 }
 
-function configurationError(issues: readonly z.core.$ZodIssue[]): ChefError {
+function configurationError(
+  issues: readonly z.core.$ZodIssue[],
+  parentPath: PropertyKey[] = [],
+): ChefError {
   // Report schema paths and expectations, never dump supplied values or env.
-  const details = issues.map((issue) => formatIssue(issue)).join("\n");
+  const details = issues
+    .map((issue) => formatIssue(issue, parentPath))
+    .join("\n");
 
   return new ChefError(`Ошибки в chef.config.ts:\n${details}`);
 }

@@ -248,7 +248,7 @@ test("custom preset replaces builtins while additional plugins join its command 
       const extra = { id: "extra", apiVersion: 1, requires: ["base"], setup(api) {
         api.commands.register({ name: "extra-command", description: "Дополнительная команда", options: {}, load: () => import("./command.ts") });
       } };
-      export default { app: { scope: "test", name: "preset" }, presets: [{plugins:[base]}], plugins: [extra] };
+      export default { app: { scope: "test", name: "preset" }, preset: {plugins:[base]}, plugins: [extra] };
     `,
     );
     const help = await run(["help", "--project"], root);
@@ -265,7 +265,7 @@ test("custom preset replaces builtins while additional plugins join its command 
     expect((await run(["build"], root)).err).toContain("Неизвестная команда");
     await writeFile(
       join(root, "chef.config.ts"),
-      'export default {app:{scope:"test",name:"empty"},presets:[]};',
+      'export default {app:{scope:"test",name:"empty"},preset:{}};',
     );
     expect((await run(["help", "--project"], root)).code).toBe(0);
     expect((await run(["dev"], root)).err).toContain("Неизвестная команда");

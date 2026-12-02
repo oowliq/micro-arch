@@ -1,6 +1,6 @@
 # Переработка инфраструктуры Micro Chef
 
-Актуальное расширение 2026-12-02: плоские конфигурационные `presets` и ранняя
+Актуальное расширение 2026-12-02: один конфигурационный `preset` с наследованием `extends` и ранняя
 цепочка `configTransformers` перед setup. Она заменяет `chefConfigPoint` и
 пресеты-массивы плагинов, исторически описанные ниже. Core не меняется;
 CLI владеет композицией и схемами. Стандартный MF читает итоговые настройки,
@@ -69,7 +69,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Elysia
 
-Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. Контракт chef.server.config.ts принадлежит серверному пакету, полная Zod-схема ChefConfig — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а явный массив presets заменяет неявный стандартный пресет. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
+Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. Контракт chef.server.config.ts принадлежит серверному пакету, полная Zod-схема ChefConfig — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а явный preset заменяет неявный стандартный пресет. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
 
 ## Встроенный React
 
@@ -79,13 +79,13 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 Выделен шестой пакет `@micro-chef/server`: ServerProvider, ServerHandle, DevelopmentBridge, общие настройки и BackendProxy/normalizeBackends. Core не менялся в рамках этого выделения. Rsbuild больше не зависит от Elysia ни в runtime, ни в типах или package.json. Общий контракт передаёт root и JSON-данные options; Elysia самостоятельно загружает серверный модуль. Production-протокол и путь артефакта перенесены в Elysia preview handler.
 
-CLI владеет presets в схеме: части конфигурации объединяют настройки и plugins; экземпляры плагинов не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-chef-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).
+CLI владеет preset/extends в схеме: части конфигурации объединяют настройки и plugins; экземпляры плагинов не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-chef-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).
 
 ## Пользовательские пресеты
 
-`ChefPreset` — объект настроек с plugins/configTransformers; `definePreset` и `createDefaultPreset()` — публичные helpers. `presets: []` не подменяется стандартным. Композиция и трансформеры выполняются до графа/setup. Ошибочные регистрации не исчезают при отключении MF; граф активных плагинов также проверяется перед setup.
+`ChefPreset` — объект настроек с plugins/configTransformers; `definePreset` и `createDefaultPreset()` — публичные helpers. `preset: {}` не подменяется стандартным. Пресет наследует одного родителя через `extends`; плагины и трансформеры добавляются от родителя к потомку. Циклы отклоняются до setup. Композиция и трансформеры выполняются до графа/setup. Ошибочные регистрации не исчезают при отключении MF; граф активных плагинов также проверяется перед setup.
 
-Rsbuild-фабрика больше не принимает Registry и mutable overrides: `createRsbuildPlugin()` использует ограниченный `ExtensionExecutor` из Core через `api.extensions.apply` после setup. Options передаются handler при запуске. Core не знает о HTTP/пресетах/backend. Полная спецификация — [preset-selection-design](superpowers/specs/2026-12-01-preset-selection-design.md).
+Rsbuild-фабрика больше не принимает Registry и mutable overrides: `createRsbuildPlugin()` использует ограниченный `ExtensionExecutor` из Core через `api.extensions.apply` после setup. Options передаются handler при запуске. Core не знает о HTTP/пресетах/backend. Полная спецификация — [single-preset-design](superpowers/specs/2026-12-02-single-preset-design.md).
 
 ## Сборка пакетов через tsdown
 

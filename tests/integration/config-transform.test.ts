@@ -7,9 +7,9 @@ import { buildProduction } from "../../packages/plugin-elysia/dist/build";
 
 test("imported presets supply data to the server module in dev and production", async () => {
   const project = await fixture(`
-    import {defineConfig,createDefaultPreset} from '@micro-chef/cli';
+    import {defineConfig} from '@micro-chef/cli';
     import {company} from './company';
-    export default defineConfig({presets:[createDefaultPreset({federation:false}),company],app:{name:'preset-server'},server:{port:31969}});
+    export default defineConfig({preset:company,app:{name:'preset-server'},server:{port:31969}});
   `);
   try {
     await mkdir(join(project.root, "node_modules/@micro-chef"), {
@@ -23,9 +23,9 @@ test("imported presets supply data to the server module in dev and production", 
     await writeFile(
       join(project.root, "company.ts"),
       `
-      import {definePreset} from '@micro-chef/cli';
+      import {definePreset,createDefaultPreset} from '@micro-chef/cli';
 
-      export const company=definePreset({app:{scope:'test'},server:{host:'127.0.0.1',options:{message:'company-handler'}},
+      export const company=definePreset({extends:createDefaultPreset({federation:false}),app:{scope:'test'},server:{host:'127.0.0.1',options:{message:'company-handler'}},
         configTransformers:[async (config,context)=>{await Bun.write(context.root+'/prepared',context.command);return config;}],
         plugins:[{id:'company',apiVersion:1,setup(){}}]
       });

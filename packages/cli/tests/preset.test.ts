@@ -22,7 +22,7 @@ const context = {
 test("default preset is a configuration fragment and supplies the standard server", async () => {
   const preset = createDefaultPreset({ federation: false });
   expect(Array.isArray(preset)).toBe(false);
-  const config = await prepareChefConfig({ app, presets: [preset] }, context);
+  const config = await prepareChefConfig({ app, preset }, context);
   const plugins = resolveProjectPlugins(config);
   expect(plugins.map((plugin) => plugin.id)).toEqual([
     "chef:rsbuild",
@@ -38,11 +38,11 @@ test("default preset is a configuration fragment and supplies the standard serve
 
 test("resolved config excludes composition and does not freeze plugin instances", async () => {
   const config = await prepareChefConfig(
-    { app, presets: [{ plugins: [custom] }] },
+    { app, preset: { plugins: [custom] } },
     context,
   );
   const resolved = resolveChefConfig(config, {}, context);
-  expect(resolved).not.toHaveProperty("presets");
+  expect(resolved).not.toHaveProperty("preset");
   expect(resolved).not.toHaveProperty("configTransformers");
   expect(resolved).not.toHaveProperty("plugins");
   expect(Object.isFrozen(custom)).toBe(false);
@@ -58,7 +58,7 @@ test("plugins from presets and transformers share graph validation", async () =>
   const config = await prepareChefConfig(
     {
       app,
-      presets: [{ plugins: [dependent] }],
+      preset: { plugins: [dependent] },
       configTransformers: [
         (config: ChefConfigValues) => ({
           ...config,
@@ -73,4 +73,19 @@ test("plugins from presets and transformers share graph validation", async () =>
   ).toEqual(["custom", "dependent"]);
   expect(() => resolvePlugins([custom, custom])).toThrow(/custom/);
   expect(() => resolvePlugins([dependent])).toThrow(/custom/);
+});
+
+test("inherited plugins supplement the standard preset and duplicate ids remain errors", async () => {
+  const preset = { extends: createDefaultPreset(), plugins: [custom] };
+  const config = await prepareChefConfig({ app, preset }, context);
+  expect(
+    resolvePlugins(resolveProjectPlugins(config)).map((plugin) => plugin.id),
+  ).toEqual(["chef:rsbuild", "chef:elysia", "chef:federation", "custom"]);
+  const duplicate = await prepareChefConfig(
+    { app, preset, plugins: [custom] },
+    context,
+  );
+  expect(() => resolvePlugins(resolveProjectPlugins(duplicate))).toThrow(
+    /custom/,
+  );
 });

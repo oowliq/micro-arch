@@ -74,7 +74,7 @@ Rsbuild. Имена и содержимое файлов сохраняются,
 
 По умолчанию CLI регистрирует `createElysiaPlugin()` (`id: "chef:elysia"`, `apiVersion: 1`). Плагин синхронно добавляет провайдер в `serverProviderPoint` из `@micro-chef/server`. Elysia и серверные handlers импортируются лениво. Help/version и сторонние команды не загружают серверный модуль.
 
-Сервер определяется составом Chef-плагинов. `presets` — массив частей конфигурации с настройками и `plugins`. Плагины всех пресетов и проекта объединяются; явный массив заменяет неявный стандартный пресет. Чтобы заменить Elysia, соберите свой набор без неё и зарегистрируйте выбранный `ServerProvider`. Например, локальный модуль `server-provider` экспортирует реализацию контракта:
+Сервер определяется составом Chef-плагинов. `preset` — один объект настроек и `plugins` с необязательным родителем `extends`. Плагины цепочки и проекта объединяются; явный пресет заменяет неявный стандартный. Чтобы заменить Elysia, соберите свой набор без неё и зарегистрируйте выбранный `ServerProvider`. Например, локальный модуль `server-provider` экспортирует реализацию контракта:
 
 ```ts
 import { defineConfig, definePlugin } from "@micro-chef/cli";
@@ -95,12 +95,12 @@ const companyServer = definePlugin({
 
 export default defineConfig({
   app: { scope: "admin", name: "host" },
-  presets: [{ plugins: [createRsbuildPlugin(), companyServer] }],
+  preset: { plugins: [createRsbuildPlugin(), companyServer] },
   server: { host: "127.0.0.1", port: 3000 },
 });
 ```
 
-Для общего корпоративного набора используйте `definePreset({ plugins, server, configTransformers })` и `presets: [companyPreset]`. Дополнительные плагины указываются через `plugins`. Все они участвуют в едином графе id/apiVersion/requires/before/after и проверках конфликтов команд. `presets: []` — пустой набор; отсутствие `presets` включает стандартный. В собственный набор MF нужно включать явно, если он необходим.
+Для общего корпоративного набора используйте `definePreset({ plugins, server, configTransformers })` и `preset: companyPreset`. Дополнительные плагины указываются через `plugins`. Все они участвуют в едином графе id/apiVersion/requires/before/after и проверках конфликтов команд. `preset: {}` — пустой набор; отсутствие `preset` включает стандартный. Для дополнения родительского набора используйте `extends`; замены плагинов по id нет. В собственный набор MF нужно включать явно, если он необходим.
 
 Добавление второго серверного провайдера вызывает ошибку при build/dev/preview. Отсутствие провайдера тоже вызывает ошибку до создания сборщика. Проектный help выполняет трансформеры и setup, без выбора и запуска провайдера. Поле `serverPlugin` удалено и отклоняется схемой.
 
@@ -116,7 +116,7 @@ export default defineConfig({
 
 `chef.server.config.ts` — источник пользовательских Elysia-обработчиков в dev и production. `createElysiaPlugin()` не принимает callback отдельным аргументом. Общий ServerProvider получает root и данные options, а загрузкой runtime-модуля владеет серверный backend. Core и Rsbuild не импортируют Elysia-типы.
 
-`presets`, `configTransformers` и `plugins` исключаются из resolved config команд; экземпляры плагинов не замораживаются. Standalone получает снимок серверных данных и отдельный серверный модуль; исходные пресеты не импортируются. Формат `dist/server/index.js`, описанный далее, принадлежит Elysia; сторонний провайдер отвечает за свой формат поставки.
+`preset`, `extends`, `configTransformers` и `plugins` исключаются из resolved config команд; экземпляры плагинов не замораживаются. Standalone получает снимок серверных данных и отдельный серверный модуль; исходные пресеты не импортируются. Формат `dist/server/index.js`, описанный далее, принадлежит Elysia; сторонний провайдер отвечает за свой формат поставки.
 
 `createRsbuildPlugin()` не требует Registry или CLI overrides. Он сохраняет `api.extensions.apply` для выполнения contributors в handlers; вызов до завершения setup всех плагинов запрещён. Command options передаются при выполнении команды. Внутренний executor не раскрывается в пользовательских Rsbuild configure/contributor contexts.
 

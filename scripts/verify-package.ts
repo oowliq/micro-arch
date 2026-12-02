@@ -128,12 +128,12 @@ try {
   await writeFile(
     join(consumer, "chef.config.ts"),
     `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
-const company = definePreset({configTransformers:[async config => ({
+const company = definePreset({extends:createDefaultPreset({federation:false}),configTransformers:[async config => ({
     ...config,backends:[{from:'/api',to:'http://127.0.0.1:8080'}]
   })]});
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
-  presets:[createDefaultPreset({federation:false}),company],
+  preset:company,
   backends:[{from:'/api',to:'{{BACKEND}}'}]
 });`,
   );
@@ -194,7 +194,7 @@ const transform: ChefConfigTransformer = async (config, context: ChefConfigTrans
   const target: ChefTarget = context.target;
   return {...config,server:{...config.server,port:4000}};
 };
-const company = definePreset({app:{scope:'test'},configTransformers:[transform]});
+const company = definePreset({extends:preset,app:{scope:'test'},configTransformers:[transform]});
 const targetFactory = defineConfig((context) => {
   const typed: ChefConfigContext = context;
   const target: ChefTarget = typed.target;
@@ -202,7 +202,7 @@ const targetFactory = defineConfig((context) => {
 });
 const explicitElysia = defineConfig({
   app: { scope: "test", name: "explicit" },
-  presets: [preset],
+  preset: company,
   server: { options: { service: "health" } },
 });
 const provider: ServerProvider = {
