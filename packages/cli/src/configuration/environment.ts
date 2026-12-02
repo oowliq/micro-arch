@@ -1,8 +1,7 @@
+import type { ChefConfigContext } from "./types";
+
 /** Context available before chef.config.ts and its imports are evaluated. */
-export interface EnvLoaderContext {
-  readonly mode: string;
-  readonly command: string;
-  readonly root: string;
+export interface EnvLoaderContext extends ChefConfigContext {
   readonly signal: AbortSignal;
 }
 

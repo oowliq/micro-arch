@@ -102,7 +102,7 @@ test("direct production builds use explicitly supplied backend settings", async 
   }
 }, 30000);
 
-test("preset transform resolves per-command backends and build keeps targets in relocated standalone", async () => {
+test("target selects build-time backends independently of mode and survives preview and relocation", async () => {
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -113,8 +113,8 @@ test("preset transform resolves per-command backends and build keeps targets in 
   const project = await fixture(`
     const transform = async (config, context) => {
           const previous = await Bun.file(context.root + '/calls').text().catch(() => '');
-          await Bun.write(context.root + '/calls', previous + context.command + ':' + context.mode + '\\n');
-          return { ...config, server:{...config.server,port:31965}, backends: [{from:'/api', to:${JSON.stringify(upstream.url.origin)} + '/' + context.mode}] };
+          await Bun.write(context.root + '/calls', previous + context.command + ':' + context.mode + ':' + context.target + '\\n');
+          return { ...config, server:{...config.server,port:31965}, backends: [{from:'/api', to:${JSON.stringify(upstream.url.origin)} + '/' + context.mode + '/' + context.target}] };
     };
     export default {
       app: {scope:'test',name:'transform'}, federation:false,
@@ -130,30 +130,41 @@ test("preset transform resolves per-command backends and build keeps targets in 
       await ready(31965, development, "/api/ready");
       expect(
         await (await fetch("http://127.0.0.1:31965/api/value")).text(),
-      ).toBe("/development/value");
+      ).toBe("/development/standalone/value");
     } finally {
       await stop(development);
     }
 
-    const built = await start(project.root, [
-      "build",
-      "--mode",
-      "staging",
-      "--debug",
-    ]).result();
-    expect(built.code, built.err).toBe(0);
-    const preview = start(project.root, ["preview", "--mode", "other"]);
-    try {
-      await ready(31965, preview, "/api/ready");
-      expect(
-        await (await fetch("http://127.0.0.1:31965/api/value")).text(),
-      ).toBe("/staging/value");
-    } finally {
-      await stop(preview);
+    for (const target of ["standalone", "kubernetes"]) {
+      const built = await start(project.root, [
+        "build",
+        "--mode",
+        "staging",
+        "--target",
+        target,
+        "--debug",
+      ]).result();
+      expect(built.code, built.err).toBe(0);
+      const otherTarget = target === "standalone" ? "kubernetes" : "standalone";
+      const preview = start(project.root, [
+        "preview",
+        "--mode",
+        "other",
+        "--target",
+        otherTarget,
+      ]);
+      try {
+        await ready(31965, preview, "/api/ready");
+        expect(
+          await (await fetch("http://127.0.0.1:31965/api/value")).text(),
+        ).toBe(`/staging/${target}/value`);
+      } finally {
+        await stop(preview);
+      }
     }
 
     expect(await Bun.file(join(project.root, "calls")).text()).toBe(
-      "dev:development\nbuild:staging\npreview:other\n",
+      "dev:development:standalone\nbuild:staging:standalone\npreview:other:kubernetes\nbuild:staging:kubernetes\npreview:other:standalone\n",
     );
     const relocated = join(project.root, "relocated");
     await mkdir(relocated);
@@ -188,7 +199,7 @@ test("preset transform resolves per-command backends and build keeps targets in 
       await ready(31965, standalone, "/api/ready");
       expect(
         await (await fetch("http://127.0.0.1:31965/api/value")).text(),
-      ).toBe("/staging/value");
+      ).toBe("/staging/kubernetes/value");
       expect(await Bun.file(join(relocated, "calls")).exists()).toBe(false);
     } finally {
       await stop(standalone);

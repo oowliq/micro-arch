@@ -44,52 +44,55 @@ test("every project command transforms before setup and help never loads a handl
   ]) {
     const events: string[] = [];
     let received: ChefConfigTransformContext | undefined;
-    const result = await runProject([...args, "--mode", "staging"], {
-      app,
-      presets: [],
-      backends: [{ from: "/api", to: "{{BACKEND}}" }],
-      configTransformers: [
-        async (config, context) => {
-          received = context;
-          events.push("transform");
-          return {
-            ...config,
-            backends: [{ from: "/api", to: "https://resolved.test/v1" }],
-            plugins: [
-              {
-                id: "added",
-                apiVersion: 1,
-                setup(api) {
-                  events.push("setup");
-                  api.commands.register<
-                    Record<string, never>,
-                    ResolvedChefConfig
-                  >({
-                    name: "inspect",
-                    description: "inspect",
-                    options: {},
-                    load: async () => {
-                      events.push("load");
-                      return {
-                        async run(context) {
-                          events.push("run");
-                          expect(context.config.backends[0]?.to).toBe(
-                            "https://resolved.test/v1",
-                          );
-                          expect(Object.isFrozen(context.config.backends)).toBe(
-                            true,
-                          );
-                        },
-                      };
-                    },
-                  });
+    const result = await runProject(
+      [...args, "--mode", "staging", "--target", "kubernetes"],
+      {
+        app,
+        presets: [],
+        backends: [{ from: "/api", to: "{{BACKEND}}" }],
+        configTransformers: [
+          async (config, context) => {
+            received = context;
+            events.push("transform");
+            return {
+              ...config,
+              backends: [{ from: "/api", to: "https://resolved.test/v1" }],
+              plugins: [
+                {
+                  id: "added",
+                  apiVersion: 1,
+                  setup(api) {
+                    events.push("setup");
+                    api.commands.register<
+                      Record<string, never>,
+                      ResolvedChefConfig
+                    >({
+                      name: "inspect",
+                      description: "inspect",
+                      options: {},
+                      load: async () => {
+                        events.push("load");
+                        return {
+                          async run(context) {
+                            events.push("run");
+                            expect(context.config.backends[0]?.to).toBe(
+                              "https://resolved.test/v1",
+                            );
+                            expect(
+                              Object.isFrozen(context.config.backends),
+                            ).toBe(true);
+                          },
+                        };
+                      },
+                    });
+                  },
                 },
-              },
-            ],
-          };
-        },
-      ],
-    });
+              ],
+            };
+          },
+        ],
+      },
+    );
     expect(result.code, result.messages).toBe(0);
     expect(events).toEqual([
       "transform",
@@ -100,6 +103,7 @@ test("every project command transforms before setup and help never loads a handl
       root: result.root,
       command: args[0],
       mode: "staging",
+      target: "kubernetes",
     });
     expect(received?.configFile).toBe(join(result.root, "chef.config.ts"));
   }

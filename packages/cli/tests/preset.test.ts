@@ -14,6 +14,7 @@ const context = {
   configFile: "/chef.config.ts",
   command: "dev",
   mode: "development",
+  target: "standalone" as const,
   signal: new AbortController().signal,
   logger: { info() {}, warn() {}, error() {} },
 };

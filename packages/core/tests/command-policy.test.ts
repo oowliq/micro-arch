@@ -50,6 +50,7 @@ test("global flags remain reserved with an application command policy", () => {
     "root",
     "config",
     "mode",
+    "target",
     "help",
     "version",
     "debug",

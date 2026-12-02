@@ -7,7 +7,6 @@ import {
   loadConfig,
   resolvePlugins,
   type ChefPlugin,
-  type ConfigContext,
   type Registry,
   type Logger,
 } from "@micro-chef/core";
@@ -17,7 +16,10 @@ import { globalHelp, projectHelp, commandHelp } from "./help";
 import { installSignals } from "./signals";
 import { createEnvironment, loadEnvironment } from "./environment";
 import { loadRemoteEnvironment } from "./remote-environment";
-import type { ChefConfigTransformContext } from "../configuration/types";
+import type {
+  ChefConfigContext,
+  ChefConfigTransformContext,
+} from "../configuration/types";
 
 const buildCommandOwner = "chef:rsbuild";
 const reservedCommandOwners = new Map([
@@ -34,7 +36,7 @@ export interface CliServices<
   resolve(
     input: Input,
     overrides: Readonly<Record<string, unknown>>,
-    context: ConfigContext,
+    context: ChefConfigContext,
   ): Configuration;
   plugins(input: Input): readonly ChefPlugin[];
   prepare(input: unknown, context: ChefConfigTransformContext): Promise<Input>;
@@ -117,6 +119,7 @@ export async function runCli<
       root,
       configFile: resolve(root, globals.config ?? "chef.config.ts"),
       command,
+      target: globals.target,
       mode: globals.mode ?? (command === "dev" ? "development" : "production"),
     };
 
@@ -125,6 +128,7 @@ export async function runCli<
     const remoteVariables = await loadRemoteEnvironment({
       root,
       mode: context.mode,
+      target: context.target,
       command,
       signal: signals.signal,
     });

@@ -1,5 +1,9 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-02: `--target standalone|kubernetes` выбирает назначение
+> независимо от mode; трансформеры вычисляют backend-адреса при build.
+> См. [контракт target](2026-12-02-build-target-design.md).
+
 > Расширение 2026-12-02: автоматический dev-прокси объявленных remotes через
 > federation.devOrigin с приоритетом абсолютного entry. Это заменяет требование
 > CORS remote для стандартных Chef dev-сборок. См. [контракт](2026-12-02-federation-dev-proxy-design.md).

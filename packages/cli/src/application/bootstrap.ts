@@ -1,8 +1,10 @@
 import { commandLineError } from "./localization";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { ChefError } from "@micro-chef/core";
+import { chefTargets, type ChefTarget } from "../configuration/types";
 
 interface GlobalOptions {
+  target: ChefTarget;
   root?: string;
   config?: string;
   mode?: string;
@@ -22,6 +24,9 @@ export function bootstrap(argv: readonly string[]) {
     .option("--root <directory>")
     .option("--config <file>")
     .option("--mode <name>")
+    .addOption(
+      new Option("--target <name>").choices(chefTargets).default("standalone"),
+    )
     .option("-h, --help")
     .option("-v, --version")
     .option("--debug")

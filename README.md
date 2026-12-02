@@ -124,9 +124,14 @@ export default defineConfig({
 | `chef types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)          |
 | `chef help --project` | Показать команды проекта и плагинов        | загружает конфигурацию          |
 
-Общие опции: `--root`, `--config`, `--mode`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `chef <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
+Общие опции: `--root`, `--config`, `--mode`, `--target`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `chef <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
 
 `--mode` выбирает `.env.<mode>`: по умолчанию `development` для dev и `production` для остальных команд. Имена `development`/`production` также определяют режим компилятора; пользовательский mode, например `staging`, сохраняет development-компиляцию для dev и production для build/preview.
+
+`--target standalone|kubernetes` выбирает назначение независимо от `--mode`.
+По умолчанию — `standalone`. Например, `chef build --mode staging --target kubernetes`.
+Фабрика конфига, `configTransformers` и `chef.env.ts` получают `context.target`;
+backend-адреса фиксируются при сборке. [Пример трансформера](docs/CONFIGURATION.md#назначение-сборки-target).
 
 CLI читает env из root проекта **до импорта `chef.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/chef.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
 

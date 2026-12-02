@@ -140,7 +140,7 @@ export default defineConfig({
   await writeFile(
     join(consumer, "chef.env.ts"),
     `import type { EnvLoader } from '@micro-chef/cli';
-const load: EnvLoader = async ({ mode }) => ({ PUBLIC_REMOTE_TEST: 'remote-' + mode });
+const load: EnvLoader = async ({ mode, target }) => ({ PUBLIC_REMOTE_TEST: 'remote-' + mode + '-' + target });
 export default load;`,
   );
   await writeFile(
@@ -151,7 +151,10 @@ export default defineServerConfig({configure(app, context) {
   return app.get('/api/health', () => ({mode: context.mode, options: context.options}));
 }});`,
   );
-  await command([installedBin, "build", "--mode", "smoke"], consumer);
+  await command(
+    [installedBin, "build", "--mode", "smoke", "--target", "kubernetes"],
+    consumer,
+  );
   const js = join(consumer, "dist/static/js");
   const output = (
     await Promise.all(
@@ -164,7 +167,7 @@ export default defineServerConfig({configure(app, context) {
     "Установленный CLI должен отключать автоматическую загрузку env в Bun",
   );
   assert(
-    output.includes("remote-smoke"),
+    output.includes("remote-smoke-kubernetes"),
     "Установленный CLI должен выполнять chef.env.ts",
   );
   await writeFile(
@@ -176,6 +179,8 @@ import {
   definePreset,
   type ChefConfigTransformer,
   type ChefConfigTransformContext,
+  type ChefConfigContext,
+  type ChefTarget,
   type ChefPreset,
   definePlugin,
   type CommandContext,
@@ -186,9 +191,15 @@ import type { ServerProvider } from "@micro-chef/server";
 const preset: ChefPreset = createDefaultPreset({ federation: false });
 const transform: ChefConfigTransformer = async (config, context: ChefConfigTransformContext) => {
   context.signal.throwIfAborted();
+  const target: ChefTarget = context.target;
   return {...config,server:{...config.server,port:4000}};
 };
 const company = definePreset({app:{scope:'test'},configTransformers:[transform]});
+const targetFactory = defineConfig((context) => {
+  const typed: ChefConfigContext = context;
+  const target: ChefTarget = typed.target;
+  return {app:{scope:'test',name:target}};
+});
 const explicitElysia = defineConfig({
   app: { scope: "test", name: "explicit" },
   presets: [preset],

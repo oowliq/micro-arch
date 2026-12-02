@@ -13,7 +13,12 @@ test("globals may precede or follow project-specific options", () => {
       "--debug",
     ]),
   ).toEqual({
-    globals: { root: "app", mode: "staging", debug: true },
+    globals: {
+      root: "app",
+      mode: "staging",
+      target: "standalone",
+      debug: true,
+    },
     command: "inspect",
     args: ["--count=3"],
   });
@@ -24,4 +29,35 @@ test("bootstrap keeps help independent of project commands", () => {
   expect(bootstrap(["--debug", "build"]).command).toBe("build");
   expect(() => bootstrap(["--root"])).toThrow();
   expect(() => bootstrap(["-h", "--help"])).toThrow(/повторно/);
+});
+
+test("target is a validated global independent of mode and command options", () => {
+  for (const args of [
+    [
+      "--target",
+      "kubernetes",
+      "build",
+      "--mode",
+      "staging",
+      "--out-dir",
+      "output",
+    ],
+    ["build", "--out-dir", "output", "--target=kubernetes", "--mode=staging"],
+  ]) {
+    expect(bootstrap(args)).toEqual({
+      globals: { target: "kubernetes", mode: "staging" },
+      command: "build",
+      args: ["--out-dir", "output"],
+    });
+  }
+  expect(bootstrap(["build"]).globals.target).toBe("standalone");
+  expect(() => bootstrap(["build", "--target"])).toThrow(/значение/);
+  expect(() =>
+    bootstrap(["build", "--target", "standalone", "--target=kubernetes"]),
+  ).toThrow(/повторно/);
+  for (const target of ["", "local", "Kubernetes"]) {
+    expect(() => bootstrap(["build", `--target=${target}`])).toThrow(
+      /Допустимые значения/,
+    );
+  }
 });

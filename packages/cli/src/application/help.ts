@@ -1,7 +1,8 @@
 import { localizeHelp } from "./localization";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import type { CommandDefinition } from "@micro-chef/core";
 import { createCommandParser } from "./options";
+import { chefTargets } from "../configuration/types";
 
 function createHelpProgram(): Command {
   return new Command("chef")
@@ -10,6 +11,11 @@ function createHelpProgram(): Command {
     .option("--root <каталог>", "Корневой каталог проекта")
     .option("--config <файл>", "Файл конфигурации относительно root")
     .option("--mode <имя>", "Режим окружения")
+    .addOption(
+      new Option("--target <имя>", "Назначение сборки")
+        .choices(chefTargets)
+        .default("standalone"),
+    )
     .option("--debug", "Показать подробности ошибок")
     .option("--project", "Загрузить плагины проекта для справки")
     .option("-v, --version", "Показать версию")
@@ -37,13 +43,11 @@ export function commandHelp(definition: CommandDefinition): string {
   const help = createCommandParser(definition.options)
     .name(`chef ${definition.name}`)
     .description(definition.description)
-    .addHelpText(
-      "after",
-      "\nОбщие параметры: --root --config --mode --help --debug",
-    )
     .helpInformation();
 
-  return localizeHelp(help);
+  return localizeHelp(
+    `${help}\nОбщие параметры: --root --config --mode --target --help --debug\n`,
+  );
 }
 
 const program = createHelpProgram();

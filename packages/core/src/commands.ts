@@ -44,6 +44,7 @@ export const globalFlags = new Set([
   "root",
   "config",
   "mode",
+  "target",
   "help",
   "version",
   "debug",

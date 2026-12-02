@@ -13,7 +13,13 @@ import { resolveProjectPlugins } from "../src/preset";
 import { prepareChefConfig } from "../src/configuration/transform";
 
 function context(root: string, signal = new AbortController().signal) {
-  return { root, signal, command: "build", mode: "staging" };
+  return {
+    root,
+    signal,
+    command: "build",
+    mode: "staging",
+    target: "standalone" as const,
+  };
 }
 
 test("remote env cleanup restores local and shell values and keeps command changes", async () => {

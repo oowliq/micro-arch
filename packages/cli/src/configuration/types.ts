@@ -4,6 +4,14 @@ import type { ChefPlugin, ConfigContext, Logger } from "@micro-chef/core";
 import type { FederationOptions } from "@micro-chef/plugin-module-federation";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 
+export const chefTargets = ["standalone", "kubernetes"] as const;
+
+export type ChefTarget = (typeof chefTargets)[number];
+
+export interface ChefConfigContext extends Readonly<ConfigContext> {
+  readonly target: ChefTarget;
+}
+
 /** Values composed before validation; presets or transformers may supply app fields. */
 export interface ChefConfigValues {
   basePath?: string;
@@ -16,7 +24,7 @@ export interface ChefConfigValues {
   rsbuild?: RsbuildOptions;
 }
 
-export interface ChefConfigTransformContext extends Readonly<ConfigContext> {
+export interface ChefConfigTransformContext extends ChefConfigContext {
   readonly configFile: string;
   readonly signal: AbortSignal;
   readonly logger: Logger;
@@ -55,7 +63,8 @@ export interface ResolvedChefConfig {
 }
 
 export type ChefConfigExport =
-  ChefConfig | ((context: ConfigContext) => ChefConfig | Promise<ChefConfig>);
+  | ChefConfig
+  | ((context: ChefConfigContext) => ChefConfig | Promise<ChefConfig>);
 
 export function defineConfig<Configuration extends ChefConfigExport>(
   configuration: Configuration,

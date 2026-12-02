@@ -13,7 +13,8 @@ export function localizeHelp(help: string): string {
     .replace(/^Options:/gm, "Параметры:")
     .replace(/^Commands:/gm, "Команды:")
     .replace(/^Arguments:/gm, "Аргументы:")
-    .replace(/\(default: /g, "(по умолчанию: ");
+    .replace(/\bdefault: /g, "по умолчанию: ")
+    .replace(/\bchoices: /g, "варианты: ");
 }
 
 export function commandLineError(cause: unknown): ChefError {
@@ -31,6 +32,10 @@ export function commandLineError(cause: unknown): ChefError {
       "Не указан обязательный параметр $1",
     )
     .replace(/option (.+) argument missing/, "Не задано значение параметра $1")
+    .replace(
+      /option (.+) argument (.+) is invalid\. Allowed choices are (.+)\./,
+      "Недопустимое значение $2 параметра $1. Допустимые значения: $3.",
+    )
     .replace(/too many arguments\..*/, "Переданы лишние позиционные аргументы")
     .replace(/\(Did you mean (.+)\?\)/, "(Возможно, вы имели в виду $1?)");
 

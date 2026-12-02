@@ -2,6 +2,28 @@
 
 Обновлено: 2026-12-02. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
+## Target назначения сборки
+
+Добавлен глобальный `--target standalone|kubernetes`, по умолчанию standalone.
+Target независим от command/mode, не меняет env-файлы, компиляцию или output.dir.
+CLI экспортирует ChefTarget и ChefConfigContext; target доступен фабрике
+chef.config.ts, configTransformers и chef.env.ts, включая проектную справку.
+Значения target принадлежат CLI; Core только резервирует имя глобальной опции.
+Backend-адреса по-прежнему вычисляются при build и сохраняются в артефакте.
+
+Регрессионные parser/context/reservation тесты сначала падали, после реализации
+проходят. Сквозные проверки подтверждают разные backend-пути для двух target
+при одном mode, сохранение build-настроек при preview с другим target и после
+переноса standalone без исходников. Исправлен вывод списка общих параметров
+в командной справке: helpInformation не включал footer addHelpText.
+
+Выполнены отдельный code-simplifier, craftsmanship review, независимое ревью
+и проверка diff. Финальный `pnpm check` прошёл на macOS arm64: 22/22 задач
+(15 из кеша), format/lint/build/typecheck, 102 unit и 65 integration/compatibility,
+11 Chromium scenarios, установка и проверка публичных типов шести tarballs.
+Windows CI не запускался. Существующая запись о Bun lint сохранена.
+Коммит/push не выполнялись. Контракт: [target](superpowers/specs/2026-12-02-build-target-design.md).
+
 ## Строковое значение backends.to
 
 По запросу пользователя удалён transform поля to: разбор URL, ограничения

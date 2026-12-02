@@ -96,7 +96,7 @@ build/dev/preview/types, сторонние команды, `chef help --project
 Экземпляры плагинов не замораживаются вместе с конфигом команды.
 
 `ChefConfigTransformContext` содержит `root`, `configFile`, `command`, `mode`,
-`signal`, `logger`. Mode по умолчанию development для dev и production для
+`target`, `signal`, `logger`. Mode по умолчанию development для dev и production для
 остальных команд; `--mode staging` задаёт своё окружение.
 
 Передавайте `signal` сетевому клиенту и закрывайте собственные ресурсы до
@@ -109,6 +109,52 @@ build/dev/preview/types, сторонние команды, `chef help --project
 валидации. Поля с фиксированным набором значений, например
 `federation.shared.react.shareStrategy`, сохраняют enum-типизацию: задайте
 допустимое значение сразу или заполните поле внутри трансформера.
+
+## Назначение сборки: target
+
+`--target standalone|kubernetes` выбирает назначение независимо от command и mode.
+Без параметра используется standalone. Target доступен во всех проектных командах,
+включая справку, фабрике chef.config.ts, трансформерам и загрузчику chef.env.ts.
+Публичные типы из `@micro-chef/cli` — `ChefTarget` и `ChefConfigContext`;
+контексты трансформера и env loader расширяют ChefConfigContext.
+
+```sh
+chef build --mode staging --target standalone
+chef build --mode staging --target kubernetes
+```
+
+```ts
+import { defineConfig } from "@micro-chef/cli";
+
+export default defineConfig({
+  app: { scope: "demo", name: "shell" },
+  configTransformers: [
+    (config, { target }) => ({
+      ...config,
+      backends: [
+        {
+          from: "/api",
+          to:
+            target === "kubernetes"
+              ? "http://api-service:8080"
+              : "http://localhost:8080",
+        },
+      ],
+    }),
+  ],
+});
+```
+
+Target не меняет режим компилятора, env-файлы или output.dir: эти настройки
+по-прежнему определяют command/mode и конфиг. По умолчанию обе сборки пишут
+в dist; при необходимости хранить их одновременно задайте разные --out-dir.
+Неизвестный, отсутствующий после --target или повторный аргумент отклоняется.
+Глобальный флаг target зарезервирован и недоступен для опций сторонних команд.
+
+Backend-адреса вычисляются при build и сохраняются в артефакте. Target команды
+preview доступен при чтении исходного конфига, но не заменяет адреса готовой сборки.
+Standalone-сервер не читает target и не запускает трансформеры повторно.
+Этот параметр не создаёт Kubernetes-манифесты и не выполняет деплой.
 
 ## Production
 
