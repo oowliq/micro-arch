@@ -11,6 +11,7 @@ import { ChefError } from "@micro-chef/core";
 import type { BuildContext, NativeValidator } from "./config";
 import { prepareConfig } from "./compose-config";
 import { validateOutputDirectory, validateOutputRoot } from "./output";
+import { createRsdoctorPlugin } from "./rsdoctor";
 
 export { composeConfig } from "./compose-config";
 
@@ -53,6 +54,13 @@ async function initializeBackend(
     cspHeader: initialCspHeader,
     resourceProxies,
   } = await prepareConfig(context);
+
+  if (context.command === "build" && context.overrides.rsdoctor === true) {
+    config.plugins = [
+      ...(config.plugins ?? []),
+      await createRsdoctorPlugin(context.root),
+    ];
+  }
 
   if (context.command === "dev") {
     config.server = { ...config.server, middlewareMode: true };

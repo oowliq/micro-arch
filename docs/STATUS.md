@@ -1,5 +1,29 @@
 # Состояние Micro Chef
 
+## Анализ сборки Rsdoctor
+
+Добавлен `chef build --rsdoctor`: стандартный backend лениво загружает
+`@rsdoctor/core` 2.0.4 и сохраняет brief HTML-отчёт в
+`<root>/.rsdoctor/rsdoctor-report.html`. Браузер автоматически не открывается,
+процесс завершается после сборки. Обычная сборка и false не включают анализ;
+dev/preview отклоняют флаг. Core и ChefConfig не расширялись.
+Каталог исключён из Git и находится вне обычного dist.
+
+Проверены RED→GREEN, реальная MF-сборка с --out-dir и пробелами в пути,
+серверные артефакты, help, отдельный пример remote, code-simplifier и финальный
+craftsmanship/diff review. `pnpm check` прошёл на macOS arm64 / Bun 1.4.5:
+22/22 задач (9 из кеша), format/lint/build/typecheck, 137 unit,
+82 integration/compatibility, 20 Chromium и установка 6 tarballs.
+Сохраняется предупреждение tsdown о генераторе деклараций TypeScript 7.0.
+Windows CI не запускался.
+
+Особенность upstream 2.0.4: даже с disableClientServer внутренний сервер
+временно стартует и затем закрывается; для сборки нужны разрешённые локальные
+сокеты. Отчёт анализирует клиентский Rspack bundle, без просмотра исходников
+в brief-режиме; серверная Bun-сборка не профилируется.
+Контракт: [Rsdoctor](superpowers/specs/2026-12-02-rsdoctor-design.md).
+Существующие изменения STATUS сохранены. Коммит/push не выполнялись.
+
 ## Прокси микрофронтов в build
 
 Добавлен `chef build --proxy-remotes`. Он использует `federation.devOrigin`

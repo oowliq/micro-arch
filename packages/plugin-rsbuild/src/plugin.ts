@@ -23,6 +23,10 @@ export function createRsbuildPlugin() {
           description: "Собрать проект для production",
           options: {
             ...output,
+            rsdoctor: {
+              type: "boolean" as const,
+              description: "Создать HTML-отчёт Rsdoctor об анализе сборки",
+            },
             "proxy-remotes": {
               type: "boolean" as const,
               description: "Добавить в сборку прокси микрофронтов как в dev",
