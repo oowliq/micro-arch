@@ -2,6 +2,36 @@
 
 Обновлено: 2026-12-02. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
+## Строковое значение backends.to
+
+По запросу пользователя удалён transform поля to: разбор URL, ограничения
+протокола/credentials/query/fragment и нормализация завершающих слешей.
+Остаётся проверка на string с русской ошибкой типа; значение сохраняется как есть.
+Проверки from, дубликатов и структуры конфигурации сохранены. HTTP-прокси
+напрямую дописывает суффикс и query, поэтому завершающий слеш to сохраняется
+и может образовать двойной слеш в запросе.
+
+Обновлены schema/HTTP/CLI-тесты и документация. Регрессия сохранения строки
+сначала падала; после пересборки проходит. Удалён неиспользуемый текст ошибки,
+выполнены code-simplifier, craftsmanship review и проверка diff.
+Финальный `pnpm check` прошёл на macOS arm64: 22/22 задач (15 из кеша),
+format/lint/build/typecheck, unit/integration, 11 Chromium scenarios и 6 tarballs.
+Windows CI не запускался. Предыдущие правки путей сохранены; коммит/push не выполнялись.
+
+## Пути remote через дефис
+
+Автоматические пути из `@scope/name` теперь используют `scope-name`: `@` удаляется,
+разделитель `/` заменяется на `-`. Manifest и получение типов используют
+`/scope-name/mf-manifest.json`, dev-прокси — `/__chef/remotes/scope-name/`.
+Явные entry/basePath и scoped-импорты сохраняются. Совпадающие dev-пути разных
+имён отклоняются с понятной ошибкой вместо обращения к неверному upstream.
+
+Регрессионные проверки путей и коллизий сначала падали, после исправления проходят.
+Выполнены отдельный code-simplifier, итоговый craftsmanship review и проверка diff.
+`pnpm check` прошёл на macOS arm64: 22/22 задач (12 из кеша), format/lint,
+build/typecheck, unit/integration, 11 Chromium scenarios и 6 tarballs.
+Windows CI не запускался. Коммит/push не выполнялись.
+
 ## Dev-прокси без ограничения publicPath
 
 По запросу пользователя удалена проверка manifest на publicPath auto и запрет
@@ -378,7 +408,7 @@ MVP: конфигурация объектом или async factory, plugin grap
 
 ## Scoped federation
 
-Добавлены обязательные `app.scope`/`app.name`, публичная идентичность `@scope/name` и remotes-массив строк либо `{ name, entry }`. По умолчанию manifest запрашивается с `/scope/name/mf-manifest.json` на текущем origin; явный entry принимает root-relative путь или HTTP(S) URL к `.json`. Дубликаты имён и неверные entry отклоняются. Внутренние MF container names кодируются без коллизий; scoped aliases сохраняются в импортах.
+Добавлены обязательные `app.scope`/`app.name`, публичная идентичность `@scope/name` и remotes-массив строк либо `{ name, entry }`. По умолчанию manifest запрашивается с `/scope-name/mf-manifest.json` на текущем origin; явный entry принимает root-relative путь или HTTP(S) URL к `.json`. Дубликаты имён и неверные entry отклоняются. Внутренние MF container names кодируются без коллизий; scoped aliases сохраняются в импортах.
 
 Изначальный default `/scope/name/` заменён по запросу пользователя на корень: `basePath: ""`. Нужный префикс задаётся явно верхнеуровневым `basePath`, без обязательного завершающего слеша. `dev.assetPrefix`/`output.assetPrefix` по умолчанию auto: это сохраняет origin manifest для чанков и работу через общий proxy. Production routing обеспечивает внешний сервер. Сквозной remote HMR/WebSocket через proxy не входит в проверенные гарантии.
 
@@ -410,7 +440,7 @@ Host/remote используют async bootstrap и TSX. Host через lazy/Su
 
 ## Корневой basePath и HTML assets
 
-По запросу пользователя приложение по умолчанию размещается в корне: верхнеуровневый basePath имеет значение "". Префикс задаётся явно, например basePath: "/demo/shell", и не выводится из app.scope/name. Входной trailing slash нормализуется; URL точного mount и вложенные SPA-маршруты доступны без принудительного редиректа со слешем. Примеры host/remote используют корень разных origin. Соглашение remotes по имени /scope/name/mf-manifest.json сохранено: для него remote явно задаёт basePath; для remote в корне указывается полный entry.
+По запросу пользователя приложение по умолчанию размещается в корне: верхнеуровневый basePath имеет значение "". Префикс задаётся явно, например basePath: "/demo/shell", и не выводится из app.scope/name. Входной trailing slash нормализуется; URL точного mount и вложенные SPA-маршруты доступны без принудительного редиректа со слешем. Примеры host/remote используют корень разных origin. Соглашение remotes по имени /scope-name/mf-manifest.json сохранено: для него remote явно задаёт basePath; для remote в корне указывается полный entry.
 
 Причина исходных JS 404: auto assetPrefix оставлял в HTML относительные пути, которые браузер вычислял от URL страницы. CLI задаёт отдельный HTML publicPath от итогового server.base, сохраняя auto для runtime чанков и origin federation. Явные CDN assetPrefix и пользовательский HTML publicPath сохраняются. Production static проверяет границу префикса, обслуживает mount без slash и SPA-навигацию с вложенным trailing slash.
 

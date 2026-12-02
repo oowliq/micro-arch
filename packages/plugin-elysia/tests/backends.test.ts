@@ -3,20 +3,30 @@ import { createBackendHandler, normalizeBackends } from "../src/backends";
 
 const logger = { info() {}, warn() {}, error() {} };
 
-test("backends normalize paths and reject invalid runtime configuration without leaking targets", () => {
+test("backends normalize prefixes, preserve target strings and reject invalid shapes", () => {
   expect(
     normalizeBackends([{ from: "/api/", to: "https://example.com/v1/" }]),
-  ).toEqual([{ from: "/api", to: "https://example.com/v1" }]);
+  ).toEqual([{ from: "/api", to: "https://example.com/v1/" }]);
+
+  for (const to of [
+    "relative",
+    "",
+    "file:///secret",
+    "https://user:secret@example.com",
+    "https://example.com/?secret=value",
+    "https://example.com/#fragment",
+  ]) {
+    expect(normalizeBackends([{ from: "/api", to }])).toEqual([
+      { from: "/api", to },
+    ]);
+  }
 
   for (const input of [
     null,
     {},
     [{ from: "api", to: "http://example.com" }],
-    [{ from: "/api", to: "file:///secret" }],
-    [{ from: "/api", to: "https://user:secret@example.com" }],
-    [{ from: "/api", to: "https://example.com/?secret=value" }],
-    [{ from: "/api", to: "https://example.com/#fragment" }],
     [{ from: "/api" }],
+    [{ from: "/api", to: { value: "secret" } }],
     [
       { from: "/api", to: "http://example.com" },
       { from: "/api/", to: "http://other.com" },
@@ -87,7 +97,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
     expect(response?.status).toBe(201);
     expect(response?.headers.get("set-cookie")).toBe("session=one; HttpOnly");
     expect(await response?.json()).toEqual({
-      path: "/v2/users",
+      path: "/v2//users",
       query: "?q=a%2Fb&q=2",
       method: "POST",
       body: "raw=payload",

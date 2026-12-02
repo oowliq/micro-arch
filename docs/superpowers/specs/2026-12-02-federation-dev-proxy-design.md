@@ -29,10 +29,12 @@ federation: {
 с `typesOrigin`: HTTP(S) origin без пути, query, fragment и credentials.
 Отдельное поле origin у remote не требуется: оно уже выражается абсолютным entry.
 
-- Строковое имя разрешается в `/scope/name/mf-manifest.json` на devOrigin.
+- Строковое имя разрешается в `/scope-name/mf-manifest.json` на devOrigin.
 - Entry от `/` разрешается на devOrigin с сохранением пути и query.
 - Абсолютный entry используется как upstream целиком, независимо от devOrigin.
-- В dev браузер получает локальный URL отдельного прокси для каждого remote.
+- В dev браузер получает локальный URL, например `/__chef/remotes/scope-name/mf-manifest.json`.
+  При построении сегмента из `@scope/name` удаляется `@`, а `/` заменяется на `-`.
+  Совпадающие пути разных remotes отклоняются с ошибкой.
   Проксируются manifest, remoteEntry, JS, CSS и остальные ресурсы сборки.
   Разные remote с одинаковыми именами файлов не конфликтуют.
 - Для относительного entry без devOrigin нужна понятная ошибка настройки,

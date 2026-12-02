@@ -6,6 +6,15 @@ import { createFederationProxy } from "../src/dev-proxy";
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 
+test("development remotes reject names that produce the same proxy path", () => {
+  expect(() =>
+    resolveDevelopmentRemotes({
+      devOrigin: "https://common.example",
+      remotes: ["@test-tools/catalog", "@test/tools-catalog"],
+    }),
+  ).toThrow(/путь dev-прокси/);
+});
+
 test("development remotes use the common origin unless entry is absolute", () => {
   const remotes = resolveDevelopmentRemotes({
     devOrigin: "https://common.example",
@@ -16,14 +25,14 @@ test("development remotes use the common origin unless entry is absolute", () =>
     ],
   });
   expect(remotes.map((remote) => remote.upstream.href)).toEqual([
-    "https://common.example/test/catalog/mf-manifest.json",
+    "https://common.example/test-catalog/mf-manifest.json",
     "https://common.example/custom/manifest.json?v=2",
     "http://localhost:3002/mf-manifest.json",
   ]);
   expect(remotes.map((remote) => remote.entry)).toEqual([
-    "/__chef/remotes/test/catalog/mf-manifest.json",
-    "/__chef/remotes/test/custom/manifest.json?v=2",
-    "/__chef/remotes/test/local/mf-manifest.json",
+    "/__chef/remotes/test-catalog/mf-manifest.json",
+    "/__chef/remotes/test-custom/manifest.json?v=2",
+    "/__chef/remotes/test-local/mf-manifest.json",
   ]);
   expect(() =>
     resolveDevelopmentRemotes({ remotes: ["@test/missing"] }),
@@ -148,7 +157,7 @@ test("proxy serves configured remote resources without restricting manifest publ
     throw new Error("Missing address");
   }
   const host = `http://127.0.0.1:${address.port}`;
-  const prefix = "/__chef/remotes/test/remote/";
+  const prefix = "/__chef/remotes/test-remote/";
   try {
     expect((await fetch(host + remotes[0].entry)).status).toBe(200);
     expect((await fetch(`${host}${prefix}cached.js`)).status).toBe(304);
@@ -205,7 +214,7 @@ test("proxy serves configured remote resources without restricting manifest publ
       400,
     );
     expect(
-      (await fetch(`${host}/__chef/remotes/test/unknown/chunk.js`)).status,
+      (await fetch(`${host}/__chef/remotes/test-unknown/chunk.js`)).status,
     ).toBe(404);
     expect(requests.length).toBe(before);
     const cancelled = new AbortController();

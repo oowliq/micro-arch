@@ -4,8 +4,6 @@ import type { BackendProxy } from "./types";
 
 const prefixError =
   "укажите абсолютный путь без query, fragment, шаблонов или переходов ..";
-const targetError =
-  "укажите HTTP(S) URL без учётных данных, query или fragment";
 
 const backendProxySchema = z.strictObject(
   {
@@ -16,23 +14,7 @@ const backendProxySchema = z.strictObject(
         prefixError,
       )
       .transform((value) => value.replace(/\/+$/, "") || "/"),
-    to: z.string({ error: targetError }).transform((value, context) => {
-      const target = URL.parse(value);
-
-      if (
-        !/^https?:\/\//.test(value) ||
-        /[\\\s?#]/.test(value) ||
-        !target ||
-        target.username ||
-        target.password
-      ) {
-        context.addIssue({ code: "custom", message: targetError });
-
-        return z.NEVER;
-      }
-
-      return target.href.replace(/\/+$/, "");
-    }),
+    to: z.string({ error: "ожидалась строка" }),
   },
   {
     error: (issue) =>

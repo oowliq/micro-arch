@@ -256,7 +256,7 @@ test("basePath defaults to root and normalizes trailing slashes", () => {
   }
 });
 
-test("backends config defaults, normalizes and freezes proxy mappings", () => {
+test("backends config normalizes prefixes, preserves targets and freezes mappings", () => {
   const app = { scope: "test", name: "proxy" };
 
   expect(resolveChefConfig({ app }, {}, ctx).backends).toEqual([]);
@@ -267,7 +267,7 @@ test("backends config defaults, normalizes and freezes proxy mappings", () => {
   );
 
   expect(config.backends).toEqual([
-    { from: "/api", to: "http://localhost:8080/v1" },
+    { from: "/api", to: "http://localhost:8080/v1/" },
   ]);
   expect(Object.isFrozen(config.backends[0])).toBe(true);
 
@@ -288,7 +288,7 @@ test("backend errors retain individual schema paths without exposing target valu
     validateConfig({
       app: { scope: "test", name: "proxy" },
       backends: [
-        { from: "relative", to: "https://user:private-sentinel@example.com" },
+        { from: "relative", to: { value: "private-sentinel@example.com" } },
       ],
     });
 

@@ -6,12 +6,19 @@ export function federationContainerName(name: string): string {
   return `chef_${Buffer.from(name, "utf8").toString("hex")}`;
 }
 
+function remotePathSegment(name: string): string {
+  return name.slice(1).replace("/", "-");
+}
+
 export function resolveFederationRemote(remote: FederationRemote): {
   name: string;
   entry: string;
 } {
   if (typeof remote === "string") {
-    return { name: remote, entry: `/${remote.slice(1)}/mf-manifest.json` };
+    return {
+      name: remote,
+      entry: `/${remotePathSegment(remote)}/mf-manifest.json`,
+    };
   }
 
   return remote;
@@ -39,6 +46,8 @@ export interface DevelopmentRemote {
 export function resolveDevelopmentRemotes(
   options: FederationOptions,
 ): DevelopmentRemote[] {
+  const prefixes = new Set<string>();
+
   return (options.remotes ?? []).map((remote) => {
     const { name, entry } = resolveFederationRemote(remote);
 
@@ -49,7 +58,16 @@ export function resolveDevelopmentRemotes(
     }
 
     const upstream = new URL(entry, options.devOrigin);
-    const prefix = `/__chef/remotes/${name.slice(1)}/`;
+    const prefix = `/__chef/remotes/${remotePathSegment(name)}/`;
+
+    if (prefixes.has(prefix)) {
+      throw new ChefError(
+        `Remote ${name} использует уже занятый путь dev-прокси ${prefix}`,
+      );
+    }
+
+    prefixes.add(prefix);
+
     const filename = upstream.pathname.slice(
       upstream.pathname.lastIndexOf("/") + 1,
     );

@@ -31,7 +31,7 @@ test("dev proxies named, custom and absolute remotes including CSS and dynamic c
 
   try {
     for (const [index, name] of ["catalog", "reports", "local"].entries()) {
-      const basePath = index === 0 ? "/test/catalog" : "";
+      const basePath = index === 0 ? "/test-catalog" : "";
       const project = await fixture(
         `export default {
         app: { scope: "test", name: "${name}" }, basePath: "${basePath}",
@@ -110,7 +110,7 @@ test("dev proxies named, custom and absolute remotes including CSS and dynamic c
       ).toBe("rgb(12, 34, 56)");
       expect(
         requests.some((url) =>
-          url.includes(`/__chef/remotes/test/${name}/mf-manifest.json`),
+          url.includes(`/__chef/remotes/test-${name}/mf-manifest.json`),
         ),
       ).toBe(true);
     }

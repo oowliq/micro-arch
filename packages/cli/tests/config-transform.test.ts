@@ -136,14 +136,14 @@ test("final config validation prevents setup and errors do not leak external val
       (config) => ({
         ...config,
         backends: [
-          { from: "/api", to: "https://user:private-sentinel@example.com" },
+          { from: "relative", to: "https://user:private-sentinel@example.com" },
         ],
       }),
     ],
   });
   expect(result.code).toBe(2);
   expect(setupRan).toBe(false);
-  expect(result.messages).toContain("backends.0.to");
+  expect(result.messages).toContain("backends.0.from");
   expect(result.messages).not.toContain("private-sentinel");
 });
 

@@ -49,7 +49,7 @@ for (const mode of ["dev", "preview"] as const) {
       ).toBe("Привет из React remote");
       const remotePrefix =
         mode === "dev"
-          ? "http://127.0.0.1:3000/__chef/remotes/admin/remote/"
+          ? "http://127.0.0.1:3000/__chef/remotes/admin-remote/"
           : "http://127.0.0.1:3001/";
 
       expect(requests).toContain(`${remotePrefix}mf-manifest.json`);
@@ -105,7 +105,7 @@ for (const mode of ["dev", "preview"] as const) {
       projects.push(
         await fixture(
           `export default {
-        app: { scope: "admin", name: "widgets" }, basePath: "/admin/widgets",
+        app: { scope: "admin", name: "widgets" }, basePath: "/admin-widgets",
         server: { host: "127.0.0.1", port: 31992 },
         federation: { exposes: { "./value": "./src/index.ts" } },
       };`,
@@ -136,7 +136,7 @@ for (const mode of ["dev", "preview"] as const) {
         await ready(
           31991 + index,
           process,
-          ["/admin/mfe/", "/admin/widgets/", "/custom/widgets/"][index],
+          ["/admin/mfe/", "/admin-widgets/", "/custom/widgets/"][index],
         );
       }
 
@@ -150,7 +150,7 @@ for (const mode of ["dev", "preview"] as const) {
             url.pathname.startsWith("/admin/mfe/") ||
             url.pathname.startsWith("/__chef/remotes/")
               ? 31991
-              : url.pathname.startsWith("/admin/widgets/")
+              : url.pathname.startsWith("/admin-widgets/")
                 ? 31992
                 : url.pathname.startsWith("/custom/widgets/")
                   ? 31993
@@ -201,8 +201,8 @@ for (const mode of ["dev", "preview"] as const) {
       );
 
       for (const path of mode === "dev"
-        ? ["/__chef/remotes/admin/widgets/", "/__chef/remotes/other/widgets/"]
-        : ["/admin/widgets/", "/custom/widgets/"]) {
+        ? ["/__chef/remotes/admin-widgets/", "/__chef/remotes/other-widgets/"]
+        : ["/admin-widgets/", "/custom/widgets/"]) {
         expect(requests).toContain(`${origin}${path}mf-manifest.json`);
         expect(
           requests.some(

@@ -347,7 +347,7 @@ test("dev downloads types through devOrigin with explicit typesOrigin taking pre
       );
       expect(await Bun.file(declaration).exists()).toBe(true);
       expect(requests[explicit ? 1 : 0]).toContain(
-        "/test/proxytypes/mf-manifest.json",
+        "/test-proxytypes/mf-manifest.json",
       );
       expect(requests[explicit ? 0 : 1]).toEqual([]);
       expect(await stop(development)).toMatchObject({

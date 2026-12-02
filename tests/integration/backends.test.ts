@@ -26,7 +26,7 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
   const project = await fixture(
     `export default async () => ({
     app:{scope:'test',name:'backends'},basePath:'/frontend',federation:false,
-    backends:[{from:'/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1/'}],
+    backends:[{from:'/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1'}],
     server:{host:'127.0.0.1',port:31992}
   });`,
     undefined,

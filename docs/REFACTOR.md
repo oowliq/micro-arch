@@ -65,7 +65,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Scoped federation
 
-Последующее согласованное изменение заменяет прежний контракт конфигурации: обязательные `app.scope` и `app.name`, remotes-массив строк или `{ name, entry }`. URL по имени — `/scope/name/mf-manifest.json`. Собственный путь теперь задаётся `basePath` (по умолчанию `""`, корень); он не выводится из scope/name. `assetPrefix: auto` сохраняет origin remote, а HTML использует отдельный абсолютный путь assets от basePath. Это намеренный breaking change до публикации; прежний объект `alias: "name@url"` больше не принимается. Примеры и fixtures мигрированы. См. [дизайн](superpowers/specs/2026-12-01-scoped-federation-design.md).
+Последующее согласованное изменение заменяет прежний контракт конфигурации: обязательные `app.scope` и `app.name`, remotes-массив строк или `{ name, entry }`. URL по имени — `/scope-name/mf-manifest.json`. Собственный путь теперь задаётся `basePath` (по умолчанию `""`, корень); он не выводится из scope/name. `assetPrefix: auto` сохраняет origin remote, а HTML использует отдельный абсолютный путь assets от basePath. Это намеренный breaking change до публикации; прежний объект `alias: "name@url"` больше не принимается. Примеры и fixtures мигрированы. См. [дизайн](superpowers/specs/2026-12-01-scoped-federation-design.md).
 
 ## Elysia
 
@@ -95,7 +95,7 @@ Rsbuild-фабрика больше не принимает Registry и mutable 
 
 ## Backend-схема и таблица файлов
 
-Ручная проверка `backends` заменена общей `backendsSchema` на Zod 4.6.7 в `@micro-chef/server`. CLI использует её напрямую внутри полной `ChefConfig`; `normalizeBackends` сохраняет runtime-проверку standalone и безопасные русские сообщения. Строгие поля, ограничения URL/путей, нормализация и проверка дубликатов остаются общими. Ошибки CLI содержат отдельные пути `backends.<index>.<field>`.
+Ручная проверка `backends` заменена общей `backendsSchema` на Zod 4.6.7 в `@micro-chef/server`. CLI использует её напрямую внутри полной `ChefConfig`; `normalizeBackends` сохраняет runtime-проверку standalone и безопасные русские сообщения. Строгие поля, ограничения и нормализация from, проверка дубликатов остаются общими. По уточнению 2026-12-02 to проверяется только на строку и сохраняется без разбора URL и нормализации. Ошибки CLI содержат отдельные пути `backends.<index>.<field>`.
 
 Сводка файлов Rsbuild использует cli-table3 0.6.5: без рамок и собственных цветов, с выравниванием размеров и обрезкой имён длиннее 80 экранных колонок. Вывод остаётся через Logger с сохранением logLevel, русских подписей и итогового размера. Ширина имён вычисляется `Bun.stringWidth`, перенос строк не включён.
 
