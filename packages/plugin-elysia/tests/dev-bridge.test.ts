@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
 import type { Elysia } from "elysia";
-import type { DevelopmentBridge } from "@micro-chef/server";
+import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
 import { startDevelopment } from "../src/dev";
 
-async function startBridge(middlewares: DevelopmentBridge["middlewares"]) {
+async function startBridge(
+  middlewares: DevelopmentBridge["middlewares"],
+  csp?: CspHeader,
+) {
   let application: Elysia | undefined;
   const server = await startDevelopment(
     { host: "127.0.0.1", port: 0 },
@@ -21,6 +24,7 @@ async function startBridge(middlewares: DevelopmentBridge["middlewares"]) {
         application = app;
       },
     },
+    csp,
   );
   const origin = application?.server?.url.origin;
 
@@ -41,16 +45,19 @@ const representations = [
 
 for (const { encoding, bytes } of representations) {
   test(`dev bridge preserves ${encoding} representation bytes and metadata`, async () => {
-    const server = await startBridge((request, response) => {
-      response.writeHead(200, {
-        "content-type": "application/octet-stream",
-        "content-encoding": encoding,
-        "content-length": String(bytes.length),
-        etag: '"encoded-version"',
-        "set-cookie": ["a=1; Path=/", "b=2; Path=/"],
-      });
-      response.end(request.method === "HEAD" ? undefined : bytes);
-    });
+    const server = await startBridge(
+      (request, response) => {
+        response.writeHead(200, {
+          "content-type": "application/octet-stream",
+          "content-encoding": encoding,
+          "content-length": String(bytes.length),
+          etag: '"encoded-version"',
+          "set-cookie": ["a=1; Path=/", "b=2; Path=/"],
+        });
+        response.end(request.method === "HEAD" ? undefined : bytes);
+      },
+      { name: "Content-Security-Policy", value: "default-src 'none'" },
+    );
 
     try {
       for (const method of ["GET", "HEAD"]) {
@@ -60,6 +67,9 @@ for (const { encoding, bytes } of representations) {
         });
 
         expect(response.status).toBe(200);
+        expect(response.headers.get("content-security-policy")).toBe(
+          "default-src 'none'",
+        );
         expect(response.headers.get("content-encoding")).toBe(encoding);
         expect(response.headers.get("content-length")).toBe(
           String(bytes.length),

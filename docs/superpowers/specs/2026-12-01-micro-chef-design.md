@@ -200,3 +200,11 @@ Rsbuild поддерживает программные build/startDevServer/pre
 ## Типы микрофронтов
 
 Последующее расширение включает типы remotes/exposes при dev/build, `CHEF_TYPES_DISABLED` и отдельную команду `chef types`. Относительные entry разрешаются для скачивания через выбранный пользователем `federation.typesOrigin`. Это заменяет первоначальное ограничение MVP без federation-типов. См. [контракт типов](2026-12-01-federation-types-design.md).
+
+## Управляемая CSP
+
+Согласованное расширение: security.csp задаёт allowlist CSP через типизированные
+директивы, поддерживает пресеты, reportOnly и отключение. Политика применяется
+к документу host; remotes не расширяют её автоматически. Production-политика
+сохраняется в серверном build snapshot; dev-исключения ограничены CSS/HMR.
+Полный контракт и уточнение worker-src — [дизайн CSP](2026-12-02-csp-design.md).

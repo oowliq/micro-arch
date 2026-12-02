@@ -27,12 +27,16 @@ export async function startProduction(
   }
 
   const proxy = createBackendHandler(metadata.backends, logger);
-  const app = await createApplication(configuration, {
-    command,
-    mode: metadata.mode,
-    logger,
-    options: metadata.options ?? {},
-  });
+  const app = await createApplication(
+    configuration,
+    {
+      command,
+      mode: metadata.mode,
+      logger,
+      options: metadata.options ?? {},
+    },
+    metadata.csp,
+  );
   const assets = await createAssetHandler(directory, metadata);
 
   app.all(

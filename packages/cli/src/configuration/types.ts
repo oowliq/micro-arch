@@ -1,4 +1,4 @@
-import type { BackendProxy } from "@micro-chef/server";
+import type { BackendProxy, SecurityOptions } from "@micro-chef/server";
 import type { ServerOptions, ServerConfiguration } from "@micro-chef/server";
 import type { ChefPlugin, ConfigContext, Logger } from "@micro-chef/core";
 import type { FederationOptions } from "@micro-chef/plugin-module-federation";
@@ -14,6 +14,7 @@ export interface ChefConfigContext extends Readonly<ConfigContext> {
 
 /** Values composed before validation; presets or transformers may supply app fields. */
 export interface ChefConfigValues {
+  security?: SecurityOptions;
   basePath?: string;
   backends?: readonly BackendProxy[];
   app?: { scope?: string; name?: string; entry?: string };
@@ -55,6 +56,7 @@ export function definePreset<Preset extends ChefPreset>(
 
 /** Configuration available to commands after defaults, CLI overrides and path resolution. */
 export interface ResolvedChefConfig {
+  security: Readonly<SecurityOptions>;
   basePath: string;
   backends: readonly BackendProxy[];
   app: Readonly<{ scope: string; name: string; entry: string }>;

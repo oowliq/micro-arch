@@ -1,3 +1,4 @@
+import { configureCsp, validateCspHeaders } from "./csp";
 import { join } from "node:path";
 import { resolveServerProvider, type ServerProvider } from "@micro-chef/server";
 import {
@@ -46,7 +47,11 @@ async function initializeBackend(
   context: BuildContext,
   provider: ServerProvider,
 ) {
-  const { config, nativeValidators } = await prepareConfig(context);
+  const {
+    config,
+    nativeValidators,
+    cspHeader: initialCspHeader,
+  } = await prepareConfig(context);
 
   if (context.command === "dev") {
     config.server = { ...config.server, middlewareMode: true };
@@ -72,6 +77,8 @@ async function initializeBackend(
           : "build",
   });
   const normalized = rsbuild.getNormalizedConfig();
+
+  const cspHeader = configureCsp(normalized, context, initialCspHeader);
 
   if (normalized.root !== context.root || normalized.mode !== config.mode) {
     throw new ChefError("Нативный плагин изменил защищённые root/mode");
@@ -128,6 +135,7 @@ async function initializeBackend(
   rsbuild.onBeforeCreateCompiler({
     order: "post",
     handler: ({ bundlerConfigs }) => {
+      validateCspHeaders(normalized.server.headers, cspHeader);
       configureInfrastructureLogging(bundlerConfigs, rsbuild.logger);
       validateOutput(bundlerConfigs);
 
@@ -144,6 +152,8 @@ async function initializeBackend(
       const result = await withBuildDiagnostics(() => rsbuild.build());
 
       close = result.close;
+      validateCspHeaders(normalized.server.headers, cspHeader);
+
       const origin =
         normalized.server.cors === true
           ? "*"
@@ -163,6 +173,7 @@ async function initializeBackend(
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory: context.config.output.dir,
         settings: {
+          csp: cspHeader,
           options: context.config.server.options ?? {},
           backends: context.config.backends ?? [],
           base: normalized.server.base.replace(/\/+$/, "") || "/",
@@ -192,7 +203,10 @@ async function initializeBackend(
       );
 
       close = () => server.close();
+      validateCspHeaders(normalized.server.headers, cspHeader);
+
       const runningServer = await provider.startDev({
+        csp: cspHeader,
         root: context.root,
         server: {
           ...context.config.server,
@@ -217,6 +231,8 @@ async function initializeBackend(
           await server.close();
         }
       };
+
+      validateCspHeaders(normalized.server.headers, cspHeader);
       server.printUrls();
 
       return runningServer;

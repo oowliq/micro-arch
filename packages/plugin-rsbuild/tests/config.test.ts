@@ -96,3 +96,102 @@ test("configure preserves equivalent output paths and asset subdirectories", asy
 
   expect(config.output?.distPath).toEqual({ root: "./dist/", js: "scripts" });
 });
+
+test("CSP headers survive custom configuration and use report-only when requested", async () => {
+  const context = ctx({
+    config: {
+      ...ctx().config,
+      security: { csp: { reportOnly: true, directives: { imgSrc: [] } } },
+    },
+  });
+  const config = await composeConfig(context);
+  expect(
+    config.server?.headers?.["Content-Security-Policy-Report-Only"],
+  ).toContain("img-src 'none';");
+  expect(config.server?.headers?.["Content-Security-Policy"]).toBeUndefined();
+});
+
+test("CSP refuses manual headers regardless of casing", async () => {
+  for (const header of [
+    "content-security-policy",
+    "CONTENT-SECURITY-POLICY-REPORT-ONLY",
+  ]) {
+    const context = ctx({
+      config: { ...ctx().config, security: { csp: true } },
+    });
+    context.config.rsbuild.configure = (config) => {
+      config.server = {
+        ...config.server,
+        headers: { [header]: "default-src *" },
+      };
+    };
+    await expect(composeConfig(context)).rejects.toThrow(/CSP/);
+  }
+});
+
+test("dev CSP targets the configured HMR endpoint without eval", async () => {
+  const context = ctx({
+    command: "dev",
+    mode: "development",
+    config: { ...ctx().config, security: { csp: true } },
+  });
+  context.config.rsbuild.configure = (config) => {
+    config.dev = {
+      ...config.dev,
+      client: {
+        host: "hmr.example.com",
+        port: 4443,
+        protocol: "wss",
+        path: "/updates",
+      },
+    };
+  };
+  const config = await composeConfig(context);
+  const header = config.server?.headers?.["Content-Security-Policy"];
+  expect(header).toContain(
+    "connect-src 'self' wss://hmr.example.com:4443/updates;",
+  );
+  expect(header).not.toContain("unsafe-eval");
+});
+
+test("dev CSP safely serializes HMR paths containing policy delimiters", async () => {
+  const context = ctx({
+    command: "dev",
+    config: { ...ctx().config, security: { csp: true } },
+  });
+  context.config.rsbuild.configure = (config) => {
+    config.dev = { client: { path: "/updates;v1,stream" } };
+  };
+  const config = await composeConfig(context);
+  expect(config.server?.headers?.["Content-Security-Policy"]).toContain(
+    "ws://localhost:3000/updates%3Bv1%2Cstream;",
+  );
+});
+
+test("dev CSP supports Rsbuild port placeholders and skips unused HMR resolution", async () => {
+  for (const explicit of [false, true]) {
+    const context = ctx({
+      command: "dev",
+      config: {
+        ...ctx().config,
+        security: {
+          csp: explicit ? { directives: { connectSrc: ["'self'"] } } : true,
+        },
+      },
+    });
+    context.config.rsbuild.configure = (config) => {
+      config.dev = {
+        client: {
+          host: explicit ? "unused host" : "localhost",
+          port: "<port>",
+        },
+      };
+    };
+    const config = await composeConfig(context);
+    expect(config.server?.headers?.["Content-Security-Policy"]).toContain(
+      explicit
+        ? "connect-src 'self';"
+        : "connect-src 'self' ws://localhost:3000/rsbuild-hmr;",
+    );
+  }
+});

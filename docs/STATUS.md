@@ -1,5 +1,69 @@
 # Состояние Micro Chef
 
+## Общая CSP в Elysia
+
+Управляемая security.csp теперь применяется к HTTP-ответам всего приложения
+Elysia в dev, preview и standalone: пользовательским маршрутам, frontend,
+ошибкам, редиректам и backend-прокси. Rsbuild передаёт типизированный CspHeader
+через серверный контракт; production использует снимок сборки. Существующие
+политики сохраняются и действуют совместно, одинаковая политика не дублируется.
+Статусы, MIME, cookies, сжатые байты и потоковые тела сохраняются.
+
+Общий обработчик изолирован в plugin-elysia/src/csp.ts и использует внутренний
+wrap Elysia 1.4.32. Независимое ревью обнаружило обходы при отключённом AOT
+и прямых Bun serve.routes/serve.error, а также потерю MIME при пересоздании
+Response. Исправления подтверждены RED→GREEN: неподдерживаемые настройки
+отклоняются до запуска, заголовок добавляется к исходному ответу; immutable
+headers обрабатываются отдельно. Ошибки Bun вне Elysia остаются за границей
+слоя. Автоматический ETag литеральных маршрутов Elysia отключается вместе
+с native static optimization; явные ETag/304 и frontend-кеширование сохранены.
+
+Выполнены отдельный code-simplifier, финальный craftsmanship review,
+независимое повторное ревью без блокирующих замечаний и проверка diff.
+Финальный pnpm check на macOS arm64 прошёл: 22/22 задач (12 из кеша),
+format/lint/build/typecheck, 134 unit, 78 integration/compatibility,
+19 Chromium scenarios и 6 tarballs. Проверены custom HTML CSP в браузере,
+перенос standalone без исходного серверного модуля, обе формы configure,
+async plugins, early/error/204/304, proxy, opaque bodies и WebSocket/HMR.
+Сохраняются две прежние lint info. Windows CI не запускался.
+Контракт и ограничения —
+[SERVER.md](SERVER.md#content-security-policy),
+[CONFIGURATION.md](CONFIGURATION.md#content-security-policy).
+
+## CSP с разрешёнными источниками
+
+Реализован утверждённый security.csp в chef.config.ts: true/объект включает
+ограничивающую allowlist CSP, false/отсутствие поля сохраняет прежний режим.
+Типизированные директивы заменяют списки источников, [] означает none;
+reportOnly переключает заголовок без блокировки. Пресеты объединяют директивы
+по именам; отключение/true сбрасывает старые разрешения. Полная Chef-схема
+остаётся в CLI, CSP-контракт/сериализация — в server, Core не менялся.
+
+Rsbuild передаёт CSP в dev и серверный build snapshot; preview/перенесённый
+standalone используют политику сборки. Dev добавляет только CSS inline и
+конкретный HMR endpoint для не переопределённых директив, без unsafe-eval.
+HMR учитывает native-нормализацию, placeholder <port>, кодирование разделителей
+пути и явный connectSrc. CSP host действует на загруженный remote;
+домены federation автоматически не добавляются. При раздаче dist через
+внешний nginx/CDN заголовок должен выставлять владелец размещения.
+
+Chromium воспроизвёл наследование worker-src от script-src: обещанный запрет
+workers обеспечен явным worker-src none. Независимое ревью выявило поздние
+hooks, HMR edge cases и регистр none; все замечания исправлены с RED→GREEN.
+Управляемый заголовок проверяется перед компиляцией, сохранением production
+snapshot и после запуска dev; ошибки освобождают созданные серверы/порты.
+Выполнены отдельный code-simplifier, финальный craftsmanship review и diff.
+
+Финальный pnpm check прошёл на macOS arm64: 22/22 задач (7 из кеша),
+format/lint/build/typecheck, 122 unit, 74 integration/compatibility,
+17 Chromium scenarios и 6 tarballs, включая публичные CSP-типы.
+Проверены внешние картинки/скрипты, inline/eval/Worker, reportOnly,
+MF с динамическими чанками, React Fast Refresh, CSS HMR и перенос standalone.
+Сохраняются две прежние lint info. Windows CI не запускался.
+Прежняя запись STATUS сохранена.
+Контракт и примеры — [CONFIGURATION.md](CONFIGURATION.md#content-security-policy),
+[дизайн](superpowers/specs/2026-12-02-csp-design.md).
+
 Обновлено: 2026-12-02. Рабочая ветка: `feat/mvp`, базовая — `master`.
 
 ## Один пресет и наследование

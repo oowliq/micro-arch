@@ -1,4 +1,8 @@
-import type { BackendProxy, ServerConfiguration } from "@micro-chef/server";
+import type {
+  BackendProxy,
+  ServerConfiguration,
+  SecurityOptions,
+} from "@micro-chef/server";
 import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
 import type { CommandContext, ExtensionExecutor } from "@micro-chef/core";
 
@@ -10,6 +14,7 @@ export interface RsbuildOptions {
 }
 
 export interface BuildConfig {
+  security?: SecurityOptions;
   basePath: string;
   backends?: readonly BackendProxy[];
   app: { scope: string; name: string; entry: string };

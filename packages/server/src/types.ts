@@ -1,3 +1,4 @@
+import type { CspHeader } from "./csp";
 import type { IncomingMessage, ServerResponse, Server } from "node:http";
 import type { Logger } from "@micro-chef/core";
 
@@ -56,6 +57,7 @@ export interface ServerHandle {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  readonly csp?: CspHeader;
   readonly options?: ServerOptionsData;
   readonly backends?: readonly BackendProxy[];
   readonly base: string;
@@ -73,6 +75,7 @@ export interface ServerBuildInput {
 }
 
 export interface ServerDevelopmentInput {
+  readonly csp?: CspHeader;
   readonly root: string;
   readonly server: ServerConfiguration;
   readonly context: ServerContext;

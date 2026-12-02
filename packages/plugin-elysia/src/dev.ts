@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import type { DevelopmentBridge } from "@micro-chef/server";
+import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
@@ -17,9 +17,10 @@ export async function startDevelopment(
   websocketPath: string,
   backends?: readonly BackendProxy[],
   configuration?: ServerConfig,
+  csp?: CspHeader,
 ) {
   const proxy = createBackendHandler(backends, context.logger);
-  const app = await createApplication(configuration, context);
+  const app = await createApplication(configuration, context, csp);
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
       response.statusCode = error ? 500 : 404;

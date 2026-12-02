@@ -1,3 +1,4 @@
+import { configureCsp } from "./csp";
 import { configureHtmlAssets } from "./html-assets";
 import { createMappedConfig } from "./mapped-config";
 import type { RsbuildPlugin } from "@rsbuild/core";
@@ -97,8 +98,9 @@ export async function prepareConfig(context: BuildContext) {
   }
 
   configureHtmlAssets(config, context.command);
+  const cspHeader = configureCsp(config, context);
 
-  return { config, nativeValidators };
+  return { config, nativeValidators, cspHeader };
 }
 
 export async function composeConfig(

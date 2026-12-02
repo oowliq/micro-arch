@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { backendsSchema, serverOptionsSchema } from "@micro-chef/server";
+import {
+  backendsSchema,
+  serverOptionsSchema,
+  cspSchema,
+} from "@micro-chef/server";
 import type { ChefPlugin } from "@micro-chef/core";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 import type { ChefConfigTransformer } from "./types";
@@ -180,6 +184,7 @@ const basePathSchema = z
   .default("");
 
 export const chefConfigSchema = z.strictObject({
+  security: z.strictObject({ csp: cspSchema.optional() }).prefault({}),
   basePath: basePathSchema,
   backends: backendsSchema,
   app: z.strictObject({
@@ -212,6 +217,7 @@ export const chefConfigSchema = z.strictObject({
 // Check the public shape before plugin setup; strings may still contain templates.
 export const chefConfigValuesSchema = z.strictObject({
   ...chefConfigSchema.shape,
+  security: z.strictObject({ csp: cspSchema.optional() }).optional(),
   basePath: z.string().optional(),
   app: z
     .strictObject({

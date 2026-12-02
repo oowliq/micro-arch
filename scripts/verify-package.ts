@@ -181,6 +181,9 @@ import {
   type ChefConfigTransformContext,
   type ChefConfigContext,
   type ChefTarget,
+  type CspOptions,
+  type CspDirectives,
+  type SecurityOptions,
   type ChefPreset,
   definePlugin,
   type CommandContext,
@@ -200,7 +203,11 @@ const targetFactory = defineConfig((context) => {
   const target: ChefTarget = typed.target;
   return {app:{scope:'test',name:target}};
 });
+const directives: CspDirectives = { imgSrc: ["'self'"] as const };
+const csp: CspOptions = { directives };
+const security: SecurityOptions = { csp };
 const explicitElysia = defineConfig({
+  security,
   app: { scope: "test", name: "explicit" },
   preset: company,
   server: { options: { service: "health" } },

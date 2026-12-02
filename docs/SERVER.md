@@ -47,6 +47,30 @@ runtime-секреты читайте из process.env внутри сервер
 `server.options`. Для типизации используйте `@micro-chef/cli/server`;
 основной `@micro-chef/cli` предназначен для build-конфигурации.
 
+## Content Security Policy
+
+`security.csp` в `chef.config.ts` задаёт общую политику для всех HTTP-ответов
+Elysia в dev, preview и standalone: пользовательских маршрутов, frontend,
+ошибок и backend-прокси. Существующие политики ответа сохраняются; общая
+политика добавляется без дублирования. Статусы, cookies, заголовки и потоковые
+тела сохраняются. Настройки и примеры — в
+[CONFIGURATION.md](CONFIGURATION.md#content-security-policy).
+
+Обработка готового Response изолирована в `src/csp.ts` серверного плагина.
+Она использует внутренний `Elysia.wrap` закреплённой версии 1.4.32:
+поздние публичные hooks и defaults не охватывают все static/early/error
+ответы. При обновлении Elysia обязательны проверки HTTP и WebSocket/HMR.
+Успешные WebSocket upgrade проходят без изменения. При включённой политике
+`aot: false` (включая `ELYSIA_AOT=false`), `serve.routes` и `serve.error`
+отклоняются до запуска сервера; используйте маршруты Elysia и `onError`.
+Ошибки самого Bun вне Elysia остаются за границей этого слоя.
+
+`wrap` отключает нативную оптимизацию литеральных маршрутов Elysia:
+Bun больше не вычисляет для них автоматический ETag. Для условного кеширования
+такого маршрута задавайте ETag и обработку If-None-Match явно.
+Явные ETag, ответы 304 и Content-Type сохраняются. Собственный обработчик
+frontend-файлов Chef продолжает использовать прежние правила кеширования.
+
 ## Статические файлы public
 
 Положите статические файлы в `public/` в root проекта. Дополнительная
@@ -219,3 +243,9 @@ Elysia buildProduction(root, outputDirectory, settings, projectConfigFile?)
 Backend URL берутся только из settings.backends, данные — из settings.options;
 старого fallback к исходному конфигу нет. startProduction принимает объект
 ServerConfig и metadata, а не export/factory основного конфига.
+
+Rsbuild передаёт вычисленный `csp?: CspHeader` в `ServerDevelopmentInput`
+и `ServerBuildSettings`; production сохраняет его в metadata. Elysia применяет
+эту политику после пользовательского configure и загрузки его плагинов.
+Обычные `headers` по-прежнему доступны альтернативным серверным провайдерам;
+для покрытия собственных маршрутов им нужно обработать поле `csp`.

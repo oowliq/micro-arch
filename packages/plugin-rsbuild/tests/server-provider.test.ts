@@ -26,6 +26,7 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
     );
     const outputDirectory = join(root, "dist");
     const config: BuildConfig = {
+      security: { csp: true },
       basePath: "/app",
       app: {
         scope: "test",
@@ -53,6 +54,11 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
           expect(
             await Bun.file(join(input.outputDirectory, "index.html")).exists(),
           ).toBe(true);
+          expect(input.settings.csp?.name).toBe("Content-Security-Policy");
+          expect(input.settings.csp?.value).toBe(
+            input.settings.headers["Content-Security-Policy"],
+          );
+          expect(input.settings.csp?.value).not.toContain("unsafe-inline");
           expect(input.configFile).toBe(join(root, "custom.config.ts"));
           expect(input.settings).toMatchObject({
             base: "/app",
@@ -67,6 +73,10 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
           calls.push("dev");
           expect(input.server).toEqual({ host: "127.0.0.1", port: 4321 });
           expect(input.context.command).toBe("dev");
+          expect(input.csp?.value).toContain(
+            "style-src 'self' 'unsafe-inline'",
+          );
+          expect(input.csp?.value).toContain("ws://127.0.0.1:4321/rsbuild-hmr");
           expect(input.backends).toEqual([
             { from: "/api", to: "http://backend.invalid" },
           ]);

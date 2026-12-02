@@ -1,3 +1,4 @@
+import type { CspOptions } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createDefaultPreset } from "../preset";
 import { createConfigDefaults } from "./schema";
@@ -24,6 +25,28 @@ function mergeFields<T extends object>(
   }
 
   return merged;
+}
+
+function mergeCsp(
+  previous: CspOptions | undefined,
+  next: CspOptions | undefined,
+): CspOptions | undefined {
+  if (next === undefined) {
+    return previous;
+  }
+
+  if (typeof next === "boolean") {
+    return next;
+  }
+
+  if (typeof previous !== "object") {
+    return next;
+  }
+
+  return {
+    ...mergeFields(previous, next),
+    directives: mergeFields(previous.directives, next.directives),
+  };
 }
 
 function mergeFragment(
@@ -53,6 +76,7 @@ function mergeFragment(
     output: mergeFields(previous.output, next.output),
     rsbuild: mergeFields(previous.rsbuild, next.rsbuild),
     federation,
+    security: { csp: mergeCsp(previous.security?.csp, next.security?.csp) },
     plugins: [...(previous.plugins ?? []), ...(next.plugins ?? [])],
   };
 }

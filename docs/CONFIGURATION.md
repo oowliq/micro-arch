@@ -203,3 +203,114 @@ Inline `server.configure` больше не поддерживается. Рек
 `ChefPreset` и результат `createDefaultPreset()` — объекты.
 Вместо регистрации contributor через `chefConfigPoint` укажите функцию
 в `configTransformers`. Старое поле и старый extension point удалены.
+
+## Content Security Policy
+
+`security.csp` управляет HTTP-заголовком CSP в dev, preview и standalone.
+По умолчанию поле отсутствует и Chef не добавляет политику. `false` отключает
+управляемую политику; `true` и `{}` включают ограничивающие defaults.
+
+В стандартном сервере Elysia политика действует на все HTTP-ответы: frontend,
+пользовательские маршруты из `chef.server.config.ts`, ошибки, редиректы и
+backend-прокси. Если маршрут или upstream уже прислал CSP, Chef добавляет
+общую политику рядом: браузер применяет обе, поэтому разрешения должны
+удовлетворять каждой из них. Одинаковая политика повторно не добавляется.
+`reportOnly` не отменяет существующую блокирующую CSP.
+
+Для общей политики нужен стандартный режим Elysia с AOT-компиляцией.
+При `aot: false`, `ELYSIA_AOT=false`, прямых Bun `serve.routes` или `serve.error`
+Chef останавливает запуск с ошибкой: эти пути обходят обработку CSP.
+Используйте маршруты Elysia и `onError`. Низкоуровневые ошибки Bun вне Elysia
+(например, транспортные ограничения) этим слоем не обрабатываются.
+
+```ts
+export default defineConfig({
+  app: { scope: "demo", name: "shell" },
+  security: {
+    csp: {
+      reportOnly: false,
+      directives: {
+        imgSrc: ["'self'", "https://images.example.com"],
+        scriptSrc: ["'self'", "https://scripts.example.com"],
+        connectSrc: ["'self'", "https://api.example.com"],
+      },
+    },
+  },
+});
+```
+
+Это политика разрешённых источников (allowlist), не nonce/hash Strict CSP.
+В production включены следующие defaults:
+
+```text
+default-src 'none'; script-src 'self'; script-src-attr 'none';
+style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self';
+object-src 'none'; worker-src 'none'; base-uri 'none';
+form-action 'self'; frame-ancestors 'none'
+```
+
+Разрешены same-origin скрипты, CSS, картинки, шрифты, запросы и отправка форм.
+Внешние источники, inline-скрипты/обработчики, eval, inline-стили, workers,
+встраивание страницы и object заблокированы. Остальные загрузки ограничены
+fallback-директивами CSP; `defaultSrc` не заменяет явно заданные defaults.
+Для workers установлен отдельный запрет: иначе они наследуют `scriptSrc`.
+
+Каждый указанный список **заменяет** соответствующую директиву. Пустой список
+означает `'none'`; неуказанные директивы сохраняются. Чтобы запретить картинки
+целиком, задайте `imgSrc: []`; чтобы разрешить data URL — добавьте `"data:"`
+явно. Ключевые слова записываются с одинарными кавычками внутри строки:
+`"'self'"`, `"'none'"`. Источники используют синтаксис CSP (включая явные
+wildcard, схемы и порты); некорректные разделители, пробелы, управляющие
+символы и сочетание `'none'` с другими источниками отклоняются.
+Не-ASCII домены задавайте в punycode, пути — с URL-кодированием.
+
+Поддерживаются `defaultSrc`, `scriptSrc`, `scriptSrcElem`, `scriptSrcAttr`,
+`styleSrc`, `styleSrcElem`, `styleSrcAttr`, `imgSrc`, `fontSrc`, `connectSrc`,
+`mediaSrc`, `workerSrc`, `childSrc`, `frameSrc`, `objectSrc`, `baseUri`,
+`formAction`, `frameAncestors` и булевый `upgradeInsecureRequests`.
+Последний по умолчанию выключен, чтобы локальный HTTP оставался доступным.
+Публичные типы `CspOptions`, `CspDirectives`, `SecurityOptions` доступны из
+`@micro-chef/cli` и `@micro-chef/server`.
+
+Пресеты объединяют CSP по полям, а `directives` — по именам директив;
+массивы источников заменяются. `undefined` не стирает унаследованное поле.
+`false` отключает унаследованную политику, `true` сбрасывает её к defaults,
+объект после отключения начинает новую политику без старых разрешений.
+Объект `{}` поверх включённой политики сохраняет её директивы. Трансформеры
+получают скомпонованный конфиг; разрешённые ими значения проходят валидацию.
+
+`reportOnly: true` выбирает `Content-Security-Policy-Report-Only`:
+браузер сообщает о нарушениях без блокировки. Автоматический сбор отчётов
+и настройка reporting endpoint не входят в контракт.
+
+В dev только не переопределённые пользователем директивы получают исключения:
+`styleSrc` разрешает inline-стили для CSS HMR, `connectSrc` добавляет точный
+WebSocket URL из итоговых `dev.client`/настроек сервера, включая native plugins.
+Поддерживается placeholder порта `"<port>"`; разделители в пути HMR кодируются
+для CSP. При явном `connectSrc` URL не вычисляется и список не расширяется.
+Для нестандартного внешнего HMR-прокси/динамического URL задайте его источники
+через `connectSrc`. `unsafe-eval` не добавляется: Rsbuild 2.3.6 по умолчанию
+использует совместимый `cheap-module-source-map`. Пользовательский eval-devtool
+или сторонний код с eval потребует изменения проекта или явного разрешения.
+Dev-исключения не попадают в build; preview проверяет production-политику.
+
+**CSP принадлежит странице host.** Код Module Federation remote подчиняется
+политике host; CSP на сервере remote не расширяет разрешения host. Для общей
+политики используйте `definePreset`. Домены manifest/скриптов/CSS автоматически
+не разрешаются: при прямых cross-origin загрузках задайте `connectSrc`,
+`scriptSrc` и нужные директивы ресурсов. Same-origin dev-прокси использует
+`'self'`. Настройки CORS remote остаются отдельными.
+
+Ручной CSP-заголовок в `rsbuild.configure` конфликтует с включённым
+`security.csp`, независимо от регистра имени. Изменение/удаление управляемого
+заголовка нативным hook проверяется перед компиляцией, перед сохранением
+production-снимка и после запуска dev, включая поздние lifecycle hooks.
+Ошибка запуска освобождает уже открытые ресурсы. Это проверка конфигурации,
+не sandbox доверенных плагинов/серверных обработчиков. При `csp: false`
+пользовательские заголовки не изменяются.
+
+Политика сохраняется при build в серверном артефакте. Preview и standalone
+используют этот снимок даже после изменения chef.config.ts или переноса dist.
+Если HTML отдаёт отдельный nginx/CDN без Chef-сервера, выставите эквивалентный
+HTTP-заголовок на нём; генерация ingress/nginx-конфигурации и meta CSP не входят
+в эту функцию.

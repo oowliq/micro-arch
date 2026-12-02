@@ -27,7 +27,12 @@ export {
   type Logger,
   type ChefLogger,
 } from "@micro-chef/core";
-export type { BackendProxy } from "@micro-chef/server";
+export type {
+  BackendProxy,
+  CspOptions,
+  CspDirectives,
+  SecurityOptions,
+} from "@micro-chef/server";
 export { createDefaultPreset } from "./preset";
 
 export type { EnvLoader, EnvLoaderContext } from "./configuration/environment";
