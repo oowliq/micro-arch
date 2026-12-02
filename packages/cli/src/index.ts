@@ -1,5 +1,9 @@
 export {
   defineConfig,
+  definePreset,
+  type ChefConfigValues,
+  type ChefConfigTransformer,
+  type ChefConfigTransformContext,
   type ChefConfig,
   type ChefPreset,
   type ChefConfigExport,

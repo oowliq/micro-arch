@@ -9,7 +9,7 @@ import {
 import { ChefError } from "@micro-chef/core";
 import type { BuildContext, NativeValidator } from "./config";
 import { prepareConfig } from "./compose-config";
-import { validateOutputDirectory } from "./output";
+import { validateOutputDirectory, validateOutputRoot } from "./output";
 
 export { composeConfig } from "./compose-config";
 
@@ -90,16 +90,19 @@ async function initializeBackend(
     }
   }
 
-  if (
-    context.overrides["out-dir"] !== undefined &&
-    native.some(
-      (nativeConfig) => nativeConfig.output?.path !== context.config.output.dir,
-    )
-  ) {
-    throw new ChefError("Нативный плагин изменил параметр CLI out-dir");
-  }
-
   const validateOutput: NativeValidator = (configs) => {
+    // Rsbuild cleans its own output roots independently of Rspack's output.path.
+    for (const outputConfig of [
+      normalized,
+      ...Object.values(normalized.environments),
+    ]) {
+      validateOutputRoot(
+        context.root,
+        outputConfig.output.distPath.root,
+        context.config.output.dir,
+      );
+    }
+
     for (const nativeConfig of configs) {
       if (!nativeConfig.output?.path) {
         throw new ChefError("Не задан каталог вывода компилятора");
@@ -111,12 +114,11 @@ async function initializeBackend(
         context.config.app.entry,
       );
 
-      if (
-        context.overrides["out-dir"] !== undefined &&
-        nativeConfig.output.path !== context.config.output.dir
-      ) {
-        throw new ChefError("Нативный плагин изменил параметр CLI out-dir");
-      }
+      validateOutputRoot(
+        context.root,
+        nativeConfig.output.path,
+        context.config.output.dir,
+      );
     }
   };
 
@@ -155,16 +157,14 @@ async function initializeBackend(
               origin.every((value) => typeof value === "string")
             ? origin
             : [];
-      const outputDirectory = native[0]?.output?.path;
-
-      if (!outputDirectory) {
-        throw new ChefError("Не задан каталог вывода компилятора");
-      }
 
       await provider.build({
+        root: context.root,
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
-        outputDirectory,
+        outputDirectory: context.config.output.dir,
         settings: {
+          options: context.config.server.options ?? {},
+          backends: context.config.backends ?? [],
           base: normalized.server.base.replace(/\/+$/, "") || "/",
           port: normalized.server.port,
           host: normalized.server.host,
@@ -193,12 +193,18 @@ async function initializeBackend(
 
       close = () => server.close();
       const runningServer = await provider.startDev({
+        root: context.root,
         server: {
           ...context.config.server,
           host: normalized.server.host,
           port: normalized.server.port,
         },
-        context: { command: "dev", mode: context.mode, logger: context.logger },
+        context: {
+          command: "dev",
+          mode: context.mode,
+          logger: context.logger,
+          options: context.config.server.options ?? {},
+        },
         bridge: server,
         websocketPath: normalized.dev.client.path ?? "/rsbuild-hmr",
         backends: context.config.backends,

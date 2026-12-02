@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import type { ConfigContext } from "@micro-chef/core";
 import { validateOutputDirectory } from "@micro-chef/plugin-rsbuild";
 import { parseConfig } from "./validation";
-import type { ChefConfig, ResolvedChefConfig } from "./types";
+import type { ChefConfigValues, ResolvedChefConfig } from "./types";
 
 function freezeConfiguration<Value>(value: Value): Value {
   if (value !== null && typeof value === "object") {
@@ -17,7 +17,7 @@ function freezeConfiguration<Value>(value: Value): Value {
 }
 
 function applyCommandOverrides(
-  input: ChefConfig,
+  input: ChefConfigValues,
   overrides: Readonly<Record<string, unknown>>,
 ): unknown {
   return {
@@ -37,7 +37,7 @@ function applyCommandOverrides(
 }
 
 export function resolveChefConfig(
-  input: ChefConfig,
+  input: ChefConfigValues,
   overrides: Readonly<Record<string, unknown>>,
   context: ConfigContext,
 ): ResolvedChefConfig {

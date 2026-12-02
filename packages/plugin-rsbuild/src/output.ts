@@ -40,6 +40,18 @@ function resolveCanonicalPath(path: string): string {
   }
 }
 
+export function validateOutputRoot(
+  root: string,
+  nativeOutput: string,
+  configuredOutput: string,
+): void {
+  if (resolve(root, nativeOutput) !== resolve(root, configuredOutput)) {
+    throw new ChefError(
+      "Нативный каталог вывода должен совпадать с output.dir; задайте каталог через output.dir или --out-dir",
+    );
+  }
+}
+
 export function validateOutputDirectory(
   root: string,
   output: string,

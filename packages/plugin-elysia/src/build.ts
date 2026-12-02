@@ -1,24 +1,34 @@
 import {
   mkdtemp,
   readdir,
-  realpath,
   lstat,
+  realpath,
   rm,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ChefError } from "@micro-chef/core";
-import { projectServerConfig } from "./project-config";
+import { normalizeServerOptions } from "@micro-chef/server";
+import { findServerConfig } from "./config-loader";
 import type { ProductionMetadata } from "./types";
 
 export async function buildProduction(
-  configFile: string,
+  root: string,
   directory: string,
   settings: Omit<ProductionMetadata, "files">,
+  projectConfigFile = resolve(root, "chef.config.ts"),
 ) {
-  configFile = await realpath(configFile);
+  const serverConfigFile = await findServerConfig(root);
+  const projectConfigPath = await realpath(projectConfigFile).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return resolve(projectConfigFile);
+      }
+      throw error;
+    },
+  );
   const serverDirectory = join(directory, "server");
   const existing = await lstat(serverDirectory).catch(
     (error: NodeJS.ErrnoException) => {
@@ -52,7 +62,11 @@ export async function buildProduction(
         !name.startsWith("server/") &&
         !name.split("/").some((part) => part.startsWith(".")),
     );
-  const metadata: ProductionMetadata = { ...settings, files };
+  const metadata: ProductionMetadata = {
+    ...settings,
+    options: normalizeServerOptions(settings.options),
+    files,
+  };
   const temporary = await mkdtemp(join(tmpdir(), "chef-server-build-"));
 
   try {
@@ -61,15 +75,16 @@ export async function buildProduction(
     await writeFile(
       entry,
       `
-import configuration from ${JSON.stringify(configFile)};
+${serverConfigFile ? `import configuration from ${JSON.stringify(serverConfigFile)};` : "const configuration = { configure() {} };"}
 import { startProduction, runStandalone } from ${JSON.stringify(fileURLToPath(new URL("./production.js", import.meta.url)))};
 import { dirname } from "node:path";
-const metadata = ${JSON.stringify(metadata)};
+const metadata = JSON.parse(${JSON.stringify(JSON.stringify(metadata))});
 export const start = (overrides = {}) => startProduction(configuration, metadata, dirname(dirname(import.meta.path)), overrides);
 if (import.meta.main) { await runStandalone(() => start()); }
 `,
     );
     const result = await Bun.build({
+      throw: false,
       entrypoints: [entry],
       outdir: join(directory, "server"),
       target: "bun",
@@ -83,28 +98,21 @@ if (import.meta.main) { await runStandalone(() => start()); }
           name: "chef-server-config",
 
           setup(build) {
-            build.onLoad({ filter: /\.[cm]?[jt]s$/ }, async (args) => {
+            build.onLoad({ filter: /.*/ }, async (args) => {
+              if ((await realpath(args.path)) === projectConfigPath) {
+                throw new ChefError(
+                  "chef.server.config.ts не должен импортировать основной конфиг проекта",
+                );
+              }
               if (
                 /node_modules\/(?:@rsbuild\/core|@rspack\/(?:core|binding))\//.test(
                   args.path.replaceAll("\\", "/"),
                 )
               ) {
                 throw new ChefError(
-                  "Серверная конфигурация зависит от сборщика. Вынесите build-only настройки в rsbuild/plugins явного объекта chef.config.ts; они не должны использоваться серверными обработчиками.",
+                  "Серверная конфигурация зависит от сборщика. chef.server.config.ts не должен импортировать chef.config.ts или сборочные плагины.",
                 );
               }
-
-              if (args.path !== configFile) {
-                return;
-              }
-
-              return {
-                contents: projectServerConfig(
-                  await Bun.file(configFile).text(),
-                  configFile,
-                ),
-                loader: "ts",
-              };
             });
           },
         },
@@ -112,9 +120,22 @@ if (import.meta.main) { await runStandalone(() => start()); }
     });
 
     if (!result.success) {
-      throw new ChefError("Не удалось собрать production-сервер", 1);
+      const diagnostics = result.logs
+        .filter((message) => message.level === "error")
+        .map((message) => Bun.inspect(message, { colors: false }));
+
+      throw new ChefError(
+        ["Не удалось собрать production-сервер Elysia", ...diagnostics].join(
+          "\n",
+        ),
+        1,
+      );
     }
   } catch (cause) {
+    if (cause instanceof ChefError) {
+      throw cause;
+    }
+
     throw new ChefError("Не удалось собрать production-сервер Elysia", 1, {
       cause,
     });

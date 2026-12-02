@@ -4,6 +4,7 @@ import type { RsbuildPlugin } from "@rsbuild/core";
 import { ChefError } from "@micro-chef/core";
 import type { RsbuildConfig, BuildContext, NativeValidator } from "./config";
 import { rsbuildConfigPoint } from "./extension";
+import { validateOutputRoot } from "./output";
 
 async function flattenPlugins(
   plugins: RsbuildConfig["plugins"],
@@ -72,14 +73,12 @@ export async function prepareConfig(context: BuildContext) {
     }
   }
 
-  if (
-    overrides["out-dir"] !== undefined &&
-    (typeof config.output?.distPath === "string"
+  const outputRoot =
+    typeof config.output?.distPath === "string"
       ? config.output.distPath
-      : config.output?.distPath?.root) !== context.config.output.dir
-  ) {
-    throw new ChefError("rsbuild.configure изменил параметр CLI out-dir");
-  }
+      : (config.output?.distPath?.root ?? "dist");
+
+  validateOutputRoot(context.root, outputRoot, context.config.output.dir);
 
   const finalPlugins = await flattenPlugins(config.plugins);
 

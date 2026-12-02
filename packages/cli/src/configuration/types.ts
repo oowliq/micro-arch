@@ -1,27 +1,46 @@
 import type { BackendProxy } from "@micro-chef/server";
-import type {
-  ServerOptions,
-  ServerConfiguration,
-} from "@micro-chef/plugin-elysia";
-import type { ChefPlugin, ConfigContext } from "@micro-chef/core";
+import type { ServerOptions, ServerConfiguration } from "@micro-chef/server";
+import type { ChefPlugin, ConfigContext, Logger } from "@micro-chef/core";
 import type { FederationOptions } from "@micro-chef/plugin-module-federation";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 
-/** A complete plugin set; project plugins are appended before dependency resolution. */
-export type ChefPreset = readonly ChefPlugin[];
-
-/** Project settings accepted by chef.config.ts. Paths are relative to the project root. */
-export interface ChefConfig {
+/** Values composed before validation; presets or transformers may supply app fields. */
+export interface ChefConfigValues {
   basePath?: string;
   backends?: readonly BackendProxy[];
-  app: { scope: string; name: string; entry?: string };
+  app?: { scope?: string; name?: string; entry?: string };
   server?: ServerOptions;
-  /** Replaces the entire default plugin set; an empty preset is valid. */
-  preset?: ChefPreset;
   output?: { dir?: string; assetPrefix?: string };
   federation?: FederationOptions | false;
   plugins?: readonly ChefPlugin[];
   rsbuild?: RsbuildOptions;
+}
+
+export interface ChefConfigTransformContext extends Readonly<ConfigContext> {
+  readonly configFile: string;
+  readonly signal: AbortSignal;
+  readonly logger: Logger;
+}
+
+export type ChefConfigTransformer = (
+  config: ChefConfigValues,
+  context: ChefConfigTransformContext,
+) => ChefConfigValues | Promise<ChefConfigValues>;
+
+/** A flat configuration fragment; nested presets are intentionally unsupported. */
+export interface ChefPreset extends ChefConfigValues {
+  configTransformers?: readonly ChefConfigTransformer[];
+}
+
+/** An explicit preset list replaces the implicit standard preset. */
+export interface ChefConfig extends ChefPreset {
+  presets?: readonly ChefPreset[];
+}
+
+export function definePreset<Preset extends ChefPreset>(
+  preset: Preset,
+): Preset {
+  return preset;
 }
 
 /** Configuration available to commands after defaults, CLI overrides and path resolution. */

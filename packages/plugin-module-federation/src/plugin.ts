@@ -3,10 +3,20 @@ import {
   rsbuildConfigPoint,
   type BuildConfig,
 } from "@micro-chef/plugin-rsbuild";
-import { federationContainerName, resolveFederationRemotes } from "./remotes";
+import {
+  federationContainerName,
+  resolveFederationRemotes,
+  resolveDevelopmentRemotes,
+} from "./remotes";
 import type { FederationOptions } from "./config";
 
-export function createFederationPlugin(options: FederationOptions) {
+export function createFederationPlugin(
+  configuration:
+    FederationOptions | ((config: BuildConfig) => FederationOptions),
+) {
+  const resolveOptions = (config: BuildConfig) =>
+    typeof configuration === "function" ? configuration(config) : configuration;
+
   return definePlugin({
     id: "chef:federation",
     apiVersion: 1,
@@ -22,22 +32,39 @@ export function createFederationPlugin(options: FederationOptions) {
           const { generateFederationTypes } = await import("./types");
 
           return {
-            run: (context) => generateFederationTypes(options, context),
+            run: (context) =>
+              generateFederationTypes(resolveOptions(context.config), context),
           };
         },
       });
 
       api.extensions.contribute(rsbuildConfigPoint, async (config, ctx) => {
+        const options = resolveOptions(ctx.config);
         const { automaticTypesDisabled, consumeRemoteTypes } =
           await import("./types");
         const typesDisabled = automaticTypesDisabled();
+        const developmentRemotes =
+          ctx.command === "dev"
+            ? resolveDevelopmentRemotes(options)
+            : undefined;
+
+        if (
+          ctx.command === "dev" &&
+          Object.keys(options.exposes ?? {}).length
+        ) {
+          // Lazy compilation triggers use the page origin, which belongs to the host.
+          config.dev = { ...config.dev, lazyCompilation: false };
+        }
+
         const applicationName = `@${ctx.config.app.scope}/${ctx.config.app.name}`;
-        const { pluginModuleFederation } =
+        const { pluginModuleFederation, PLUGIN_NAME } =
           await import("@module-federation/rsbuild-plugin");
         const plugin = pluginModuleFederation({
           name: federationContainerName(applicationName),
           exposes: { ...options.exposes },
-          remotes: resolveFederationRemotes(options.remotes),
+          remotes: resolveFederationRemotes(
+            developmentRemotes ?? options.remotes,
+          ),
           shared: structuredClone(options.shared ?? {}),
           manifest: true,
           dts: typesDisabled
@@ -61,7 +88,7 @@ export function createFederationPlugin(options: FederationOptions) {
                   nativePlugin &&
                   typeof nativePlugin === "object" &&
                   "name" in nativePlugin &&
-                  nativePlugin.name === "RspackModuleFederationPlugin",
+                  nativePlugin.name === PLUGIN_NAME,
               ) ?? [];
 
             if (
@@ -100,9 +127,45 @@ export function createFederationPlugin(options: FederationOptions) {
           },
         };
 
+        const plugins = [...(config.plugins ?? []), plugin, typeConsumer];
+
+        if (developmentRemotes?.length) {
+          const { createFederationProxy } = await import("./dev-proxy");
+          const proxyPlugin: typeof plugin = {
+            name: "chef:federation-dev-proxy",
+            setup(api) {
+              // Compose after rsbuild.configure so user setup cannot replace the proxy.
+              api.modifyRsbuildConfig({
+                order: "post",
+                handler(config) {
+                  const previousSetup = config.server?.setup ?? [];
+                  const setup = Array.isArray(previousSetup)
+                    ? previousSetup
+                    : [previousSetup];
+
+                  config.server = {
+                    ...config.server,
+                    setup: [
+                      ({ server }) => {
+                        server.middlewares.use(
+                          createFederationProxy(developmentRemotes, ctx.logger),
+                        );
+                      },
+                      ...setup,
+                    ],
+                  };
+                },
+              });
+            },
+          };
+
+          ctx.protectPlugin(proxyPlugin);
+          plugins.push(proxyPlugin);
+        }
+
         return {
           ...config,
-          plugins: [...(config.plugins ?? []), plugin, typeConsumer],
+          plugins,
         };
       });
     },

@@ -311,3 +311,29 @@ test("backend errors retain individual schema paths without exposing target valu
     expect(String(error)).not.toContain("example.com");
   }
 });
+
+test("devOrigin normalizes origins and rejects secrets and paths", () => {
+  const app = { scope: "test", name: "proxy" };
+  const config = resolveChefConfig(
+    { app, federation: { devOrigin: "https://example.com/" } },
+    {},
+    ctx,
+  );
+  expect(config.federation).toMatchObject({ devOrigin: "https://example.com" });
+
+  for (const devOrigin of [
+    "/",
+    "ftp://example.com",
+    "https://example.com/path",
+    "https://example.com?token=private-sentinel",
+    "https://user:private-sentinel@example.com",
+  ]) {
+    try {
+      validateConfig({ app, federation: { devOrigin } });
+      throw new Error("Expected invalid origin");
+    } catch (error) {
+      expect(String(error)).toContain("federation.devOrigin");
+      expect(String(error)).not.toContain("private-sentinel");
+    }
+  }
+});

@@ -8,21 +8,21 @@ test("Elysia forwards Rsbuild HMR without reloading the document", async () => {
   const source = (message: string) =>
     `document.body.textContent = ${JSON.stringify(message)}; if (import.meta.webpackHot) { import.meta.webpackHot.accept(); }`;
   const project = await fixture(
-    `export default {app:{scope:'test',name:'hmr'},server:{host:'127.0.0.1',port:31987},federation:false};`,
+    `export default {app:{scope:'test',name:'hmr'},server:{host:'127.0.0.1',port:31966},federation:false};`,
     source("before"),
   );
   const process = start(project.root, ["dev"]);
   const browser = await chromium.launch();
 
   try {
-    await ready(31987, process, "/");
+    await ready(31966, process, "/");
     const page = await browser.newPage();
     const socket = page.waitForEvent("websocket");
 
-    await page.goto("http://127.0.0.1:31987/");
+    await page.goto("http://127.0.0.1:31966/");
     const websocket = await socket;
 
-    expect(websocket.url()).toContain(":31987/");
+    expect(websocket.url()).toContain(":31966/");
     await page.waitForFunction(() => document.body.textContent === "before");
     await page.evaluate(() => {
       document.documentElement.dataset.persistent = "same-document";

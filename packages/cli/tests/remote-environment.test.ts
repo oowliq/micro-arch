@@ -8,8 +8,9 @@ import {
 } from "../src/application/environment";
 import { loadRemoteEnvironment } from "../src/application/remote-environment";
 import { runCli } from "../src/application/run";
-import { validateConfig, resolveChefConfig } from "../src/config";
+import { resolveChefConfig } from "../src/config";
 import { resolveProjectPlugins } from "../src/preset";
+import { prepareChefConfig } from "../src/configuration/transform";
 
 function context(root: string, signal = new AbortController().signal) {
   return { root, signal, command: "build", mode: "staging" };
@@ -140,9 +141,9 @@ test("CLI restores both env layers when the project config fails", async () => {
     );
     const code = await runCli(["help", "--project", "--root", root], {
       version: "test",
-      validate: validateConfig,
+      prepare: prepareChefConfig,
       resolve: resolveChefConfig,
-      preset: resolveProjectPlugins,
+      plugins: resolveProjectPlugins,
       logger: {
         info() {},
         warn() {},

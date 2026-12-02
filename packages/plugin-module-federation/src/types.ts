@@ -22,17 +22,20 @@ export async function consumeRemoteTypes(
     return;
   }
 
+  const typesOrigin =
+    options.typesOrigin ??
+    (context.command === "dev" ? options.devOrigin : undefined);
   const remotes = options.remotes.map((remote) => {
     const { name, entry } = resolveFederationRemote(remote);
 
-    if (entry.startsWith("/") && !options.typesOrigin) {
+    if (entry.startsWith("/") && !typesOrigin) {
       throw new ChefError(
         `Для получения типов ${name} задайте federation.typesOrigin или абсолютный entry`,
         1,
       );
     }
 
-    return { name, entry: new URL(entry, options.typesOrigin).href };
+    return { name, entry: new URL(entry, typesOrigin).href };
   });
   const { DTSManager } = await import("@module-federation/dts-plugin/core");
   const host = {

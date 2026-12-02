@@ -15,7 +15,7 @@ CORS remote разрешает только origin host. React и React DOM яв
 
 ## Elysia
 
-Host регистрирует `/api/health` через `server.configure` в общем конфиге. Маршрут работает в dev и production preview. После build можно запустить `bun --no-env-file dist/server/index.js` из каталога host/remote; переносится весь dist. См. [сервер](../docs/SERVER.md).
+Host регистрирует `/api/health` через `configure` в `chef.server.config.ts`. Маршрут работает в dev и production preview. После build можно запустить `bun --no-env-file dist/server/index.js` из каталога host/remote; переносится весь dist. См. [сервер](../docs/SERVER.md).
 
 ## React
 
@@ -24,3 +24,8 @@ Host регистрирует `/api/health` через `server.configure` в о�
 `src/index.ts` асинхронно импортирует `bootstrap.tsx`, чтобы shared runtime был готов до рендеринга. Host загружает remote через `React.lazy` и `Suspense`. `tsconfig.json` подключает скачанные типы из `@mf-types`; `remotes.d.ts` оставлен как минимальный контракт для проверки репозитория до первого запуска remote. Полная проверка сгенерированных типов без заглушек есть в интеграционных тестах. После запуска remote выполните `pnpm --filter @micro-chef-example/host types`; для отдельной генерации архива remote — `pnpm --filter @micro-chef-example/remote types`. Автоматическая генерация и скачивание включены в dev/build; отключение — `CHEF_TYPES_DISABLED=true` в `.env`.
 
 Локальный Fast Refresh сохраняет состояние компонента. Сквозное обновление remote внутри открытого host не гарантируется: после изменений remote при необходимости перезагрузите host. SSR не добавлен.
+
+В dev абсолютный entry remote автоматически проходит через origin host.
+CORS в конфиге remote нужен для прямого доступа в preview. Для remotes по имени
+или с entry от `/` задайте `federation.devOrigin` — общий адрес стенда; абсолютный
+entry конкретного remote имеет приоритет.

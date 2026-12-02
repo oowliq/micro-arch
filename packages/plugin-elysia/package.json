@@ -18,6 +18,10 @@
     "./production": {
       "types": "./dist/production.d.ts",
       "import": "./dist/production.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js"
     }
   },
   "files": [
@@ -26,7 +30,6 @@
   "dependencies": {
     "@micro-chef/core": "workspace:*",
     "elysia": "1.4.32",
-    "ts-morph": "28.0.0",
     "@micro-chef/server": "workspace:*"
   },
   "engines": {
@@ -34,7 +37,7 @@
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsdown src/index.ts src/dev.ts src/build.ts src/production.ts --config ../../tsdown.config.ts",
+    "build": "tsdown src/index.ts src/dev.ts src/build.ts src/production.ts src/config.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   }

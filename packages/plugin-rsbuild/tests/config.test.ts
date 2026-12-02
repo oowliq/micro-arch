@@ -67,3 +67,32 @@ test("backend includes React support without project configuration", async () =>
     ),
   ).toBe(true);
 });
+
+test("configure cannot change the Chef output root without CLI overrides", async () => {
+  for (const distPath of ["custom-output", { root: "custom-output" }]) {
+    const context = ctx();
+
+    context.config.rsbuild.configure = (config) => {
+      config.output = { ...config.output, distPath };
+    };
+
+    await expect(composeConfig(context)).rejects.toThrow(
+      /output\.dir.*--out-dir/,
+    );
+  }
+});
+
+test("configure preserves equivalent output paths and asset subdirectories", async () => {
+  const context = ctx({ overrides: { "out-dir": join(root, "dist") } });
+
+  context.config.rsbuild.configure = (config) => {
+    config.output = {
+      ...config.output,
+      distPath: { root: "./dist/", js: "scripts" },
+    };
+  };
+
+  const config = await composeConfig(context);
+
+  expect(config.output?.distPath).toEqual({ root: "./dist/", js: "scripts" });
+});

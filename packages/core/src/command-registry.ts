@@ -18,6 +18,7 @@ export function registerCommand<
   commands: Map<string, RegisteredCommand>,
   owner: string,
   command: CommandDefinition<Definitions, Configuration>,
+  reservedCommandOwners: ReadonlyMap<string, string>,
 ): void {
   const names = [command.name, ...(command.aliases ?? [])];
 
@@ -29,10 +30,9 @@ export function registerCommand<
       throw new ChefError(`Недопустимая команда ${name} (${owner})`);
     }
 
-    if (
-      ["build", "dev", "preview"].includes(name) &&
-      owner !== "chef:rsbuild"
-    ) {
+    const reservedOwner = reservedCommandOwners.get(name);
+
+    if (reservedOwner !== undefined && owner !== reservedOwner) {
       throw new ChefError(`Зарезервированная команда ${name} (${owner})`);
     }
 

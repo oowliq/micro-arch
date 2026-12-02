@@ -1,109 +1,75 @@
 import { expect, test } from "bun:test";
 import { createRegistry, resolvePlugins, definePlugin } from "@micro-chef/core";
 import { resolveServerProvider } from "@micro-chef/server";
-import * as presets from "../src/preset";
-import { resolveChefConfig, validateConfig } from "../src/config";
+import { createDefaultPreset, resolveProjectPlugins } from "../src/preset";
+import { prepareChefConfig } from "../src/configuration/transform";
+import { resolveChefConfig } from "../src/configuration/resolve";
 import { tmpdir } from "node:os";
+import type { ChefConfigValues } from "../src/configuration/types";
 
 const custom = definePlugin({ id: "custom", apiVersion: 1, setup() {} });
-const extra = definePlugin({ id: "extra", apiVersion: 1, setup() {} });
 const app = { scope: "test", name: "preset" };
+const context = {
+  root: tmpdir(),
+  configFile: "/chef.config.ts",
+  command: "dev",
+  mode: "development",
+  signal: new AbortController().signal,
+  logger: { info() {}, warn() {}, error() {} },
+};
 
-test("preset accepts a plugin list and rejects the removed serverPlugin key", () => {
-  expect(() => validateConfig({ app, preset: [custom] })).not.toThrow();
-  expect(() => validateConfig({ app, serverPlugin: custom })).toThrow(
-    /serverPlugin/,
-  );
-
-  for (const preset of [null, {}, false, () => [], [null]]) {
-    expect(() => validateConfig({ app, preset })).toThrow(/preset/);
-  }
-});
-
-test("default preset can be constructed without registry or CLI state", () => {
-  const selected = presets.createDefaultPreset();
-
-  expect(selected.map((plugin) => plugin.id)).toEqual([
+test("default preset is a configuration fragment and supplies the standard server", async () => {
+  const preset = createDefaultPreset({ federation: false });
+  expect(Array.isArray(preset)).toBe(false);
+  const config = await prepareChefConfig({ app, presets: [preset] }, context);
+  const plugins = resolveProjectPlugins(config);
+  expect(plugins.map((plugin) => plugin.id)).toEqual([
     "chef:rsbuild",
     "chef:elysia",
-    "chef:federation",
   ]);
-});
-
-test("custom and empty presets replace defaults and plugins extend the selection", () => {
-  const select = presets.resolveProjectPlugins;
-
-  expect(select({ app, preset: [custom], plugins: [extra] })).toEqual([
-    custom,
-    extra,
-  ]);
-  expect(select({ app, preset: [], plugins: [extra] })).toEqual([extra]);
-  expect(select({ app, preset: [] })).toEqual([]);
-});
-
-test("preset plugin instances are excluded from frozen command configuration", () => {
-  const preset = [custom];
-  const resolved = resolveChefConfig(
-    { app, preset },
-    {},
-    { root: tmpdir(), command: "dev", mode: "development" },
-  );
-
-  expect(resolved).not.toHaveProperty("preset");
-  expect(Object.isFrozen(custom)).toBe(false);
-  expect(Object.isFrozen(preset)).toBe(false);
-});
-
-test("default composition honors federation false and provides Elysia", async () => {
   const registry = createRegistry();
-  const selected = presets.resolveProjectPlugins({
-    app,
-    federation: false,
-    plugins: [extra],
-  });
-
-  expect(selected.map((plugin) => plugin.id)).toEqual([
-    "chef:rsbuild",
-    "chef:elysia",
-    "extra",
-  ]);
-
-  for (const plugin of resolvePlugins(selected)) {
+  for (const plugin of resolvePlugins(plugins)) {
     plugin.setup(registry.api(plugin.id));
   }
-
   registry.seal();
   expect((await resolveServerProvider(registry)).id).toBe("chef:elysia");
 });
 
-test("preset and extra plugins share dependency and duplicate validation", () => {
+test("resolved config excludes composition and does not freeze plugin instances", async () => {
+  const config = await prepareChefConfig(
+    { app, presets: [{ plugins: [custom] }] },
+    context,
+  );
+  const resolved = resolveChefConfig(config, {}, context);
+  expect(resolved).not.toHaveProperty("presets");
+  expect(resolved).not.toHaveProperty("configTransformers");
+  expect(resolved).not.toHaveProperty("plugins");
+  expect(Object.isFrozen(custom)).toBe(false);
+});
+
+test("plugins from presets and transformers share graph validation", async () => {
   const dependent = definePlugin({
     id: "dependent",
     apiVersion: 1,
     requires: ["custom"],
-
     setup() {},
   });
-
+  const config = await prepareChefConfig(
+    {
+      app,
+      presets: [{ plugins: [dependent] }],
+      configTransformers: [
+        (config: ChefConfigValues) => ({
+          ...config,
+          plugins: [...(config.plugins ?? []), custom],
+        }),
+      ],
+    },
+    context,
+  );
   expect(
-    resolvePlugins(
-      presets.resolveProjectPlugins({
-        app,
-        preset: [dependent],
-        plugins: [custom],
-      }),
-    ).map((plugin) => plugin.id),
+    resolvePlugins(resolveProjectPlugins(config)).map((plugin) => plugin.id),
   ).toEqual(["custom", "dependent"]);
-  expect(() =>
-    resolvePlugins(presets.resolveProjectPlugins({ app, preset: [dependent] })),
-  ).toThrow(/custom/);
-  expect(() =>
-    resolvePlugins(
-      presets.resolveProjectPlugins({
-        app,
-        preset: [custom],
-        plugins: [custom],
-      }),
-    ),
-  ).toThrow(/custom/);
+  expect(() => resolvePlugins([custom, custom])).toThrow(/custom/);
+  expect(() => resolvePlugins([dependent])).toThrow(/custom/);
 });

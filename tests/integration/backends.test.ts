@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { fixture, start, ready, stop } from "./support";
 
-test("backends proxy in dev, preview and relocated standalone with runtime targets", async () => {
+test("backends proxy in dev, preview and relocated standalone with build-time targets", async () => {
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -23,11 +23,15 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
       });
     },
   });
-  const project = await fixture(`export default async () => ({
+  const project = await fixture(
+    `export default async () => ({
     app:{scope:'test',name:'backends'},basePath:'/frontend',federation:false,
     backends:[{from:'/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1/'}],
-    server:{host:'127.0.0.1',port:31992,configure(app){return app.get('/api/local',()=> 'local route');}}
-  });`);
+    server:{host:'127.0.0.1',port:31992}
+  });`,
+    undefined,
+    `export default {configure(app){return app.get('/api/local',()=> 'local route');}};`,
+  );
   const verify = async (prefix: string) => {
     const response = await fetch("http://127.0.0.1:31992/api/users?q=a%2Fb", {
       method: "POST",
@@ -116,7 +120,7 @@ test("backends proxy in dev, preview and relocated standalone with runtime targe
 
     try {
       await ready(31992, handle, "/api/local");
-      await verify("/runtime");
+      await verify("/v1");
     } finally {
       await stop(handle);
     }

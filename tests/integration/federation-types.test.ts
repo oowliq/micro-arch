@@ -288,3 +288,82 @@ test("dev serves generated type assets and types supports root outside cwd", asy
     await project.close();
   }
 }, 30000);
+
+test("dev downloads types through devOrigin with explicit typesOrigin taking precedence", async () => {
+  const producer = await fixture(
+    `export default {
+    app: { scope: "test", name: "proxytypes" },
+    federation: { exposes: { "./value": "./src/index.ts" } }
+  }`,
+    "export const value = (name: string): string => name;",
+  );
+  const projects = [producer];
+  const requests: string[][] = [[], []];
+  const servers: ReturnType<typeof Bun.serve>[] = [];
+  let development: ReturnType<typeof start> | undefined;
+
+  try {
+    await addTypeScript(producer.root);
+    expect(await start(producer.root, ["build"]).result()).toMatchObject({
+      code: 0,
+    });
+    for (const recorded of requests) {
+      servers.push(
+        Bun.serve({
+          hostname: "127.0.0.1",
+          port: 0,
+          fetch(request) {
+            const path = new URL(request.url).pathname;
+            recorded.push(path);
+            return new Response(
+              Bun.file(
+                join(producer.root, "dist", path.split("/").at(-1) ?? ""),
+              ),
+            );
+          },
+        }),
+      );
+    }
+
+    for (const explicit of [false, true]) {
+      requests.forEach((recorded) => {
+        recorded.length = 0;
+      });
+      const consumer = await fixture(`export default {
+        app: { scope: "test", name: "consumer" },
+        server: { host: "127.0.0.1", port: 31964 },
+        federation: {
+          devOrigin: "http://127.0.0.1:${servers[0].port}",
+          ${explicit ? `typesOrigin: "http://127.0.0.1:${servers[1].port}",` : ""}
+          remotes: ["@test/proxytypes"]
+        }
+      }`);
+      projects.push(consumer);
+      development = start(consumer.root, ["dev"]);
+      await ready(31964, development);
+      const declaration = join(
+        consumer.root,
+        "@mf-types/@test/proxytypes/value.d.ts",
+      );
+      expect(await Bun.file(declaration).exists()).toBe(true);
+      expect(requests[explicit ? 1 : 0]).toContain(
+        "/test/proxytypes/mf-manifest.json",
+      );
+      expect(requests[explicit ? 0 : 1]).toEqual([]);
+      expect(await stop(development)).toMatchObject({
+        code: process.platform === "win32" ? expect.any(Number) : 143,
+      });
+      development = undefined;
+    }
+  } finally {
+    if (development) {
+      await stop(development);
+    }
+    for (const server of servers) {
+      server.stop(true);
+    }
+    for (const project of projects) {
+      await project.close();
+    }
+  }
+}, 30000);

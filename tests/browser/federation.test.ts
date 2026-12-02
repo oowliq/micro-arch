@@ -47,11 +47,16 @@ for (const mode of ["dev", "preview"] as const) {
       expect(
         await page.locator('[data-testid="remote-loaded"]').textContent(),
       ).toBe("Привет из React remote");
+      const remotePrefix =
+        mode === "dev"
+          ? "http://127.0.0.1:3000/__chef/remotes/admin/remote/"
+          : "http://127.0.0.1:3001/";
+
+      expect(requests).toContain(`${remotePrefix}mf-manifest.json`);
       expect(
-        requests.some((url) => url.includes(":3001/mf-manifest.json")),
-      ).toBe(true);
-      expect(
-        requests.some((url) => url.includes(":3001/") && url.endsWith(".js")),
+        requests.some(
+          (url) => url.startsWith(remotePrefix) && url.endsWith(".js"),
+        ),
       ).toBe(true);
       await page.getByTestId("remote-counter").click();
       await page.waitForFunction(
@@ -87,7 +92,10 @@ for (const mode of ["dev", "preview"] as const) {
           `export default {
         app: { scope: "admin", name: "mfe" }, basePath: "/admin/mfe",
         server: { host: "127.0.0.1", port: 31991 },
-        federation: { remotes: ["@admin/contracts", { name: "@other/contracts", entry: "/custom/contracts/mf-manifest.json" }] },
+        federation: {
+          devOrigin: "http://127.0.0.1:31992",
+          remotes: ["@admin/contracts", { name: "@other/contracts", entry: "${mode === "dev" ? "http://127.0.0.1:31993" : ""}/custom/contracts/mf-manifest.json" }]
+        },
       };`,
           `Promise.all([import("@admin/contracts/value"), import("@other/contracts/value")]).then(([a,b]) => {
         document.body.innerHTML = '<div data-testid="combined">' + a.value + ':' + b.value + '</div>';
@@ -138,13 +146,15 @@ for (const mode of ["dev", "preview"] as const) {
 
         async fetch(request) {
           const url = new URL(request.url);
-          const port = url.pathname.startsWith("/admin/mfe/")
-            ? 31991
-            : url.pathname.startsWith("/admin/contracts/")
-              ? 31992
-              : url.pathname.startsWith("/custom/contracts/")
-                ? 31993
-                : undefined;
+          const port =
+            url.pathname.startsWith("/admin/mfe/") ||
+            url.pathname.startsWith("/__chef/remotes/")
+              ? 31991
+              : url.pathname.startsWith("/admin/contracts/")
+                ? 31992
+                : url.pathname.startsWith("/custom/contracts/")
+                  ? 31993
+                  : undefined;
 
           if (!port) {
             return new Response("Not found", { status: 404 });
@@ -190,7 +200,12 @@ for (const mode of ["dev", "preview"] as const) {
         "admin:other",
       );
 
-      for (const path of ["/admin/contracts/", "/custom/contracts/"]) {
+      for (const path of mode === "dev"
+        ? [
+            "/__chef/remotes/admin/contracts/",
+            "/__chef/remotes/other/contracts/",
+          ]
+        : ["/admin/contracts/", "/custom/contracts/"]) {
         expect(requests).toContain(`${origin}${path}mf-manifest.json`);
         expect(
           requests.some(

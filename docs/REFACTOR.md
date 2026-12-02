@@ -1,5 +1,17 @@
 # Переработка инфраструктуры Micro Chef
 
+Актуальное расширение 2026-12-02: плоские конфигурационные `presets` и ранняя
+цепочка `configTransformers` перед setup. Она заменяет `chefConfigPoint` и
+пресеты-массивы плагинов, исторически описанные ниже. Core не меняется;
+CLI владеет композицией и схемами. Стандартный MF читает итоговые настройки,
+backend URL и host/port сохраняются в production-артефакте при build.
+Контракт — [CONFIGURATION.md](CONFIGURATION.md).
+
+Серверные обработчики перенесены в необязательный chef.server.config.ts,
+общий для dev и production. Основной конфиг поставляет JSON server.options;
+серверная сборка больше не использует AST-проекцию и ts-morph. Публичный helper
+имеет отдельный entrypoint @micro-chef/cli/server. Подробности — [SERVER.md](SERVER.md).
+
 Дата: 2026-12-01. Основание: пользователь попросил читаемый код, зрелые библиотеки, Turborepo и понятные имена пакетов. Размер зависимостей CLI не является ограничением.
 
 ## Целевая структура
@@ -41,7 +53,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 - `backend.ts` — native validation и lifecycle сборщика/серверов.
 - `commands/dev.ts` — запуск dev backend и ожидание abort/ошибки; прежний одноразовый диспетчер `serve.ts` удалён.
 - `packages/plugin-module-federation/src/plugin.ts` — ленивое подключение MF2.
-- `packages/plugin-elysia/src/project-config.ts` — три этапа AST-проекции: build-настройки, связанные bindings и импорты; при непрозрачном выражении сохраняется исходный конфиг целиком.
+- `packages/plugin-elysia/src/config-loader.ts` — поиск и загрузка chef.server.config.ts; `build.ts` собирает модуль вместе со снимком данных без AST-проекции.
 
 ## Итоги проверки
 
@@ -57,7 +69,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Elysia
 
-Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. `server.configure` принадлежит серверному пакету, Zod-схема — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а пользовательский preset полностью заменяет набор. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
+Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. Контракт chef.server.config.ts принадлежит серверному пакету, полная Zod-схема ChefConfig — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а явный массив presets заменяет неявный стандартный пресет. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
 
 ## Встроенный React
 
@@ -65,13 +77,13 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Серверный контракт
 
-Выделен шестой пакет `@micro-chef/server`: ServerProvider, ServerHandle, DevelopmentBridge, общие настройки и BackendProxy/normalizeBackends. Core не менялся в рамках этого выделения. Rsbuild больше не зависит от Elysia ни в runtime, ни в типах или package.json. Тип configure в общем контракте непрозрачен; Elysia проверяет и сужает его на своей границе. Production-протокол и путь артефакта перенесены в Elysia preview handler.
+Выделен шестой пакет `@micro-chef/server`: ServerProvider, ServerHandle, DevelopmentBridge, общие настройки и BackendProxy/normalizeBackends. Core не менялся в рамках этого выделения. Rsbuild больше не зависит от Elysia ни в runtime, ни в типах или package.json. Общий контракт передаёт root и JSON-данные options; Elysia самостоятельно загружает серверный модуль. Production-протокол и путь артефакта перенесены в Elysia preview handler.
 
-CLI владеет preset в схеме: readonly массив ChefPlugin заменяет стандартный набор, plugins дополняет его; экземпляры не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-chef-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).
+CLI владеет presets в схеме: части конфигурации объединяют настройки и plugins; экземпляры плагинов не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-chef-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).
 
 ## Пользовательские пресеты
 
-`ChefPreset = readonly ChefPlugin[]`; `createDefaultPreset()` — публичная фабрика, `resolveProjectPlugins` выбирает пользовательский либо стандартный набор и добавляет plugins. Пустой preset не подменяется стандартным. Graph validation выполняется над всем набором до setup.
+`ChefPreset` — объект настроек с plugins/configTransformers; `definePreset` и `createDefaultPreset()` — публичные helpers. `presets: []` не подменяется стандартным. Композиция и трансформеры выполняются до графа/setup. Ошибочные регистрации не исчезают при отключении MF; граф активных плагинов также проверяется перед setup.
 
 Rsbuild-фабрика больше не принимает Registry и mutable overrides: `createRsbuildPlugin()` использует ограниченный `ExtensionExecutor` из Core через `api.extensions.apply` после setup. Options передаются handler при запуске. Core не знает о HTTP/пресетах/backend. Полная спецификация — [preset-selection-design](superpowers/specs/2026-12-01-preset-selection-design.md).
 
@@ -86,3 +98,30 @@ Rsbuild-фабрика больше не принимает Registry и mutable 
 Ручная проверка `backends` заменена общей `backendsSchema` на Zod 4.6.7 в `@micro-chef/server`. CLI использует её напрямую внутри полной `ChefConfig`; `normalizeBackends` сохраняет runtime-проверку standalone и безопасные русские сообщения. Строгие поля, ограничения URL/путей, нормализация и проверка дубликатов остаются общими. Ошибки CLI содержат отдельные пути `backends.<index>.<field>`.
 
 Сводка файлов Rsbuild использует cli-table3 0.6.5: без рамок и собственных цветов, с выравниванием размеров и обрезкой имён длиннее 80 экранных колонок. Вывод остаётся через Logger с сохранением logLevel, русских подписей и итогового размера. Ширина имён вычисляется `Bun.stringWidth`, перенос строк не включён.
+
+## Dev-прокси микрофронтов
+
+`federation.devOrigin` дополняет относительные entry; абсолютные entry имеют
+приоритет. MF-плагин в dev строит отдельные browser URL и подключает потоковый
+HTTP middleware через Rsbuild server.setup. Серверный контракт и Core не меняются.
+Types используют typesOrigin, затем devOrigin только в dev. Production entries
+сохраняются. Remote с exposes собирает динамические чанки заранее: lazy compilation
+по origin страницы иначе обращается к host. Подробности и границы —
+[контракт dev-прокси](superpowers/specs/2026-12-02-federation-dev-proxy-design.md).
+
+## Уточнения архитектурного аудита
+
+Корневой каталог сборки принадлежит Chef: output.dir и явный --out-dir — единый
+контракт build/preview. Rsbuild configure и native hooks не могут направить
+запись или очистку в другой каталог; внутренние пути assets остаются свободными.
+
+Core принимает таблицу владельцев зарезервированных команд от CLI вместо
+встроенного знания chef:rsbuild. CLI сохраняет политику overrides и резервов,
+Core проверяет имена/aliases и конфликты атомарно.
+
+Elysia владеет отображением diagnostics Bun.build и сохраняет явный Cache-Control.
+Dev-мост и backend-прокси используют одну фильтрацию hop-by-hop headers и не
+распаковывают ответы. MF-проверка использует публичный PLUGIN_NAME библиотеки
+вместо строкового литерала. Отключение lazy compilation для exposes и отдельный
+HMR-мост остаются адаптацией к закреплённому стеку, не новым контрактом Core;
+их замена требует проверки совместимости и сквозного HMR.

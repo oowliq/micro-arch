@@ -6,6 +6,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
     }
   },
   "files": [
@@ -28,7 +32,7 @@
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsdown src/index.ts src/bin.ts --config ../../tsdown.config.ts",
+    "build": "tsdown src/index.ts src/bin.ts src/server.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   },

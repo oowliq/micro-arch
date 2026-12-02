@@ -1,49 +1,37 @@
 import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
-import type { BackendProxy, ProductionOverrides } from "@micro-chef/server";
+import type { ProductionOverrides } from "@micro-chef/server";
 import { createApplication } from "./application";
 import { createAssetHandler } from "./static";
-import type { ProductionMetadata, ServerOptions } from "./types";
+import { validateServerConfig } from "./config-loader";
+import type { ProductionMetadata, ServerConfig } from "./types";
 
 export type { ProductionOverrides } from "@micro-chef/server";
 
-type Configuration = {
-  server?: ServerOptions;
-  backends?: readonly BackendProxy[];
-};
-
-export type ProductionConfigExport =
-  | Configuration
-  | ((context: {
-      root: string;
-      command: string;
-      mode: string;
-    }) => Configuration | Promise<Configuration>);
-
 export async function startProduction(
-  configuration: ProductionConfigExport,
+  configuration: ServerConfig,
   metadata: ProductionMetadata,
   directory: string,
   overrides: ProductionOverrides = {},
 ) {
   const logger = overrides.logger ?? createChefLogger({ scope: "Elysia" });
   const command = overrides.command ?? "start";
-  const input =
-    typeof configuration === "function"
-      ? await configuration({ root: directory, command, mode: metadata.mode })
-      : configuration;
-  const host = overrides.host ?? input.server?.host ?? metadata.host;
-  const port = overrides.port ?? input.server?.port ?? metadata.port;
+
+  validateServerConfig(configuration);
+
+  const host = overrides.host ?? metadata.host;
+  const port = overrides.port ?? metadata.port;
 
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !host.trim()) {
     throw new ChefError("Некорректный host/port сервера");
   }
 
-  const proxy = createBackendHandler(input.backends, logger);
-  const app = await createApplication(input.server ?? {}, {
+  const proxy = createBackendHandler(metadata.backends, logger);
+  const app = await createApplication(configuration, {
     command,
     mode: metadata.mode,
     logger,
+    options: metadata.options ?? {},
   });
   const assets = await createAssetHandler(directory, metadata);
 

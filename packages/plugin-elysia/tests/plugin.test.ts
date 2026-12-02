@@ -26,42 +26,41 @@ test("Elysia registers a server provider through the Chef plugin lifecycle", asy
   ).rejects.toThrow(/Сначала выполните chef build/);
 });
 
-test("Elysia reads configure from the resolved server options before starting middleware", async () => {
-  const registry = createRegistry();
-  const plugin = createElysiaPlugin();
-
-  plugin.setup(registry.api(plugin.id));
-  const provider = await resolveServerProvider(registry);
-  const configured = new Error("configured from the command");
-  const server = {
-    host: "127.0.0.1",
-    port: 4321,
-
-    configure() {
-      throw configured;
-    },
-  };
-
-  await expect(
-    provider.startDev({
-      server,
-      context: {
-        command: "dev",
-        mode: "development",
-        logger: { info() {}, warn() {}, error() {} },
-      },
-      bridge: {
-        middlewares() {},
-
-        connectWebSocket() {
-          throw new Error("configure was ignored");
+test("Elysia loads the server module before starting compiler middleware", async () => {
+  const root = await mkdtemp(join(tmpdir(), "chef-dev-config-"));
+  try {
+    await writeFile(
+      join(root, "chef.server.config.ts"),
+      "export default {configure(app,context){throw new Error('module:'+context.options.label);}};",
+    );
+    const registry = createRegistry();
+    const plugin = createElysiaPlugin();
+    plugin.setup(registry.api(plugin.id));
+    registry.seal();
+    const provider = await resolveServerProvider(registry);
+    await expect(
+      provider.startDev({
+        root,
+        server: { host: "127.0.0.1", port: 4321 },
+        context: {
+          command: "dev",
+          mode: "development",
+          options: { label: "resolved" },
+          logger: { info() {}, warn() {}, error() {} },
         },
-
-        async afterListen() {},
-      },
-      websocketPath: "/hmr",
-    }),
-  ).rejects.toBe(configured);
+        bridge: {
+          middlewares() {},
+          connectWebSocket() {
+            throw new Error("configure was ignored");
+          },
+          async afterListen() {},
+        },
+        websocketPath: "/hmr",
+      }),
+    ).rejects.toThrow("module:resolved");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("preview does not start the artifact after cancellation during import", async () => {

@@ -41,7 +41,7 @@ test("env is loaded before config imports and factories with file and process pr
       `
       import { name } from './value';
       export default async ({ mode }) => ({
-        app: { scope: 'test', name }, preset: [],
+        app: { scope: 'test', name }, presets: [],
         plugins: [{ id: 'env-test', apiVersion: 1, setup(api) {
           api.commands.register({ name: 'inspect', description: 'Проверка', options: {},
             load: async () => ({ run(ctx) {
@@ -90,7 +90,7 @@ test("env is loaded before config imports and factories with file and process pr
 
 test("global help bypasses env files while project help reports unreadable env without values", async () => {
   const project = await fixture(
-    "export default {app:{scope:'test',name:'env'},preset:[]};",
+    "export default {app:{scope:'test',name:'env'},presets:[]};",
   );
 
   try {
@@ -137,7 +137,7 @@ test("remote env loads before config imports and overrides shell and local files
   });
   const project = await fixture(`
     import { name } from './name';
-    export default { app: { scope: 'test', name }, preset: [], plugins: [{ id: 'inspect', apiVersion: 1, setup(api) {
+    export default { app: { scope: 'test', name }, presets: [], plugins: [{ id: 'inspect', apiVersion: 1, setup(api) {
       api.commands.register({ name: 'inspect', description: 'Проверка', options: {}, load: async () => ({ run(ctx) {
         ctx.logger.info(JSON.stringify([ctx.config.app.name, process.env.CHEF_REMOTE_SHELL, process.env.CHEF_REMOTE_EMPTY, process.env.CHEF_REMOTE_LITERAL, process.env.PUBLIC_REMOTE_MESSAGE]));
       } }) });
@@ -221,7 +221,7 @@ test("remote loader failures stop before config without leaking their contents e
 
 test("a broken chef.env.ts link fails instead of silently using local env", async () => {
   const project = await fixture(
-    "export default {app:{scope:'test',name:'local'},preset:[]};",
+    "export default {app:{scope:'test',name:'local'},presets:[]};",
   );
 
   try {

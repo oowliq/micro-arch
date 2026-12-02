@@ -1,36 +1,19 @@
-import { ChefError, definePlugin, type ChefPlugin } from "@micro-chef/core";
-import {
-  serverProviderPoint,
-  type ServerProvider,
-  type ServerConfiguration,
-} from "@micro-chef/server";
-import type { ServerConfiguration as ElysiaConfiguration } from "./types";
-
-function isElysiaConfiguration(
-  server: ServerConfiguration,
-): server is ElysiaConfiguration {
-  return (
-    server.configure === undefined || typeof server.configure === "function"
-  );
-}
+import { definePlugin, type ChefPlugin } from "@micro-chef/core";
+import { serverProviderPoint, type ServerProvider } from "@micro-chef/server";
 
 export function createElysiaPlugin(): ChefPlugin {
   const provider: ServerProvider = {
     id: "chef:elysia",
 
-    async build({ configFile, outputDirectory, settings }) {
+    async build({ root, configFile, outputDirectory, settings }) {
       const { buildProduction } = await import("./build");
 
-      await buildProduction(configFile, outputDirectory, settings);
+      await buildProduction(root, outputDirectory, settings, configFile);
     },
 
-    async startDev({ server, context, bridge, websocketPath, backends }) {
-      if (!isElysiaConfiguration(server)) {
-        throw new ChefError(
-          "server.configure: ожидалась функция настройки Elysia",
-        );
-      }
-
+    async startDev({ root, server, context, bridge, websocketPath, backends }) {
+      const { loadServerConfig } = await import("./config-loader");
+      const configuration = await loadServerConfig(root);
       const { startDevelopment } = await import("./dev");
       const running = await startDevelopment(
         server,
@@ -38,6 +21,7 @@ export function createElysiaPlugin(): ChefPlugin {
         bridge,
         websocketPath,
         backends,
+        configuration,
       );
 
       return {

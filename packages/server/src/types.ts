@@ -11,15 +11,31 @@ export interface ServerAddress {
   readonly port: number;
 }
 
-/** Runtime-specific configuration is interpreted only by the selected server plugin. */
-export interface ServerConfiguration extends ServerAddress {
-  readonly configure?: unknown;
+export type ServerValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly ServerValue[]
+  | { readonly [key: string]: ServerValue };
+export type ServerOptionsData = Readonly<Record<string, ServerValue>>;
+
+export interface ServerOptions {
+  readonly host?: string;
+  readonly port?: number;
+  readonly options?: ServerOptionsData;
+}
+
+export interface ServerConfiguration extends ServerOptions {
+  readonly host: string;
+  readonly port: number;
 }
 
 export interface ServerContext {
   readonly command: "dev" | "preview" | "start";
   readonly mode: string;
   readonly logger: Logger;
+  readonly options: ServerOptionsData;
 }
 
 /** Compiler middleware exposed without depending on a particular build tool. */
@@ -40,6 +56,8 @@ export interface ServerHandle {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  readonly options?: ServerOptionsData;
+  readonly backends?: readonly BackendProxy[];
   readonly base: string;
   readonly mode: string;
   readonly origins: string[];
@@ -48,12 +66,14 @@ export interface ServerBuildSettings extends ServerAddress {
 }
 
 export interface ServerBuildInput {
+  readonly root: string;
   readonly configFile: string;
   readonly outputDirectory: string;
   readonly settings: ServerBuildSettings;
 }
 
 export interface ServerDevelopmentInput {
+  readonly root: string;
   readonly server: ServerConfiguration;
   readonly context: ServerContext;
   readonly bridge: DevelopmentBridge;

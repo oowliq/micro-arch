@@ -51,8 +51,8 @@ test("rejects graph errors before setup", () => {
     expect(() => resolvePlugins(ps)).toThrow();
   }
 });
-test("registry detects alias conflicts, reserves builtins, and seals", () => {
-  const r = createRegistry();
+test("registry detects alias conflicts, reserves configured names, and seals", () => {
+  const r = createRegistry(new Map([["build", "backend"]]));
   const a = r.api("a");
 
   a.commands.register({

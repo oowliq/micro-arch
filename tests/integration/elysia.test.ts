@@ -4,16 +4,17 @@ import { fileURLToPath } from "node:url";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { fixture, start, ready, stop } from "./support";
 
-const config = `import { message } from './message';
-export default {
+const config = `export default {
  app: { scope: 'test', name: 'elysia' }, basePath: '/test/elysia', federation: false,
- server: { host: '127.0.0.1', port: 31986,
-   configure(app) { return app.get('/api/message', () => message + ':' + (process.env.CHEF_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
- }
+ server: { host: '127.0.0.1', port: 31986 }
+};`;
+const serverConfig = `import { message } from './message';
+export default {
+ configure(app) { return app.get('/api/message', () => message + ':' + (process.env.CHEF_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
 };`;
 
 test("Elysia configure serves API alongside frontend in dev and preview", async () => {
-  const project = await fixture(config);
+  const project = await fixture(config, undefined, serverConfig);
 
   try {
     await writeFile(
@@ -72,15 +73,14 @@ test("Elysia configure serves API alongside frontend in dev and preview", async 
 test("env files supply config and request handlers in dev and preview without embedding secrets", async () => {
   const project = await fixture(
     `
-    const token = process.env.CHEF_ENV_SERVER_TOKEN;
     export default {
       app: { scope: 'test', name: process.env.CHEF_ENV_SERVER_NAME }, federation: false,
-      server: { host: '127.0.0.1', port: 31990,
-        configure(app) { app.get('/api/env', () => token + ':' + process.env.CHEF_ENV_SERVER_TOKEN); }
-      }
+      server: { host: '127.0.0.1', port: 31990 }
     };
   `,
     "document.body.textContent=import.meta.env.PUBLIC_ENV_MESSAGE;console.log(import.meta.env.CHEF_ENV_SERVER_TOKEN);",
+    `const token = process.env.CHEF_ENV_SERVER_TOKEN;
+    export default {configure(app) { app.get('/api/env', () => token + ':' + process.env.CHEF_ENV_SERVER_TOKEN); }};`,
   );
 
   try {
@@ -139,7 +139,7 @@ test("env files supply config and request handlers in dev and preview without em
 }, 45000);
 
 test("production artifact runs after relocation without project files and reads runtime env", async () => {
-  const project = await fixture(config);
+  const project = await fixture(config, undefined, serverConfig);
   const destination = join(project.root, "relocated");
 
   try {
@@ -159,6 +159,7 @@ test("production artifact runs after relocation without project files and reads 
     });
     await rm(join(project.root, "chef.config.ts"));
     await rm(join(project.root, "message.ts"));
+    await rm(join(project.root, "chef.server.config.ts"));
     const child = Bun.spawn(
       [
         process.execPath,
@@ -199,20 +200,23 @@ test("production artifact runs after relocation without project files and reads 
   }
 }, 30000);
 
-test("production excludes build-only imports while preserving an async factory and server closures", async () => {
+test("production does not import the build config and preserves the server module", async () => {
   const rsbuild = fileURLToPath(
     new URL(
       "../../packages/plugin-rsbuild/node_modules/@rsbuild/core/dist/index.js",
       import.meta.url,
     ),
   );
-  const project =
-    await fixture(`import {mergeRsbuildConfig} from ${JSON.stringify(rsbuild)};
+  const project = await fixture(
+    `import {mergeRsbuildConfig} from ${JSON.stringify(rsbuild)};
  const extra = {};
  export default async () => { const buildConfig = mergeRsbuildConfig({},extra); const config = {app:{scope:'test',name:'projection'},federation:false,
- server:{host:'127.0.0.1',port:Number(process.env.CHEF_TEST_PORT ?? 31988),async configure(app) { app.get('/api/value', ()=>'preserved'); }},
+ server:{host:'127.0.0.1',port:Number(process.env.CHEF_TEST_PORT ?? 31988)},
  rsbuild:{configure(config){ return mergeRsbuildConfig(config,buildConfig); }}
- }; return config; };`);
+ }; return config; };`,
+    undefined,
+    `const value = 'preserved'; export default {async configure(app) { app.get('/api/value', () => value); }};`,
+  );
 
   try {
     const result = await start(project.root, ["build"]).result();
@@ -243,9 +247,9 @@ test("production excludes build-only imports while preserving an async factory a
     };
 
     try {
-      await ready(31989, handle, "/api/value");
+      await ready(31988, handle, "/api/value");
       expect(
-        await (await fetch("http://127.0.0.1:31989/api/value")).text(),
+        await (await fetch("http://127.0.0.1:31988/api/value")).text(),
       ).toBe("preserved");
     } finally {
       await stop(handle);
@@ -290,8 +294,8 @@ test("custom preset and extra Elysia plugin preserve API and CLI overrides", asy
   );
   const source = `import { createElysiaPlugin } from ${JSON.stringify(elysia)};
 import { createRsbuildPlugin } from ${JSON.stringify(rsbuild)};
-${config.replace("app:", "preset: [createRsbuildPlugin()], plugins: [createElysiaPlugin()], app:")}`;
-  const project = await fixture(source);
+${config.replace("app:", "presets: [{plugins:[createRsbuildPlugin()]}], plugins: [createElysiaPlugin()], app:")}`;
+  const project = await fixture(source, undefined, serverConfig);
 
   try {
     await writeFile(
@@ -369,12 +373,13 @@ test("remote env feeds dev and preview while only public values enter client ass
   });
   const project = await fixture(
     `
-    const secret = process.env.CHEF_REMOTE_SECRET;
     export default { app: { scope: 'test', name: process.env.CHEF_REMOTE_APP }, federation: false,
-      server: { host: '127.0.0.1', port: 32040, configure(app) { app.get('/api/env', () => secret + ':' + process.env.CHEF_REMOTE_SECRET); } }
+      server: { host: '127.0.0.1', port: 32040 }
     };
   `,
     "document.body.textContent=import.meta.env.PUBLIC_REMOTE_VALUE;console.log(process.env.CHEF_REMOTE_SECRET);",
+    `const secret = process.env.CHEF_REMOTE_SECRET;
+    export default {configure(app) { app.get('/api/env', () => secret + ':' + process.env.CHEF_REMOTE_SECRET); }};`,
   );
 
   try {

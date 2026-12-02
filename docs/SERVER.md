@@ -1,6 +1,6 @@
 # Сервер Elysia
 
-Micro Chef создаёт сервер автоматически. Весь пользовательский код настройки находится в `chef.config.ts`; отдельный серверный entrypoint писать не нужно.
+Micro Chef создаёт сервер автоматически. Адрес, порт и данные обработчиков задаются в `chef.config.ts`:
 
 ```ts
 import { defineConfig } from "@micro-chef/cli";
@@ -9,21 +9,49 @@ export default defineConfig({
   app: { scope: "admin", name: "host" },
   server: {
     host: "127.0.0.1",
-    port: Number(process.env.PORT ?? 3000),
-    configure(app, context) {
-      return app.get("/api/health", () => ({ status: "ok" }));
-    },
+    port: 3000,
+    options: { serviceName: "host" },
   },
 });
 ```
 
-`configure` получает Elysia и контекст `{ command, mode, logger }`. Допускается async-функция, возврат расширенного приложения либо изменение переданного экземпляра без возврата. Здесь можно подключать Elysia-плагины и API. `listen`/`stop` выполняет Chef. Для декларативных HTTP-прокси используйте верхнеуровневый `backends`.
+Дополнительные обработчики находятся в необязательном `chef.server.config.ts`:
+
+```ts
+import { defineServerConfig } from "@micro-chef/cli/server";
+
+export default defineServerConfig({
+  configure(app, context) {
+    return app.get("/api/health", () => ({
+      status: "ok",
+      service: context.options.serviceName,
+    }));
+  },
+});
+```
+
+Файл автоматически ищется в root проекта, в том числе при `--root` и `--config`
+в другой директории. Без файла работают встроенные proxy, static и dev/HMR.
+Изменение серверного модуля требует перезапуска dev-команды.
+
+`configure` получает Elysia и контекст `{ command, mode, logger, options }`.
+Допускается async-функция, возврат расширенного приложения либо изменение
+переданного экземпляра без возврата. `listen`/`stop` выполняет Chef.
+`server.options` — JSON-объект, который пресеты/трансформеры могут заменить;
+он глубоко заморожен в dev и production. Функции, undefined, BigInt, Date,
+NaN/Infinity, -0, Symbol, ключи `__proto__` и циклы отклоняются, чтобы снимок не менял значения молча. Значения сохраняются в серверной сборке:
+runtime-секреты читайте из process.env внутри серверного модуля.
+
+Старый inline `server.configure` в chef.config.ts удалён. Перенесите его тело
+в `configure` отдельного файла, а захваченные build-time значения — в
+`server.options`. Для типизации используйте `@micro-chef/cli/server`;
+основной `@micro-chef/cli` предназначен для build-конфигурации.
 
 ## Серверный Chef-плагин
 
-По умолчанию CLI регистрирует `createElysiaPlugin()` (`id: "chef:elysia"`, `apiVersion: 1`). Плагин синхронно добавляет провайдер в `serverProviderPoint` из `@micro-chef/server`. Elysia, AST-инструменты и серверные handlers импортируются лениво. `--help`, `--version` и сторонние команды не запускают сервер.
+По умолчанию CLI регистрирует `createElysiaPlugin()` (`id: "chef:elysia"`, `apiVersion: 1`). Плагин синхронно добавляет провайдер в `serverProviderPoint` из `@micro-chef/server`. Elysia и серверные handlers импортируются лениво. Help/version и сторонние команды не загружают серверный модуль.
 
-Сервер определяется составом Chef-плагинов. Пользовательский `preset` полностью заменяет стандартный набор; `plugins` дополняет выбранный пресет. Пресет — массив `ChefPlugin`. Чтобы заменить Elysia, соберите свой набор без неё и зарегистрируйте выбранный `ServerProvider`. Например, локальный модуль `server-provider` экспортирует реализацию контракта:
+Сервер определяется составом Chef-плагинов. `presets` — массив частей конфигурации с настройками и `plugins`. Плагины всех пресетов и проекта объединяются; явный массив заменяет неявный стандартный пресет. Чтобы заменить Elysia, соберите свой набор без неё и зарегистрируйте выбранный `ServerProvider`. Например, локальный модуль `server-provider` экспортирует реализацию контракта:
 
 ```ts
 import { defineConfig, definePlugin } from "@micro-chef/cli";
@@ -44,28 +72,28 @@ const companyServer = definePlugin({
 
 export default defineConfig({
   app: { scope: "admin", name: "host" },
-  preset: [createRsbuildPlugin(), companyServer],
+  presets: [{ plugins: [createRsbuildPlugin(), companyServer] }],
   server: { host: "127.0.0.1", port: 3000 },
 });
 ```
 
-Для общего корпоративного набора вынесите массив в фабрику и задайте `preset: companyPreset()`. Дополнительные плагины указываются через `plugins`. Все они участвуют в едином графе id/apiVersion/requires/before/after и проверках конфликтов команд. `preset: []` — пустой набор; отсутствие `preset` включает стандартный. В собственный набор MF нужно включать явно, если он необходим.
+Для общего корпоративного набора используйте `definePreset({ plugins, server, configTransformers })` и `presets: [companyPreset]`. Дополнительные плагины указываются через `plugins`. Все они участвуют в едином графе id/apiVersion/requires/before/after и проверках конфликтов команд. `presets: []` — пустой набор; отсутствие `presets` включает стандартный. В собственный набор MF нужно включать явно, если он необходим.
 
-Добавление второго серверного провайдера вызывает ошибку при build/dev/preview. Отсутствие провайдера тоже вызывает ошибку до создания сборщика. Help выполняет только setup, без выбора и запуска провайдера. Поле `serverPlugin` удалено и отклоняется схемой.
+Добавление второго серверного провайдера вызывает ошибку при build/dev/preview. Отсутствие провайдера тоже вызывает ошибку до создания сборщика. Проектный help выполняет трансформеры и setup, без выбора и запуска провайдера. Поле `serverPlugin` удалено и отклоняется схемой.
 
 `@micro-chef/server` использует Core, Zod и стандартные типы Node HTTP. Общая `backendsSchema` принадлежит серверному пакету: CLI включает её в полную схему `ChefConfig`, а standalone проверяет runtime-конфигурацию через `normalizeBackends`. Core по-прежнему не знает про серверы. Контракт:
 
-| Метод провайдера  | Вход и ответственность                                                                                                                                                                          |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build(input)`    | После frontend-сборки получает `configFile`, фактический `outputDirectory` и `settings`: base, host/port, mode, CORS origins, headers и silent. Создаёт собственный production-артефакт.        |
-| `startDev(input)` | Получает resolved `server`, контекст command/mode/logger, `backends`, `websocketPath` и `bridge` (middleware, подключение WebSocket, afterListen). Возвращает `ServerHandle`.                   |
-| `preview(input)`  | Получает `outputDirectory`, `signal` и явные host/port overrides с logger/command. Запускает свой готовый артефакт без компилятора; перед запуском проверяет отмену после асинхронных загрузок. |
+| Метод провайдера  | Вход и ответственность                                                                                                                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build(input)`    | После frontend-сборки получает `root`, `configFile`, фактический `outputDirectory` и `settings`: base, host/port, mode, CORS origins, headers, silent, готовые backends и options. Создаёт собственный production-артефакт. |
+| `startDev(input)` | Получает `root`, resolved `server`, контекст command/mode/logger, `backends`, `websocketPath` и `bridge` (middleware, подключение WebSocket, afterListen). Возвращает `ServerHandle`.                                       |
+| `preview(input)`  | Получает `outputDirectory`, `signal` и явные host/port overrides с logger/command. Запускает свой готовый артефакт без компилятора; перед запуском проверяет отмену после асинхронных загрузок.                             |
 
 `ServerHandle.close()` освобождает серверные ресурсы; необязательный `onError(listener)` возвращает функцию отписки для ошибок после запуска. При неуспешном startup провайдер сам освобождает частично созданные ресурсы. При успешном startup командный lifecycle закрывает провайдер перед компилятором и снимает подписки. Провайдер не владеет сигналами процесса и не вызывает `process.exit` в dev/preview. Тяжёлые импорты располагаются внутри методов, а не в setup или верхнем уровне локального модуля.
 
-`server.configure` — единственный источник настройки Elysia в dev и production. `createElysiaPlugin()` не принимает callback отдельным аргументом. В общем серверном контракте callback непрозрачен; конкретный плагин отвечает за его интерпретацию. Публичный тип Elysia callback остаётся в `@micro-chef/plugin-elysia`. Настройки другого runtime передаются его фабрике плагина; конфигурация сама по себе не переключает сервер.
+`chef.server.config.ts` — источник пользовательских Elysia-обработчиков в dev и production. `createElysiaPlugin()` не принимает callback отдельным аргументом. Общий ServerProvider получает root и данные options, а загрузкой runtime-модуля владеет серверный backend. Core и Rsbuild не импортируют Elysia-типы.
 
-`preset` и `plugins` исключаются из resolved config команд, не замораживают экземпляры плагинов и удаляются из явного standalone-конфига как build-only настройки. Формат `dist/server/index.js`, описанный далее, принадлежит Elysia; сторонний провайдер отвечает за свой формат поставки.
+`presets`, `configTransformers` и `plugins` исключаются из resolved config команд; экземпляры плагинов не замораживаются. Standalone получает снимок серверных данных и отдельный серверный модуль; исходные пресеты не импортируются. Формат `dist/server/index.js`, описанный далее, принадлежит Elysia; сторонний провайдер отвечает за свой формат поставки.
 
 `createRsbuildPlugin()` не требует Registry или CLI overrides. Он сохраняет `api.extensions.apply` для выполнения contributors в handlers; вызов до завершения setup всех плагинов запрещён. Command options передаются при выполнении команды. Внутренний executor не раскрывается в пользовательских Rsbuild configure/contributor contexts.
 
@@ -85,9 +113,32 @@ bun --no-env-file dist/server/index.js
 
 ## Конфигурация при сборке и запуске
 
-Серверная сборка сохраняет исполняемый конфиг с импортами и замыканиями; `Function.toString` не используется. TypeScript AST удаляет build-only секции `rsbuild`, `plugins`, `federation`, `preset` и их неиспользуемые зависимости из обычного объекта/`defineConfig`/factory с явными возвращаемыми объектами. Непрозрачная factory сохраняется целиком. Если после этого серверный граф всё ещё зависит от Rsbuild/Rspack, сборка завершается ошибкой: разместите build-only настройки в явном объекте конфига, отдельно от серверных обработчиков. Компилятор не должен попадать в production-сервер.
+Серверная сборка включает `chef.server.config.ts` и его зависимости обычным
+Bun.build. Ни top-level код этого модуля, ни configure во время build не
+исполняются. AST-проекции, Function.toString и повторного импорта исходного
+chef.config.ts в production нет. Серверный модуль не должен импортировать
+сборочную конфигурацию или компилятор; зависимости от Rsbuild/Rspack отклоняются.
 
-Factory повторно вычисляется при запуске. Контекст: `command: "start"` при самостоятельном запуске либо `"preview"`, `mode` из сборки, `root` — каталог переносимого результата. CLI preview также читает исходный конфиг для поиска проекта/команды. Серверные host/port берутся из runtime-конфига, затем применяются явные CLI overrides. Переменные окружения не встраиваются в серверный bundle. При `chef dev`/`build`/`preview` CLI загружает `.env`, `.env.local`, `.env.<mode>` и `.env.<mode>.local` из root проекта до импорта исходного конфига. Окружение процесса имеет высший приоритет; далее побеждают последние файлы списка. Значения доступны и при вычислении конфига, и в обработчиках запросов; preview использует env своего запуска, а не значения времени сборки. Его `--mode` выбирает env-файлы, но mode в контексте готовой серверной factory по-прежнему берётся из metadata сборки. Самостоятельный `bun --no-env-file dist/server/index.js` загрузчик CLI не вызывает: передавайте runtime env процессу при запуске. Файлы `.env` не копируются в `dist`. Секреты не следует записывать литералами в исходники.
+При dev модуль загружается из проекта; preview и standalone используют
+собранный модуль и снимок настроек. Контекст: command=dev/preview/start,
+mode выбранного dev-запуска либо mode сборки для production. Backend URL,
+host/port и options фиксируются после трансформаций при build. Явные host/port
+overrides имеют последний приоритет. Build-time данные не нужно заново получать
+из внешнего источника при standalone-запуске.
+
+CLI preview готовит текущий chef.config.ts для запуска команды, но не загружает
+текущий chef.server.config.ts. Проектная справка выполняет трансформеры основного
+конфига, но серверный модуль не импортирует. Глобальные help/version не загружают
+ни один проектный конфиг.
+
+CLI загружает `.env`, `.env.local`, `.env.<mode>` и `.env.<mode>.local` из root
+до импорта конфига; process env имеет высший приоритет, затем последние файлы
+списка. Runtime env остаётся доступным серверному модулю в dev/preview/standalone
+и не заменяет снимок URL/host/port/options. `--mode` preview выбирает env-файлы,
+но mode в контексте готового сервера остаётся mode сборки. Самостоятельный
+`bun --no-env-file dist/server/index.js` загрузчик CLI не вызывает: передавайте
+окружение процессу при запуске. `.env` не копируются в dist, весь env не
+встраивается в bundle. Не сохраняйте runtime-секреты в server.options.
 
 При запуске через Turbo дополнительные server env из окружения процесса нужно явно разрешить в `turbo.json`; общий passthrough по-прежнему ограничен `PUBLIC_*`.
 
@@ -105,7 +156,11 @@ CLI вызывает загрузчик один раз на проектную 
 
 Пользовательские маршруты имеют приоритет. Frontend по умолчанию обслуживается из корня. Верхнеуровневый `basePath`, например `"/nvbo/layout"`, задаёт префикс без обязательного завершающего слеша; он сохраняется в production metadata. Нативный override `rsbuild.configure` → `server.base` также учитывается. Статика ограничена списком публичных файлов сборки: `server/`, скрытые и добавленные после сборки файлы не публикуются. Отсутствующий JS/JSON возвращает 404; SPA fallback работает для HTML-навигации без расширения. Существующий пользовательский API 404 не подменяется HTML.
 
-В production сохраняются статические headers и строковый CORS allowlist Rsbuild. Для расширенных политик CORS и нестандартной обработки запросов используйте Elysia-плагины через `server.configure`. Сквозной remote HMR и несколько сборщиков на одном публичном порту пока не заявляются.
+В production сохраняются статические headers и строковый CORS allowlist Rsbuild. Явный Cache-Control имеет приоритет; только при его отсутствии HTML/JSON получают no-cache, остальные assets — public, max-age=0, must-revalidate. Для расширенных политик CORS и нестандартной обработки запросов используйте Elysia-плагины через `configure` в chef.server.config.ts. Сквозной remote HMR и несколько сборщиков на одном публичном порту пока не заявляются.
+
+HTTP-мост dev передаёт исходные байты ответа компилятора без распаковки, сохраняя Content-Encoding, Content-Length, cookies и статусы. Для него и backend-прокси используется одинаковая фильтрация hop-by-hop заголовков. WebSocket-мост остаётся отдельным адаптером для локального HMR.
+
+Ошибки серверной сборки выводят нативную диагностику Bun с местом ошибки и фрагментом исходника уже без --debug. Снимок конфигурации и значения env в диагностику не добавляются.
 
 CLI управляет сигналами dev/preview; самостоятельный server entrypoint обрабатывает SIGINT/SIGTERM. Cleanup закрывает Elysia, HMR-соединения, внутренний HTTP и компилятор. Windows x64 остаётся обязательной платформой, но фактическое подтверждение требует Windows CI.
 
@@ -125,8 +180,19 @@ export default defineConfig({
 
 `from` — абсолютный путь от корня origin, независимо от `basePath`, без query, fragment и шаблонов. Завершающий слеш нормализуется; одинаковые префиксы запрещены. `/api` совпадает с `/api` и `/api/users`, но не `/apiary`. При пересечении выбирается самый длинный префикс. При `to: "https://backend/v1"` запросы `/api` и `/api/` остаются различными: `/v1` и `/v1/`. `from: "/"` перехватывает все запросы, не обработанные пользовательскими маршрутами, включая frontend assets. `to` — абсолютный HTTP(S) URL с необязательным путём, без встроенных credentials, query или fragment.
 
-Пользовательские маршруты `server.configure` имеют приоритет; прокси выполняются перед frontend fallback. Передаются метод, query, сырое тело, Authorization/Cookie, статус и потоковый ответ backend, включая исходные сжатые байты и Content-Encoding. Hop-by-hop заголовки удаляются, Host соответствует backend. Редиректы не выполняются сервером; Location, Set-Cookie Path/Domain и содержимое ответа не переписываются. Backend должен выдавать их с учётом публичного адреса приложения. Backend-404 не подменяется SPA HTML.
+Пользовательские маршруты из `chef.server.config.ts` имеют приоритет; прокси выполняются перед frontend fallback. Передаются метод, query, сырое тело, Authorization/Cookie, статус и потоковый ответ backend, включая исходные сжатые байты и Content-Encoding. Hop-by-hop заголовки удаляются, Host соответствует backend. Редиректы не выполняются сервером; Location, Set-Cookie Path/Domain и содержимое ответа не переписываются. Backend должен выдавать их с учётом публичного адреса приложения. Backend-404 не подменяется SPA HTML.
 
 При недоступности backend возвращается 502, при превышении таймаута 30 секунд до начала ответа — 504. Таймаут ограничивает также потоковую передачу: после отправки заголовков длительный ответ прерывается. Адрес backend и содержимое запросов не выводятся в сообщениях ошибок. WebSocket через `backends` не поддерживается (501); локальный HMR обслуживается отдельно.
 
-Production читает `backends` из исполняемой конфигурации при запуске. Например, `BACKEND_URL` можно задать при развёртывании без пересборки. В `chef preview` исходный конфиг также должен проходить CLI-валидацию. Для запуска через Turbo разрешите нужные переменные отдельно в `turbo.json`; общий passthrough остаётся ограничен `PUBLIC_*`.
+Production использует `backends`, зафиксированные при сборке после трансформаций конфигурации. Например, `BACKEND_URL` нужно передать при `chef build`; изменение env при развёртывании не заменяет сохранённые URL. В `chef preview` исходный конфиг также проходит трансформации и CLI-валидацию, но URL прокси берутся из артефакта. Для запуска через Turbo разрешите нужные переменные отдельно в `turbo.json`; общий passthrough остаётся ограничен `PUBLIC_*`. [Трансформация конфигурации](CONFIGURATION.md).
+
+## API серверного backend
+
+Общие ServerBuildInput и ServerDevelopmentInput содержат root проекта.
+Elysia buildProduction(root, outputDirectory, settings, projectConfigFile?)
+получает готовые данные; projectConfigFile по умолчанию — chef.config.ts в root.
+Путь используется для запрета прямого или косвенного импорта основного конфига
+в серверный bundle, включая symlink и альтернативный --config.
+Backend URL берутся только из settings.backends, данные — из settings.options;
+старого fallback к исходному конфигу нет. startProduction принимает объект
+ServerConfig и metadata, а не export/factory основного конфига.

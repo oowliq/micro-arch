@@ -4,7 +4,9 @@ import type { ExtensionPoint, Contributor } from "./extensions";
 import type { Hook, HookName } from "./hooks";
 import type { PluginAPI } from "./plugin-types";
 
-export function createRegistry() {
+export function createRegistry(
+  reservedCommandOwners: ReadonlyMap<string, string> = new Map(),
+) {
   let sealed = false;
   const commands = new Map<string, RegisteredCommand>();
   const contributions = new Map<
@@ -52,7 +54,7 @@ export function createRegistry() {
         commands: {
           register(definition) {
             ensureRegistrationOpen();
-            registerCommand(commands, owner, definition);
+            registerCommand(commands, owner, definition, reservedCommandOwners);
           },
         },
         extensions: {

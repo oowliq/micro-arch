@@ -1,6 +1,177 @@
 # Состояние Micro Chef
 
-Обновлено: 2026-12-01. Рабочая ветка: `feat/mvp`, базовая — `master`.
+Обновлено: 2026-12-02. Рабочая ветка: `feat/mvp`, базовая — `master`.
+
+## Исправления архитектурного аудита
+
+Три сабагента реализовали независимые исправления и перекрёстно проверили
+изменения; основной агент исправил HTTP-мост и проверил общий diff относительно
+снимка рабочего дерева до задачи. Прежние незакоммиченные изменения сохранены.
+
+- output.dir и --out-dir стали единственным источником корня frontend/server
+  build и preview. Проверяются configure, normalized Rsbuild/environment roots
+  и native output.path перед созданием компилятора, очисткой и записью файлов.
+  Эквивалентные относительные пути допустимы; пути JS/CSS внутри root свободны.
+- Core получает таблицу владельцев зарезервированных команд от CLI и больше
+  не знает ID Rsbuild. CLI сохраняет резервы build/dev/preview, aliases и
+  отделение сторонних options от backend overrides.
+- Production сохраняет явный Cache-Control независимо от регистра заголовка.
+- Ошибки Bun.build показывают native diagnostics с файлом, строкой и source
+  frame без необходимости --debug; снимок конфигурации не выводится.
+- Dev HTTP-мост сохраняет исходные representation bytes и headers, включая
+  gzip/zstd/неизвестное кодирование, cookies и HEAD; фильтрация hop-by-hop
+  headers общая с backend-прокси. Ранее неизвестное кодирование терялось.
+- MF-проверка использует публичный PLUGIN_NAME из того же ленивого импорта
+  вместо magic string; значение сверено с реальным native instance 2.9.4.
+  Отключение lazy compilation для dev exposes и локальный HMR-мост сохраняются
+  как необходимые адаптеры; сквозной remote HMR по-прежнему не гарантируется.
+
+Регрессионные тесты сначала воспроизвели ошибки, затем прошли на исправлениях.
+Выполнены code-simplifier, craftsmanship и независимое ревью; существенных
+замечаний не осталось. Заключительный `TURBO_FORCE=true pnpm check` прошёл
+на macOS arm64: **22/22 задач без кеша**, format/lint/build/typecheck,
+**163 unit/compatibility/integration tests**, **11 Chromium scenarios**,
+**6 tarballs**. Windows CI не запускался. Сохраняются прежние предупреждение
+TypeScript 7.0/tsdown и две lint info в integration/elysia.test.ts.
+Коммит/push не выполнялись.
+
+## Архитектурный аудит
+
+Проверено текущее рабочее дерево, включая незакоммиченные изменения. Модульная
+основа сохранена: Core не импортирует backend, серверный провайдер отделён от
+Rsbuild, setup и выполнение разделены, cleanup принадлежит сессии. Основной
+долг находится на стыках конфигурации, сборщика и серверного артефакта.
+
+На этапе аудита воспроизведены дефекты; исправления описаны выше:
+
+- Изменение `output.distPath.root` через `rsbuild.configure` создаёт frontend и
+  сервер в новом каталоге, но `preview` ищет артефакт по исходному `output.dir`.
+- Production static handler заменяет явный `Cache-Control: no-store` на
+  `no-cache` для HTML вместо сохранения пользовательского заголовка.
+- Ошибка импорта в `chef.server.config.ts` при build не показывает отсутствующий
+  модуль даже с `--debug`: вложенная диагностика Bun теряется за `Bundle failed`.
+
+Архитектурные риски: Core резервирует команды по конкретному ID `chef:rsbuild`;
+CLI также использует этот ID для выбора overrides. MF-адаптер зависит от имени
+нативного плагина, а dev содержит отдельный HTTP/WebSocket-мост. Эти места
+требуют проверки при обновлении зависимостей. Проверка zstd через полный
+dev-мост прошла; предполагаемая порча zstd не подтвердилась.
+
+Свежий `TURBO_FORCE=true pnpm check` прошёл на macOS arm64: **22/22 задач без
+кеша**, format/lint/build/typecheck, **140 unit/compatibility/integration tests**,
+**11 Chromium scenarios**, **6 tarballs**. Windows CI в рамках аудита не
+запускался. На момент аудита исходники не менялись; последующие исправления описаны выше. Коммит/push не выполнялись.
+
+## Dev-прокси микрофронтов
+
+Реализован `federation.devOrigin`: строковые remotes и entry от `/` используют
+общий origin, абсолютный entry конкретного MFE имеет приоритет. В dev browser
+entry заменяется локальным маршрутом для каждого remote; manifest, JS/CSS и
+динамические чанки проходят через origin host. Без devOrigin относительный
+entry в dev даёт понятную ошибку. Для типов в dev используется
+`typesOrigin ?? devOrigin`; build/types/preview сохраняют прежний контракт.
+
+MF-плагин регистрирует защищённый Rsbuild-плагин, который компонует server.setup
+после пользовательского configure. Core и Elysia/server-контракт не менялись.
+Прокси ограничен GET/HEAD и настроенными каталогами, сохраняет query/status,
+потоково передаёт исходные байты ресурсов, декодирует только manifest для
+валидации. Redirect отклоняется; 304 сохраняется. Отмена закрывает upstream;
+ошибки не раскрывают адреса/секреты. Cookies/Authorization host не пересылаются.
+
+Remote требует manifest с publicPath auto (стандартный assetPrefix Chef).
+Явный publicPath/getPublicPath диагностируется. Браузер воспроизвёл зависание
+lazy compilation: trigger обращался к host; для dev-приложений с exposes
+lazy compilation теперь отключена, чанки собираются заранее. Host без exposes
+сохраняет прежнее поведение. Сквозной remote HMR/WebSocket, транзитивное
+обнаружение remotes и произвольные CDN-сборки не входят в гарантии.
+
+Проведены отдельный code-simplifier, craftsmanship, независимое ревью и diff
+относительно сохранённого состояния до задачи. Замечания о замене server.setup
+и повреждении zstd-ресурсов воспроизведены и исправлены. Покрыты HEAD, gzip/zstd,
+encoded paths, запрет подмены upstream, redirect/304/404/502, потоковая выдача и
+отмена. Chromium проверил три remote без CORS: общий origin, custom entry и
+абсолютный другой origin, CSS, динамический import и вложенный URL host.
+
+Заключительный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64:
+**22/22 задач без кеша**, format/lint/build/typecheck,
+**140 unit/compatibility/integration tests**, **11 Chromium scenarios**,
+**6 tarballs**. Windows CI не запускался. Сохраняются прежние предупреждение
+TypeScript 7.0/tsdown и две lint info в integration/elysia.test.ts.
+Прежние незакоммиченные изменения сохранены; коммит/push не выполнялись.
+Контракт — [dev-прокси](superpowers/specs/2026-12-02-federation-dev-proxy-design.md).
+
+## Отдельный chef.server.config.ts
+
+Реализован необязательный серверный модуль в root проекта, общий для dev и
+production. Default export — объект с configure(app, context), helper —
+`defineServerConfig` из отдельного `@micro-chef/cli/server`. Build включает
+модуль и зависимости, но не исполняет его. Preview/standalone запускают
+собранный модуль, исходники после переноса dist не нужны.
+
+Inline server.configure удалён с ошибкой миграции. Данные обработчиков
+передаются через JSON server.options → context.options, проходят пресеты и
+трансформеры и сохраняются при build. Общая схема принадлежит серверному
+пакету; options глубоко заморожены в обоих режимах. Циклы, Symbol, -0,
+ключи `__proto__` и не-JSON значения отклоняются без молчаливой потери данных.
+Прямой buildProduction также проверяет снимок; fallback к исходному конфигу
+удалён. Backend URL/host/port по-прежнему фиксируются при сборке.
+
+AST-проекция и ts-morph удалены вместе с лишними зависимостями lockfile.
+Серверная сборка запрещает импорт активного основного конфига по realpath,
+включая альтернативный --config и symlink. Некорректный default export,
+включая undefined, отклоняется и в dev, и при production-запуске. Глобальная
+и проектная справка не импортируют серверный модуль; preview не загружает его
+текущий исходник. Примеры, API-типизация и tarball consumer мигрированы.
+
+Проведены code-simplifier, craftsmanship, независимое ревью и финальный diff
+review. Замечания ревью воспроизведены RED→GREEN tests и исправлены.
+Заключительный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64:
+**21/21 задач без кеша**, format/lint/build/typecheck, **135 unit/compatibility/
+integration tests**, **10 Chromium scenarios**, **6 tarballs**.
+После удаления AST-тестов счётчик отражает новый контракт. Windows CI не
+запускался; изменение server config требует перезапуска dev. Остаются прежние
+предупреждение tsdown о TypeScript 7.0 и две lint info в integration/elysia.test.ts.
+Коммит/push не выполнялись. Контракт и миграция — [SERVER.md](SERVER.md).
+
+## Пресеты конфигурации и ранние трансформеры (предыдущий этап)
+
+Серверная часть описанного ниже этапа заменена отдельным модулем выше.
+
+Реализован новый контракт: `presets` — плоские части конфига, `definePreset`
+сохраняет типизацию, `configTransformers` выполняются последовательно перед
+любым setup. Старые `preset` и `chefConfigPoint` удалены. Core не изменён.
+Без presets включается стандартный; явный массив заменяет его, включая `[]`.
+Известные секции объединяются на один уровень, массивы/словари настроек
+заменяются, plugins/transformers дописываются. Deep merge и вложенных presets нет.
+
+Порядок: defaults → пресеты → проект → трансформеры → полная валидация →
+граф/setup → разбор команды → явные CLI overrides и повторная проверка.
+Трансформер может заполнить app, поменять plugins и включение MF до setup.
+Проектный help выполняет цепочку, глобальные help/version обходят проект.
+Ошибки внешнего resolver не раскрываются даже в debug; поддерживается отмена.
+Источник URL и шаблонизатор остаются пользовательскому коду.
+
+Backend URL и host/port фиксируются при build; preview/standalone используют
+снимок, явные host/port overrides имеют приоритет. Обработчики из обычных
+пресетов сохраняются в production, в том числе из импортированных именованных
+`definePreset`. Прямой buildProduction без снимка backends сохраняет прежний
+fallback. Произвольные callback, созданные трансформером, не сериализуются:
+server.configure следует задавать в исходном конфиге или пресете.
+
+Выполнены отдельный code-simplifier, craftsmanship review, независимое ревью
+и проверка diff. Регрессионными RED→GREEN tests закрыты TypeScript-обёртки и
+spread в пресетах, shadowing имён helper, разрушение self-referencing closure,
+скрытие ошибочных регистраций при отключении MF. Непрозрачные/self-referencing
+пресеты сохраняются целиком; оставшиеся зависимости от компилятора отклоняются
+серверной сборкой. Полный контракт и миграция — [CONFIGURATION.md](CONFIGURATION.md).
+
+Заключительный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64:
+**21/21 задач без кеша**, format/lint/build/typecheck, **142 unit/compatibility/
+integration tests**, **10 Chromium scenarios**, установка/сборка/декларации
+**6 tarballs** с новым публичным API. Windows CI не запускался.
+Сохраняются предупреждение tsdown о TypeScript 7.0 и две прежние lint info
+в integration/elysia.test.ts. Browser HMR использует отдельный порт 31966,
+устраняющий воспроизведённый конфликт с integration. Коммит/push не выполнялись.
 
 ## Переименование в Микро Шеф
 

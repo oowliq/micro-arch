@@ -7,12 +7,17 @@ export const bin = resolve("packages/cli/dist/bin.js");
 export async function fixture(
   config: string,
   source = 'document.body.textContent="hello";export const value=42;',
+  serverConfig?: string,
 ) {
   const root = await mkdtemp(join(tmpdir(), "chef project "));
 
   await mkdir(join(root, "src"));
   await writeFile(join(root, "src/index.ts"), source);
   await writeFile(join(root, "chef.config.ts"), config);
+
+  if (serverConfig !== undefined) {
+    await writeFile(join(root, "chef.server.config.ts"), serverConfig);
+  }
 
   return { root, close: () => rm(root, { recursive: true, force: true }) };
 }

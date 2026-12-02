@@ -127,13 +127,29 @@ try {
   );
   await writeFile(
     join(consumer, "chef.config.ts"),
-    "import {defineConfig,createDefaultPreset} from '@micro-chef/cli';export default defineConfig({app: { scope: 'test', name:'packaged', entry:'./src/index.tsx'},preset:createDefaultPreset({federation:false})});",
+    `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
+const company = definePreset({configTransformers:[async config => ({
+    ...config,backends:[{from:'/api',to:'http://127.0.0.1:8080'}]
+  })]});
+export default defineConfig({
+  app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
+  presets:[createDefaultPreset({federation:false}),company],
+  backends:[{from:'/api',to:'{{BACKEND}}'}]
+});`,
   );
   await writeFile(
     join(consumer, "chef.env.ts"),
     `import type { EnvLoader } from '@micro-chef/cli';
 const load: EnvLoader = async ({ mode }) => ({ PUBLIC_REMOTE_TEST: 'remote-' + mode });
 export default load;`,
+  );
+  await writeFile(
+    join(consumer, "chef.server.config.ts"),
+    `
+import {defineServerConfig} from '@micro-chef/cli/server';
+export default defineServerConfig({configure(app, context) {
+  return app.get('/api/health', () => ({mode: context.mode, options: context.options}));
+}});`,
   );
   await command([installedBin, "build", "--mode", "smoke"], consumer);
   const js = join(consumer, "dist/static/js");
@@ -157,6 +173,9 @@ export default load;`,
 import {
   defineConfig,
   createDefaultPreset,
+  definePreset,
+  type ChefConfigTransformer,
+  type ChefConfigTransformContext,
   type ChefPreset,
   definePlugin,
   type CommandContext,
@@ -165,10 +184,15 @@ import {
 
 import type { ServerProvider } from "@micro-chef/server";
 const preset: ChefPreset = createDefaultPreset({ federation: false });
+const transform: ChefConfigTransformer = async (config, context: ChefConfigTransformContext) => {
+  context.signal.throwIfAborted();
+  return {...config,server:{...config.server,port:4000}};
+};
+const company = definePreset({app:{scope:'test'},configTransformers:[transform]});
 const explicitElysia = defineConfig({
   app: { scope: "test", name: "explicit" },
-  preset,
-  server: { configure(app) { app.get("/health", () => "ok"); } },
+  presets: [preset],
+  server: { options: { service: "health" } },
 });
 const provider: ServerProvider = {
   id: "consumer:server",
@@ -199,10 +223,7 @@ definePlugin({
 });
 export default defineConfig({
   app: { scope: "test", name: "typed" },
-  server: { async configure(app, context) {
-    context.logger.info(context.mode);
-    app.get("/api/health", () => ({ok:true}));
-  } },
+  server: { options: { service: "typed" } },
   plugins: [
     definePlugin({
       id: "typed",

@@ -17,19 +17,27 @@ import { globalHelp, projectHelp, commandHelp } from "./help";
 import { installSignals } from "./signals";
 import { createEnvironment, loadEnvironment } from "./environment";
 import { loadRemoteEnvironment } from "./remote-environment";
+import type { ChefConfigTransformContext } from "../configuration/types";
+
+const buildCommandOwner = "chef:rsbuild";
+const reservedCommandOwners = new Map([
+  ["build", buildCommandOwner],
+  ["dev", buildCommandOwner],
+  ["preview", buildCommandOwner],
+]);
 
 export interface CliServices<
   Input,
   Configuration extends { app: { scope: string; name: string } },
 > {
   version: string;
-  validate(input: unknown): asserts input is Input;
   resolve(
     input: Input,
     overrides: Readonly<Record<string, unknown>>,
     context: ConfigContext,
   ): Configuration;
-  preset(input: Input): readonly ChefPlugin[];
+  plugins(input: Input): readonly ChefPlugin[];
+  prepare(input: unknown, context: ChefConfigTransformContext): Promise<Input>;
   logger?: Logger;
 }
 
@@ -124,11 +132,26 @@ export async function runCli<
       environment.apply(remoteVariables);
     }
 
-    const input = await loadConfig<unknown>(context.configFile, context);
-    services.validate(input);
-
-    const registry = createRegistry();
-    setupPlugins(services.preset(input), registry);
+    const loaded = await loadConfig<unknown>(context.configFile, context);
+    const input = await services.prepare(loaded, {
+      ...context,
+      signal: signals.signal,
+      logger,
+    });
+    const preparedConfig = services.resolve(input, {}, context);
+    const registry = createRegistry(reservedCommandOwners);
+    setupPlugins(services.plugins(input), registry);
+    const registered = registry.commands.get(command);
+    const showingHelp = globals.help || command === "help";
+    const options =
+      registered && !showingHelp
+        ? parseCommandOptions(args, registered.definition.options)
+        : {};
+    const overrides = registered?.owner === buildCommandOwner ? options : {};
+    const config =
+      Object.keys(overrides).length > 0
+        ? services.resolve(input, overrides, context)
+        : preparedConfig;
 
     if (command === "help" && globals.project) {
       if (args.length) {
@@ -140,8 +163,6 @@ export async function runCli<
       return 0;
     }
 
-    const registered = registry.commands.get(command);
-
     if (!registered) {
       throw new ChefError(`Неизвестная команда: ${command}`);
     }
@@ -152,9 +173,6 @@ export async function runCli<
       return 0;
     }
 
-    const options = parseCommandOptions(args, registered.definition.options);
-    const overrides = registered.owner === "chef:rsbuild" ? options : {};
-    const config = services.resolve(input, overrides, context);
     const session = createSession({
       ...context,
       app: config.app,

@@ -5,6 +5,8 @@ type NativeOptions = Parameters<typeof pluginModuleFederation>[0];
 export type FederationRemote = string | { name: string; entry: string };
 
 export interface FederationOptions {
+  /** Upstream origin for root-relative remote entries during development. */
+  devOrigin?: string;
   /** Origin used only to download types for root-relative remote entries. */
   typesOrigin?: string;
   exposes?: Record<string, string>;

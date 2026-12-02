@@ -1,9 +1,14 @@
 import { createServer } from "node:http";
 import type { DevelopmentBridge } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
-import { createBackendHandler } from "./backends";
+import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
-import type { BackendProxy, ServerConfiguration, ServerContext } from "./types";
+import type {
+  BackendProxy,
+  ServerConfiguration,
+  ServerContext,
+  ServerConfig,
+} from "./types";
 
 export async function startDevelopment(
   options: ServerConfiguration,
@@ -11,9 +16,10 @@ export async function startDevelopment(
   bridge: DevelopmentBridge,
   websocketPath: string,
   backends?: readonly BackendProxy[],
+  configuration?: ServerConfig,
 ) {
   const proxy = createBackendHandler(backends, context.logger);
-  const app = await createApplication(options, context);
+  const app = await createApplication(configuration, context);
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
       response.statusCode = error ? 500 : 404;
@@ -145,16 +151,13 @@ export async function startDevelopment(
         const url = new URL(request.url);
         const response = await fetch(
           new Request(`${origin}${url.pathname}${url.search}`, request),
-          { redirect: "manual" },
+          { redirect: "manual", decompress: false },
         );
-        const headers = new Headers(response.headers);
-
-        headers.delete("content-encoding");
-        headers.delete("content-length");
 
         return new Response(response.body, {
           status: response.status,
-          headers,
+          statusText: response.statusText,
+          headers: forwardingHeaders(response.headers),
         });
       },
       { parse: "none" },

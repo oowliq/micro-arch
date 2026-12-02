@@ -3,7 +3,7 @@ import type { BackendProxy } from "./types";
 import { normalizeBackends } from "@micro-chef/server";
 export { normalizeBackends } from "@micro-chef/server";
 
-function forwardingHeaders(input: Headers): Headers {
+export function forwardingHeaders(input: Headers): Headers {
   const headers = new Headers(input);
 
   for (const name of (headers.get("connection") ?? "").split(",")) {

@@ -1,21 +1,25 @@
 import { Elysia, type AnyElysia } from "elysia";
 import { ChefError } from "@micro-chef/core";
-import type { ServerOptions, ServerContext } from "./types";
+import { normalizeServerOptions } from "@micro-chef/server";
+import type { ServerConfig, ServerContext } from "./types";
 
 export async function createApplication(
-  options: ServerOptions,
+  configuration: ServerConfig | undefined,
   context: ServerContext,
 ): Promise<Elysia> {
   const initial = new Elysia();
   let app: AnyElysia = initial;
 
   try {
-    const configured = await options.configure?.(initial, context);
+    const configured = await configuration?.configure(initial, {
+      ...context,
+      options: normalizeServerOptions(context.options),
+    });
 
     if (configured !== undefined) {
       if (!(configured instanceof Elysia)) {
         throw new ChefError(
-          "server.configure должен вернуть Elysia или undefined",
+          "chef.server.config.ts: configure должен вернуть Elysia или undefined",
         );
       }
 
@@ -26,7 +30,7 @@ export async function createApplication(
 
     if (initial.server || app.server) {
       throw new ChefError(
-        "server.configure не должен запускать сервер: listen управляет Micro Chef",
+        "chef.server.config.ts: configure не должен запускать сервер: listen управляет Micro Chef",
       );
     }
 

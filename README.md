@@ -87,6 +87,7 @@ export default defineConfig({
   server: { port: 3001 },
   backends: [{ from: "/api", to: "http://localhost:8080" }],
   federation: {
+    devOrigin: "https://apps.example.com",
     exposes: { "./mount": "./src/mount.ts" },
     remotes: [
       "@admin/contracts",
@@ -98,17 +99,17 @@ export default defineConfig({
 ```
 
 - `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
-- `remotes: ["@admin/contracts"]` подключает `/admin/contracts/mf-manifest.json` на текущем origin. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin/contracts"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/contracts/mount")`.
+- `remotes: ["@admin/contracts"]` в production подключает `/admin/contracts/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin/contracts"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/contracts/mount")`.
 - `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/nvbo/layout"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
-- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` и разрешите origin host через CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
+- `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin/contracts/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
 - `server`: port `3000`, host `localhost`. Занятый порт вызывает ошибку.
 - `backends`: массив HTTP-прокси `{ from, to }` для dev, preview и standalone production. Например, `/api/users?q=1` → `http://localhost:8080/users?q=1`. Префикс `from` заменяется путём из `to`, не зависит от `basePath`; побеждает самый длинный префикс. Подробности и runtime env — [SERVER.md](docs/SERVER.md#backend-прокси).
-- `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry.
+- `output`: dir `dist`, assetPrefix `auto`. Каталог вывода должен находиться внутри root с учётом symlink, отличаться от root и не содержать source entry. Задавайте корневой каталог через `output.dir` или `--out-dir`; изменение корня через `rsbuild.configure` или нативные плагины отклоняется до сборки. Пути JS/CSS внутри этого каталога остаются настраиваемыми.
 - `federation: false` отключает MF. Включённый MF создаёт `mf-manifest.json`; типы exposes генерируются при наличии `tsconfig.json`, а типы remotes скачиваются автоматически.
 - `shared` задаётся явно. React-плагин встроен в стандартный backend.
 - Допускается async factory `defineConfig(async ({ root, command, mode }) => ({ ... }))`.
-- `preset` — массив Chef-плагинов, полностью заменяющий стандартный набор. Без него подключаются Rsbuild, Elysia и MF (кроме `federation: false`). `preset: []` отключает стандартный набор.
+- `presets` — части конфигурации, объединяемые слева направо перед настройками проекта. Без поля подключается стандартный пресет с Rsbuild, Elysia и MF (кроме `federation: false`). `presets: []` отключает стандартный набор.
 - `plugins` — дополнительные Chef-плагины к выбранному пресету. Все плагины проходят общий граф зависимостей и проверку конфликтов. Дополнительные поля верхнего уровня отклоняются.
 
 Пути вычисляются от `--root` или cwd. `--config` задаёт файл относительно root, не меняет root и не запускает поиск в родительских папках. Конфигурация загружается один раз, её изменение требует перезапуска Chef.
@@ -129,11 +130,49 @@ export default defineConfig({
 
 CLI читает env из root проекта **до импорта `chef.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/chef.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
 
+## Микрофронты в dev
+
+Для зависимостей со стенда задайте общий `federation.devOrigin`:
+
+```ts
+federation: {
+  devOrigin: "https://apps.example.com",
+  remotes: [
+    "@admin/catalog",
+    { name: "@admin/reports", entry: "/custom/reports/mf-manifest.json" },
+    { name: "@admin/profile", entry: "http://localhost:3002/mf-manifest.json" },
+  ],
+}
+```
+
+Строковое имя и entry от `/` используют общий origin; абсолютный entry имеет
+приоритет и не требует devOrigin. `chef dev` направляет browser entry на
+локальный прокси для каждого объявленного remote. Manifest, remoteEntry,
+JS/CSS и динамические чанки загружаются с origin host, поэтому remote не нужен
+CORS для этих запросов. Origin без пути; query в entry сохраняется.
+Без devOrigin относительный entry в dev вызывает ошибку настройки.
+
+Remote должен использовать стандартный `assetPrefix: "auto"` и manifest с
+`publicPath: "auto"`. Явный publicPath/getPublicPath отклоняется с диагностикой;
+redirect также отклоняется — укажите конечный URL. Для приложений с exposes
+Chef отключает lazy compilation в dev, чтобы динамические чанки не пытались
+запустить компиляцию на сервере host. Повторное включение этой настройки
+в `rsbuild.configure` требует собственной маршрутизации lazy compilation.
+Сквозной remote HMR/WebSocket не гарантируется; изменения remote проверяются
+перезагрузкой host. Host HMR сохраняется.
+
+В dev для скачивания типов используется `typesOrigin ?? devOrigin`; абсолютный
+entry сохраняет приоритет. Build, `chef types` и preview сохраняют прежний
+контракт: build/types используют typesOrigin, browser entry при сборке не
+подменяется локальным адресом. Dev-прокси обслуживает GET/HEAD только для
+явно объявленных remotes, без автоматического поиска транзитивных зависимостей
+и без передачи cookies/Authorization локального приложения на стенд.
+
 ## Типы микрофронтов
 
 `chef dev` и `chef build` получают декларации remotes в `@mf-types`. Если проект экспортирует `exposes` и содержит `tsconfig.json`, MF генерирует `@mf-types.zip` и `@mf-types.d.ts`, публикует их вместе с assets и указывает в manifest. Для генерации установите TypeScript в проекте. Архивы типов нужно размещать вместе со сборкой remote.
 
-Для entry от корня сайта задайте origin, доступный CLI:
+Для entry от корня сайта задайте origin, доступный CLI (в dev без typesOrigin используется devOrigin):
 
 ```ts
 federation: {
@@ -222,25 +261,41 @@ Chef-плагин расширяет CLI и lifecycle. Rsbuild-плагин ра
 
 ## Пресеты
 
-Пресет — обычный массив `ChefPlugin`, тип `ChefPreset` экспортируется из CLI. Можно импортировать фабрику своего пресета или собрать набор прямо в конфигурации:
+Пресет — объект `ChefPreset` с настройками, `plugins` и `configTransformers`. Он может заполнить конфиг приложения и подключить общие расширения:
 
 ```ts
-import { defineConfig } from "@micro-chef/cli";
-import { createRsbuildPlugin } from "@micro-chef/plugin-rsbuild";
-import { createElysiaPlugin } from "@micro-chef/plugin-elysia";
+import {
+  createDefaultPreset,
+  defineConfig,
+  definePreset,
+} from "@micro-chef/cli";
+
+const company = definePreset({
+  app: { scope: "admin" },
+  server: { port: 4000 },
+});
 
 export default defineConfig({
-  app: { scope: "admin", name: "catalog" },
-  preset: [createRsbuildPlugin(), createElysiaPlugin()],
-  plugins: [],
+  presets: [createDefaultPreset(), company],
+  app: { name: "catalog" },
 });
 ```
 
-Этот набор не включает MF. Пользовательский пресет полностью определяет состав; верхнеуровневая `federation` автоматически подключает MF только в стандартном пресете. Для явного стандартного набора доступен `createDefaultPreset({ federation: false })` из `@micro-chef/cli`; его параметры принадлежат этому вызову. Фабрики пользовательских пресетов возвращают массив; асинхронную фабрику можно дождаться внутри async `defineConfig`.
+Явный массив `presets` заменяет неявный стандартный; для его дополнения включите `createDefaultPreset()` первым. Известные секции объединяются на один уровень, массивы и словари настроек заменяются целиком, `plugins` и `configTransformers` дописываются. Вложенных пресетов и deep merge нет. [Правила и пример трансформера](docs/CONFIGURATION.md).
 
 Сервер выбирается зарегистрированным провайдером, отдельного поля `serverPlugin` нет. Удалённый ключ отклоняется. `server` задаёт настройки, а не реализацию сервера. [Контракт серверного плагина](docs/SERVER.md#серверный-chef-плагин).
 
 ## Расширенная настройка
+
+`configTransformers` — последовательность sync/async функций, преобразующих
+объединённый конфиг перед любым plugin setup. Контекст содержит `root`,
+`configFile`, `command`, `mode`, `signal` и `logger`. Они выполняются один раз
+для любой проектной команды, включая справку. Глобальные help/version проект
+не загружают. Явные CLI overrides имеют последний приоритет.
+
+Это позволяет хранить `https://{{SVC_LAYOUT_BFF}}/api/v1` в исходном конфиге,
+а получение значений и подстановку реализовать своим трансформером. Готовые backend
+URL фиксируются в серверной сборке. [Контракт и пример](docs/CONFIGURATION.md).
 
 ```ts
 rsbuild: {
@@ -276,7 +331,7 @@ export default defineConfig({
 
 ## Сервер
 
-Стандартный пресет подключает Chef-плагин Elysia; другой сервер определяется составом плагинов в `preset` и `plugins`. Elysia настраивается через `server.configure(app, context)` в `chef.config.ts`. `chef dev` обслуживает фронт с HMR; `chef build` выпускает frontend и `dist/server/index.js`; `chef preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
+Стандартный пресет подключает Chef-плагин Elysia; другой сервер определяется составом `plugins` в пресетах и проекте. Пользовательские обработчики Elysia задаются в необязательном `chef.server.config.ts` через `defineServerConfig` из `@micro-chef/cli/server`; данные для них — в `server.options` основного конфига. `chef dev` обслуживает фронт с HMR; `chef build` выпускает frontend и `dist/server/index.js`; `chef preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
 
 ## Архитектура и ограничения
 
@@ -285,7 +340,7 @@ export default defineConfig({
 | `@micro-chef/core`                     | Контракты, граф плагинов, реестр команд, lifecycle и ресурсы         |
 | `@micro-chef/cli`                      | Launcher `chef`, Commander, Zod, `defineConfig` и стандартный пресет |
 | `@micro-chef/server`                   | Серверный контракт, выбор провайдера и общий lifecycle ожидания      |
-| `@micro-chef/plugin-elysia`            | Chef-плагин Elysia, server.configure, dev-мост и production runtime  |
+| `@micro-chef/plugin-elysia`            | Chef-плагин Elysia, серверный модуль, dev-мост и production runtime  |
 | `@micro-chef/plugin-rsbuild`           | Build/dev/preview, композиция Rsbuild и проверки настроек            |
 | `@micro-chef/plugin-module-federation` | MF2 contributor, manifest и защита управляемого плагина              |
 

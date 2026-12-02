@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { backendsSchema } from "@micro-chef/server";
-import type { ServerOptions } from "@micro-chef/plugin-elysia";
+import { backendsSchema, serverOptionsSchema } from "@micro-chef/server";
 import type { ChefPlugin } from "@micro-chef/core";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
+import type { ChefConfigTransformer } from "./types";
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, {
   error: "Значение не должно быть пустым или состоять из пробелов",
@@ -111,32 +111,34 @@ const remotesSchema = z
     { error: "Имена подключаемых микрофронтов не должны повторяться" },
   );
 
-export const federationSchema = z.strictObject({
-  typesOrigin: nonEmptyString
-    .refine(
-      (value) => {
-        try {
-          const url = new URL(value);
+const federationOriginSchema = nonEmptyString
+  .refine(
+    (value) => {
+      try {
+        const url = new URL(value);
 
-          return (
-            ["http:", "https:"].includes(url.protocol) &&
-            !url.username &&
-            !url.password &&
-            !url.search &&
-            !url.hash &&
-            (value === url.origin || value === `${url.origin}/`)
-          );
-        } catch {
-          return false;
-        }
-      },
-      {
-        error:
-          "Укажите HTTP(S) origin без пути, учётных данных, query и fragment",
-      },
-    )
-    .transform((value) => new URL(value).origin)
-    .optional(),
+        return (
+          ["http:", "https:"].includes(url.protocol) &&
+          !url.username &&
+          !url.password &&
+          !url.search &&
+          !url.hash &&
+          (value === url.origin || value === `${url.origin}/`)
+        );
+      } catch {
+        return false;
+      }
+    },
+    {
+      error:
+        "Укажите HTTP(S) origin без пути, учётных данных, query и fragment",
+    },
+  )
+  .transform((value) => new URL(value).origin);
+
+export const federationSchema = z.strictObject({
+  devOrigin: federationOriginSchema.optional(),
+  typesOrigin: federationOriginSchema.optional(),
   exposes: z.record(z.string().startsWith("./"), nonEmptyString).default({}),
   remotes: remotesSchema.default([]),
   shared: z
@@ -189,12 +191,7 @@ export const chefConfigSchema = z.strictObject({
     .strictObject({
       port: z.number().int().min(1).max(65535).default(3000),
       host: nonEmptyString.default("localhost"),
-      configure: z
-        .custom<NonNullable<ServerOptions["configure"]>>(
-          (value) => typeof value === "function",
-          { error: "Ожидалась функция настройки Elysia" },
-        )
-        .optional(),
+      options: serverOptionsSchema.optional(),
     })
     .prefault({}),
   output: z
@@ -205,10 +202,79 @@ export const chefConfigSchema = z.strictObject({
     .prefault({}),
   federation: z.union([z.literal(false), federationSchema]).prefault({}),
   plugins: z.array(pluginSchema).optional(),
-  preset: z.array(pluginSchema).optional(),
   rsbuild: z
     .strictObject({
       configure: configureCallbackSchema.optional(),
     })
     .prefault({}),
 });
+
+// Check the public shape before plugin setup; strings may still contain templates.
+export const chefConfigValuesSchema = z.strictObject({
+  ...chefConfigSchema.shape,
+  basePath: z.string().optional(),
+  app: z
+    .strictObject({
+      scope: z.string().optional(),
+      name: z.string().optional(),
+      entry: z.string().optional(),
+    })
+    .optional(),
+  backends: z
+    .array(z.strictObject({ from: z.string(), to: z.string() }))
+    .optional(),
+  server: z
+    .strictObject({
+      port: z.number().optional(),
+      host: z.string().optional(),
+      options: serverOptionsSchema.optional(),
+    })
+    .optional(),
+  output: z
+    .strictObject({
+      dir: z.string().optional(),
+      assetPrefix: z.string().optional(),
+    })
+    .optional(),
+  federation: z
+    .union([
+      z.literal(false),
+      z.strictObject({
+        ...federationSchema.shape,
+        devOrigin: z.string().optional(),
+        typesOrigin: z.string().optional(),
+        exposes: z.record(z.string(), z.string()).optional(),
+        remotes: z
+          .array(
+            z.union([
+              z.string(),
+              z.strictObject({ name: z.string(), entry: z.string() }),
+            ]),
+          )
+          .optional(),
+      }),
+    ])
+    .optional(),
+});
+
+const configTransformerSchema = z.custom<ChefConfigTransformer>(
+  (value) => typeof value === "function",
+  { error: "Ожидалась функция преобразования конфигурации" },
+);
+
+export const chefPresetSchema = z.strictObject({
+  ...chefConfigValuesSchema.shape,
+  configTransformers: z.array(configTransformerSchema).optional(),
+});
+
+export const chefConfigInputSchema = z.strictObject({
+  ...chefPresetSchema.shape,
+  presets: z.array(chefPresetSchema).optional(),
+});
+
+export function createConfigDefaults() {
+  return {
+    ...chefConfigSchema.omit({ app: true }).parse({}),
+    app: { entry: chefConfigSchema.shape.app.shape.entry.parse(undefined) },
+  };
+}

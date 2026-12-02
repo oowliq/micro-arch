@@ -23,6 +23,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "tsdown src/index.ts --config ../../tsdown.config.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests"
   }
 }

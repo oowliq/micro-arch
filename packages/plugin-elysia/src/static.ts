@@ -111,12 +111,14 @@ export async function createAssetHandler(
     }
 
     headers.set("Content-Type", file.type);
-    headers.set(
-      "Cache-Control",
-      name.endsWith(".html") || name.endsWith(".json")
-        ? "no-cache"
-        : "public, max-age=0, must-revalidate",
-    );
+    if (!headers.has("Cache-Control")) {
+      headers.set(
+        "Cache-Control",
+        name.endsWith(".html") || name.endsWith(".json")
+          ? "no-cache"
+          : "public, max-age=0, must-revalidate",
+      );
+    }
 
     return new Response(request.method === "HEAD" ? null : file, { headers });
   };
