@@ -337,3 +337,26 @@ test("devOrigin normalizes origins and rejects secrets and paths", () => {
     }
   }
 });
+
+test("runtime config keeps only explicit env bindings and rejects malformed maps", () => {
+  const app = { scope: "test", name: "runtime" };
+  const resolved = resolveChefConfig(
+    { app, runtimeConfig: { apiUrl: "APP_API_URL" } },
+    {},
+    ctx,
+  );
+  expect(resolved.runtimeConfig).toEqual({ apiUrl: "APP_API_URL" });
+  expect(Object.isFrozen(resolved.runtimeConfig)).toBe(true);
+  expect(resolveChefConfig({ app }, {}, ctx).runtimeConfig).toBeUndefined();
+  for (const runtimeConfig of [
+    [],
+    { apiUrl: 42 },
+    { apiUrl: "" },
+    { apiUrl: "bad name" },
+    JSON.parse('{"__proto__":"VALUE"}'),
+  ]) {
+    expect(() => validateConfig({ app, runtimeConfig })).toThrow(
+      "runtimeConfig",
+    );
+  }
+});

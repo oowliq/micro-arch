@@ -43,15 +43,17 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
           `export default {
         app: { scope: "demo", name: "host" },
         server: { host: "127.0.0.1", port: 32401 },
+        runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         security: { csp: true },
         federation: { devOrigin: "http://127.0.0.1:32402", remotes: ["@demo/layout"] }
       };`,
-          `import { deploymentPath } from ${runtime};
+          `import { deploymentPath, loadRuntimeConfig } from ${runtime};
         import "./style.css";
         const hostPath = deploymentPath("/host");
         import("@demo/layout/load").then(async ({ load }) => {
           const result = await load();
-          document.body.innerHTML = '<div id="result">' + hostPath + ':' + result + '</div>';
+          const config = await loadRuntimeConfig();
+          document.body.innerHTML = '<div id="result">' + hostPath + ':' + config.label + ':' + result + '</div>';
         });`,
         ),
       );
@@ -64,15 +66,17 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
           `export default {
         app: { scope: "demo", name: "layout" }, basePath: "/demo-layout",
         server: { host: "127.0.0.1", port: 32402 },
+        runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         backends: [{ from: "/demo-layout/api", to: "http://127.0.0.1:${backend.port}/layout" }],
         federation: { devOrigin: "http://127.0.0.1:32403", exposes: { "./load": "./src/index.ts" }, remotes: ["@demo/profile"] }
       };`,
-          `import { deploymentPath } from ${runtime};
+          `import { deploymentPath, loadRuntimeConfig } from ${runtime};
         export async function load() {
           const response = await fetch(deploymentPath("/demo-layout/api/menu?limit=1"));
           const menu = await response.json();
           const { load } = await import("@demo/profile/load");
-          return menu.path + ':' + await load();
+          const config = await loadRuntimeConfig();
+          return config.label + ':' + menu.path + ':' + await load();
         }`,
         ),
       );
@@ -81,15 +85,17 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
           `export default {
         app: { scope: "demo", name: "profile" }, basePath: "/demo-profile",
         server: { host: "127.0.0.1", port: 32403 },
+        runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         backends: [{ from: "/demo-profile/api", to: "http://127.0.0.1:${backend.port}/profile" }],
         federation: { exposes: { "./load": "./src/index.ts" } }
       };`,
-          `import { deploymentPath } from ${runtime};
+          `import { deploymentPath, loadRuntimeConfig } from ${runtime};
         export async function load() {
           const response = await fetch(deploymentPath("/demo-profile/api/user"));
           const user = await response.json();
           const { suffix } = await import("./lazy");
-          return user.path + ':' + suffix;
+          const config = await loadRuntimeConfig();
+          return config.label + ':' + user.path + ':' + suffix;
         }`,
         ),
       );
@@ -126,6 +132,7 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
           const environment = {
             ...process.env,
             CHEF_DEPLOYMENT_PREFIX: prefix,
+            CHEF_BROWSER_RUNTIME_LABEL: `${prefix}:${index}`,
           };
           const running =
             mode === "standalone"
@@ -147,7 +154,10 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
               : start(
                   project.root,
                   [mode === "preview-proxy" ? "preview" : mode],
-                  { CHEF_DEPLOYMENT_PREFIX: prefix },
+                  {
+                    CHEF_DEPLOYMENT_PREFIX: prefix,
+                    CHEF_BROWSER_RUNTIME_LABEL: `${prefix}:${index}`,
+                  },
                 );
           processes.push(running);
           await ready(
@@ -208,7 +218,7 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
               );
             });
           expect(await page.locator("#result").textContent()).toBe(
-            `${prefix}/host:/layout/menu:/profile/user:lazy`,
+            `${prefix}/host:${prefix}:0:${prefix}:1:/layout/menu:${prefix}:2:/profile/user:lazy`,
           );
           expect(
             await page
@@ -227,6 +237,9 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
                 path.includes("/demo-profile/index.html"),
             ),
           ).toBe(false);
+          expect(
+            requests.filter((path) => path.endsWith("chef-runtime.json")),
+          ).toHaveLength(3);
           expect(errors).toEqual([]);
         } finally {
           await page.close();

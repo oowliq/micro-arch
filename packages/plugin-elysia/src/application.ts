@@ -1,6 +1,11 @@
 import { Elysia, type AnyElysia } from "elysia";
 import { ChefError } from "@micro-chef/core";
-import { normalizeServerOptions, type CspHeader } from "@micro-chef/server";
+import {
+  normalizeServerOptions,
+  type CspHeader,
+  type RuntimeConfigSettings,
+} from "@micro-chef/server";
+import { registerRuntimeConfig } from "./runtime-config";
 import { applyCsp } from "./csp";
 import type { ServerConfig, ServerContext } from "./types";
 
@@ -8,6 +13,7 @@ export async function createApplication(
   configuration: ServerConfig | undefined,
   context: ServerContext,
   csp?: CspHeader,
+  runtimeConfig?: RuntimeConfigSettings,
 ): Promise<Elysia> {
   const initial = new Elysia();
   let app: AnyElysia = initial;
@@ -34,6 +40,10 @@ export async function createApplication(
       throw new ChefError(
         "chef.server.config.ts: configure не должен запускать сервер: listen управляет Micro Chef",
       );
+    }
+
+    if (runtimeConfig) {
+      registerRuntimeConfig(app, runtimeConfig);
     }
 
     if (csp) {

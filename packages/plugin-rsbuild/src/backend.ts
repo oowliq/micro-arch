@@ -105,6 +105,27 @@ async function initializeBackend(
           : "build",
   });
   const normalized = rsbuild.getNormalizedConfig();
+  const origin =
+    normalized.server.cors === true
+      ? "*"
+      : typeof normalized.server.cors === "object"
+        ? normalized.server.cors.origin
+        : undefined;
+  const origins =
+    typeof origin === "string"
+      ? [origin]
+      : Array.isArray(origin) &&
+          origin.every((value) => typeof value === "string")
+        ? origin
+        : [];
+  const runtimeConfig =
+    context.config.runtimeConfig === undefined
+      ? undefined
+      : {
+          path: `${normalized.server.base.replace(/\/+$/, "")}/chef-runtime.json`,
+          variables: context.config.runtimeConfig,
+          origins,
+        };
 
   const cspHeader = configureCsp(normalized, context, initialCspHeader);
 
@@ -182,25 +203,12 @@ async function initializeBackend(
       close = result.close;
       validateCspHeaders(normalized.server.headers, cspHeader);
 
-      const origin =
-        normalized.server.cors === true
-          ? "*"
-          : typeof normalized.server.cors === "object"
-            ? normalized.server.cors.origin
-            : undefined;
-      const origins =
-        typeof origin === "string"
-          ? [origin]
-          : Array.isArray(origin) &&
-              origin.every((value) => typeof value === "string")
-            ? origin
-            : [];
-
       await provider.build({
         root: context.root,
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory: context.config.output.dir,
         settings: {
+          runtimeConfig,
           resourceProxies,
           csp: cspHeader,
           options: context.config.server.options ?? {},
@@ -235,6 +243,7 @@ async function initializeBackend(
       validateCspHeaders(normalized.server.headers, cspHeader);
 
       const runningServer = await provider.startDev({
+        runtimeConfig,
         csp: cspHeader,
         root: context.root,
         server: {

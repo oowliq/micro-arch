@@ -51,6 +51,7 @@ export async function startProduction(
       options: metadata.options ?? {},
     },
     metadata.csp,
+    metadata.runtimeConfig,
   );
   const assets = await createAssetHandler(
     directory,

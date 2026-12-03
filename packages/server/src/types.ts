@@ -1,3 +1,4 @@
+import type { RuntimeConfigSettings } from "./runtime-config";
 import type { CspHeader } from "./csp";
 import type { IncomingMessage, ServerResponse, Server } from "node:http";
 import type { Logger } from "@micro-chef/core";
@@ -65,6 +66,7 @@ export interface ServerHandle {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  readonly runtimeConfig?: RuntimeConfigSettings;
   readonly resourceProxies?: readonly ResourceProxy[];
   readonly csp?: CspHeader;
   readonly options?: ServerOptionsData;
@@ -84,6 +86,7 @@ export interface ServerBuildInput {
 }
 
 export interface ServerDevelopmentInput {
+  readonly runtimeConfig?: RuntimeConfigSettings;
   readonly csp?: CspHeader;
   readonly root: string;
   readonly server: ServerConfiguration;

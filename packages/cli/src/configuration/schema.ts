@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   backendsSchema,
+  runtimeConfigSchema,
   serverOptionsSchema,
   cspSchema,
 } from "@micro-chef/server";
@@ -190,6 +191,7 @@ const basePathSchema = z
   .default("");
 
 export const chefConfigSchema = z.strictObject({
+  runtimeConfig: runtimeConfigSchema.optional(),
   security: z.strictObject({ csp: cspSchema.optional() }).prefault({}),
   basePath: basePathSchema,
   backends: backendsSchema,

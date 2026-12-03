@@ -10,7 +10,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ChefError } from "@micro-chef/core";
-import { normalizeServerOptions } from "@micro-chef/server";
+import {
+  normalizeServerOptions,
+  normalizeRuntimeConfig,
+} from "@micro-chef/server";
 import { findServerConfig } from "./config-loader";
 import type { ProductionMetadata } from "./types";
 
@@ -64,6 +67,12 @@ export async function buildProduction(
     );
   const metadata: ProductionMetadata = {
     ...settings,
+    runtimeConfig: settings.runtimeConfig
+      ? {
+          ...settings.runtimeConfig,
+          variables: normalizeRuntimeConfig(settings.runtimeConfig.variables),
+        }
+      : undefined,
     options: normalizeServerOptions(settings.options),
     files,
   };

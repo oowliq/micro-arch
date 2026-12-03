@@ -1,5 +1,6 @@
 import type {
   BackendProxy,
+  RuntimeConfigBindings,
   ServerConfiguration,
   SecurityOptions,
   ResourceProxy,
@@ -15,6 +16,7 @@ export interface RsbuildOptions {
 }
 
 export interface BuildConfig {
+  runtimeConfig?: RuntimeConfigBindings;
   security?: SecurityOptions;
   basePath: string;
   backends?: readonly BackendProxy[];

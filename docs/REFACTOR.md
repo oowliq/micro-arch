@@ -145,3 +145,11 @@ HMR-мост остаются адаптацией к закреплённому
 plugin дополняет root-relative entry до регистрации. Core не меняется.
 Внутренние серверные пути сохраняются: deployment-префикс снимает внешний
 роутер. OpenAPI-плагин не изменён. [Контракт](DEPLOYMENT.md).
+
+## Публичный runtime-конфиг
+
+CLI владеет полем runtimeConfig; общая Zod-схема карты и серверные настройки
+находятся в @micro-chef/server. Rsbuild передаёт серверу карту имён и путь
+endpoint, Elysia читает env при старте. @micro-chef/runtime загружает JSON
+от publicPath своей сборки или явного URL; HTML для загрузки не нужен.
+Core и существующая семантика PUBLIC_* не меняются. [Контракт](RUNTIME-CONFIG.md).

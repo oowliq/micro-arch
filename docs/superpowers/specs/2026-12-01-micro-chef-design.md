@@ -1,5 +1,8 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-03: публичный runtimeConfig через env запуска и JSON,
+> включая remotes без HTML. См. [контракт](2026-12-03-runtime-config-design.md).
+
 > Расширение 2026-12-03: runtime-префикс стенда без пересборки, общий
 > deploymentPath для remotes без HTML и автоматическое разрешение entries.
 > См. [контракт](2026-12-03-deployment-prefix-design.md).

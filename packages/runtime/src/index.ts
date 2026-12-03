@@ -1,3 +1,5 @@
+export { loadRuntimeConfig, type RuntimeConfig } from "./config";
+
 import {
   deploymentMetaName,
   normalizeDeploymentPrefix,

@@ -120,7 +120,7 @@ try {
   await mkdir(join(consumer, "src"));
   await writeFile(
     join(consumer, "src/index.tsx"),
-    'import { deploymentPath } from "@micro-chef/runtime"; import { createRoot } from "react-dom/client"; document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
+    'import { deploymentPath, loadRuntimeConfig } from "@micro-chef/runtime"; void loadRuntimeConfig().then(config => { document.documentElement.dataset.runtime = config.apiUrl; }); import { createRoot } from "react-dom/client"; document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -136,6 +136,7 @@ const company = definePreset({extends:createDefaultPreset({federation:false}),co
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
+  runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
 });`,
   );
@@ -186,6 +187,7 @@ import {
   type CspOptions,
   type CspDirectives,
   type SecurityOptions,
+  type RuntimeConfigBindings,
   type ChefPreset,
   definePlugin,
   type CommandContext,
@@ -208,7 +210,9 @@ const targetFactory = defineConfig((context) => {
 const directives: CspDirectives = { imgSrc: ["'self'"] as const };
 const csp: CspOptions = { directives };
 const security: SecurityOptions = { csp };
+const runtimeConfig: RuntimeConfigBindings = {apiUrl:"APP_API_URL"};
 const explicitElysia = defineConfig({
+  runtimeConfig,
   security,
   app: { scope: "test", name: "explicit" },
   preset: company,

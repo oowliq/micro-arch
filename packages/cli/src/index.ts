@@ -29,6 +29,7 @@ export {
 } from "@micro-chef/core";
 export type {
   BackendProxy,
+  RuntimeConfigBindings,
   CspOptions,
   CspDirectives,
   SecurityOptions,

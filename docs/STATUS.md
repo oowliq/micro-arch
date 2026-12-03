@@ -1,5 +1,30 @@
 # Состояние Micro Chef
 
+## Публичный runtime-конфиг
+
+Добавлены явная карта `runtimeConfig` на env запуска и JSON endpoint
+`<basePath>/chef-runtime.json`, общий для dev/preview/standalone. Клиентский
+`loadRuntimeConfig` использует publicPath своей сборки или явный URL;
+HTML bootstrap не требуется. Build сохраняет только имена env. Отсутствующие
+переменные останавливают запуск; пустые строки допустимы. Ответы no-store,
+CORS/CSP, кеширование успешных запросов и повтор после ошибок проверяются.
+Контракт и ConfigMap — [RUNTIME-CONFIG.md](RUNTIME-CONFIG.md).
+
+Проверены разные env одной сборки, перенесённый standalone без исходников,
+вложенные remotes без HTML через префиксы и proxy, cross-origin и host без
+meta-тега. Выполнены code-simplifier, финальный craftsmanship и diff review.
+Независимое ревью выявило конфликт endpoint с завершающим слешем при loose
+routing Elysia; исправление подтверждено RED→GREEN с сохранением strictPath.
+Prefix всего экземпляра Elysia при runtimeConfig явно отклоняется, чтобы
+не смещать служебный URL; для API используется app.group, для приложения basePath.
+
+Полный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64 / Bun 1.4.5:
+28/28 задач без кеша, format/lint/build/typecheck, 186 unit-тестов,
+85 integration/compatibility, 27 Chromium-сценариев и установка 8 tarballs
+с новым клиентским API и публичными декларациями. Сохраняются прежние
+предупреждение tsdown о TypeScript 7.0 и две lint info. Windows CI и реальный
+Kubernetes-кластер не проверялись. Коммит и push не выполнялись.
+
 ## Runtime-префикс стенда
 
 Добавлены @micro-chef/runtime и deploymentPath, meta bootstrap, серверная

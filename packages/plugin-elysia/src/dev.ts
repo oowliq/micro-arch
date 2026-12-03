@@ -1,7 +1,11 @@
 import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
 import { readDeploymentPrefix, transformDeploymentHtml } from "./deployment";
 import { createServer } from "node:http";
-import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
+import type {
+  DevelopmentBridge,
+  CspHeader,
+  RuntimeConfigSettings,
+} from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
@@ -21,6 +25,7 @@ export async function startDevelopment(
   backends?: readonly BackendProxy[],
   configuration?: ServerConfig,
   csp?: CspHeader,
+  runtimeConfig?: RuntimeConfigSettings,
 ) {
   const deploymentPrefix = readDeploymentPrefix();
   const websockets = createBackendWebSocketProxy(context.logger);
@@ -29,7 +34,12 @@ export async function startDevelopment(
     context.logger,
     websockets.upgrade,
   );
-  const app = await createApplication(configuration, context, csp);
+  const app = await createApplication(
+    configuration,
+    context,
+    csp,
+    runtimeConfig,
+  );
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
       response.statusCode = error ? 500 : 404;

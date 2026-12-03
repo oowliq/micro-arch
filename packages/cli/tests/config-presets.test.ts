@@ -360,3 +360,21 @@ test("transformers can edit nested settings without changing reusable parent pre
   expect(changed.plugins?.[0]).toBe(plugin);
   expect(changed.rsbuild?.configure).toBe(configure);
 });
+
+test("runtime config maps are replaced by presets and remain available to transformers", async () => {
+  const prepared = await prepareChefConfig(
+    {
+      app,
+      preset: { runtimeConfig: { old: "OLD_VALUE" } },
+      runtimeConfig: { apiUrl: "APP_API_URL" },
+      configTransformers: [
+        (config: ChefConfigValues) => {
+          expect(config.runtimeConfig).toEqual({ apiUrl: "APP_API_URL" });
+          return { ...config, runtimeConfig: {} };
+        },
+      ],
+    },
+    context,
+  );
+  expect(resolveChefConfig(prepared, {}, context).runtimeConfig).toEqual({});
+});

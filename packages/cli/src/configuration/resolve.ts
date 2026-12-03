@@ -50,6 +50,7 @@ export function resolveChefConfig(
   // Plugin instances intentionally do not become part of the immutable command config.
   return freezeConfiguration({
     security: configuration.security,
+    runtimeConfig: configuration.runtimeConfig,
     basePath: configuration.basePath,
     backends: configuration.backends,
     app: { ...configuration.app, entry: entryPath },

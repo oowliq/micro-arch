@@ -1,4 +1,11 @@
 export type * from "./types";
+export {
+  runtimeConfigSchema,
+  normalizeRuntimeConfig,
+  readRuntimeConfig,
+  type RuntimeConfigBindings,
+  type RuntimeConfigSettings,
+} from "./runtime-config";
 export { createResourceProxyHandler } from "./resource-proxy";
 export { forwardingHeaders } from "./http-headers";
 export { serverProviderPoint, resolveServerProvider } from "./provider";

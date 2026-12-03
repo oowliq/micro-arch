@@ -19,6 +19,7 @@ export function createElysiaPlugin(): ChefPlugin {
       websocketPath,
       backends,
       csp,
+      runtimeConfig,
     }) {
       const { loadServerConfig } = await import("./config-loader");
       const configuration = await loadServerConfig(root);
@@ -31,6 +32,7 @@ export function createElysiaPlugin(): ChefPlugin {
         backends,
         configuration,
         csp,
+        runtimeConfig,
       );
 
       return {

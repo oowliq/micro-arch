@@ -117,6 +117,14 @@ export default defineConfig({
 
 Пути вычисляются от `--root` или cwd. `--config` задаёт файл относительно root, не меняет root и не запускает поиск в родительских папках. Конфигурация загружается один раз, её изменение требует перезапуска Chef.
 
+## Runtime-конфигурация
+
+`runtimeConfig: { apiUrl: "APP_API_URL" }` явно публикует выбранные env **запуска**.
+Фронт получает их через `await loadRuntimeConfig()` из `@micro-chef/runtime`,
+в том числе в remotes без HTML. Одна сборка работает с разными ConfigMap без
+пересборки; изменение env требует rollout и новой загрузки страницы.
+[Контракт и пример Kubernetes](docs/RUNTIME-CONFIG.md).
+
 ## Feature deploy
 
 Одна сборка может работать под разными префиксами стенда без пересборки.
