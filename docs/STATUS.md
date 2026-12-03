@@ -1,5 +1,39 @@
 # Состояние Micro Chef
 
+## OpenAPI-клиенты через Kubb
+
+Добавлен опциональный пакет `@micro-chef/plugin-openapi`: команда `chef openapi`
+и автоматическая генерация перед dev/build. Callback schema получает итоговый
+backend после пресетов/трансформеров; outputDir задаёт общий каталог или точный
+путь через callback. Всегда генерируются TypeScript и fetch, дополнительно —
+Faker, React Query и MSW по прямым зависимостям приложения. MSW без Faker работает
+с передаваемыми данными. Preview/help не запускают генератор.
+
+Каталоги проверяются до генерации, пользовательские файлы не перезаписываются.
+Управляемый результат заменяется после успешной генерации, устаревшие файлы
+удаляются. Клиенты и MSW используют backend.from; servers из OpenAPI не обходят
+прокси и не добавляют внутренние адреса в runtime. URL схемы и ответы ошибок
+не выводятся даже в debug. Подробный контракт — [OPENAPI.md](OPENAPI.md).
+
+Закреплены Kubb/adapter 5.29.3, TS 6.0.5, fetch 6.7.5, React Query 5.14.4,
+Faker 5.6.7 и MSW 6.3.9 (версии генераторов). Реальные файлы компилируются во всех
+8 комбинациях зависимостей с Faker 10.6.0 / React Query 5.108.4 / MSW 3.0.8.
+MSW 2 не поддерживается выбранным генератором. Context7 не нашёл Kubb;
+API проверен по официальной документации и установленным пакетам.
+
+Проведены отдельный code-simplifier и финальный craftsmanship/diff review.
+Независимое ревью выявило override через operation servers и коллизии регистра
+каталогов; оба замечания исправлены с RED→GREEN тестами. Также проверены реальный
+HTTP-вызов клиента, отмена, несколько backend, schema failure, symlink root,
+CLI help, трансформеры и build с импортом ещё не сгенерированного клиента.
+
+Полный `pnpm check` прошёл на macOS arm64 / Bun 1.4.5: 25/25 задач (18 из кеша),
+format/lint/build/typecheck, 167 unit-тестов (19 новых), 84 integration/compatibility,
+20 Chromium-сценариев и установка 7 tarballs с реальным `chef openapi`.
+Сохраняются предупреждение tsdown о TypeScript 7.0 и две прежние lint info
+в elysia.test.ts. Установка сообщает peer issues @emnapi/core/@emnapi/runtime;
+проверки прошли. Windows CI не запускался. Коммит/push не выполнялись.
+
 ## WebSocket в backends
 
 Добавлен общий WebSocket relay для dev, preview и standalone без новых полей

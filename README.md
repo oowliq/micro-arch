@@ -34,8 +34,8 @@ pnpm --filter @micro-chef-example/host dev
 - **Bun** — runtime, тесты и единственный форматтер (`pnpm format`, `pnpm format:check`). В закреплённом Bun 1.4.5 есть `bun fmt`; команды `bun lint` в проверенном бинарнике нет.
 - **Biome** — только линтер (`pnpm lint`); его форматтер отключён. Правила требуют блоков у условий и циклов. Prettier удалён.
 - **pnpm** — зависимости и workspace, единственный lockfile.
-- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает шесть пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
-- **tsdown 0.23.7** — сборка всех шести пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
+- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает семь пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
+- **tsdown 0.23.7** — сборка всех семи пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
 - **TypeScript** — отдельная проверка типов (`tsc --noEmit`).
 - **Zod** — runtime-валидация `chef.config.ts`: ошибки содержат путь поля, а не дамп входных значений.
 - **Commander** — глобальные и командные options, типы значений и справка. Плагины регистрируют команды через независимый контракт Core.
@@ -125,9 +125,15 @@ export default defineConfig({
 | `chef dev`            | Запустить dev server                       | `--port`, `--host`                           |
 | `chef preview`        | Обслуживать существующую сборку            | `--port`, `--host`, `--out-dir`              |
 | `chef types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)                       |
+| `chef openapi`        | Сгенерировать API-клиенты из backends      | — (плагин `@micro-chef/plugin-openapi`)      |
 | `chef help --project` | Показать команды проекта и плагинов        | загружает конфигурацию                       |
 
 Общие опции: `--root`, `--config`, `--mode`, `--target`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `chef <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
+
+Опциональный [OpenAPI-плагин](docs/OPENAPI.md) использует Kubb, вычисляет URL
+схемы callback от backend и пишет результат в заданный `outputDir`. Генерация
+работает отдельной командой и автоматически перед dev/build. Faker, React Query
+и MSW включаются по зависимостям приложения.
 
 `chef build --rsdoctor` включает анализ клиентской сборки и создаёт автономный
 HTML-отчёт `.rsdoctor/rsdoctor-report.html` в корне проекта. Его можно открыть

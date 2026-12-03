@@ -45,6 +45,7 @@ try {
     "plugin-elysia",
     "plugin-rsbuild",
     "plugin-module-federation",
+    "plugin-openapi",
     "cli",
   ]) {
     const dir = resolve("packages", name);
@@ -311,8 +312,52 @@ export default defineConfig({
     await Bun.file(join(consumer, "dist/@mf-types.zip")).exists(),
     "Установленный CLI должен генерировать federation-типы без сборки",
   );
+
+  const schemaServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () =>
+      Response.json({
+        openapi: "3.0.3",
+        info: { title: "Catalog", version: "1" },
+        paths: {},
+        components: {
+          schemas: {
+            Product: {
+              type: "object",
+              properties: { name: { type: "string" } },
+            },
+          },
+        },
+      }),
+  });
+
+  try {
+    await writeFile(
+      join(consumer, "chef.config.ts"),
+      `
+import { defineConfig } from '@micro-chef/cli';
+import { createOpenApiPlugin } from '@micro-chef/plugin-openapi';
+export default defineConfig({
+  app: { scope: 'test', name: 'openapi-package' },
+  preset: {},
+  backends: [{ from: '/api', to: ${JSON.stringify(schemaServer.url.origin)} }],
+  plugins: [createOpenApiPlugin({ schema: backend => backend.to + '/schema', outputDir: 'src/generated' })]
+});`,
+    );
+    await command([installedBin, "openapi"], consumer);
+    assert(
+      await Bun.file(
+        join(consumer, "src/generated/backend-api/types/Product.ts"),
+      ).exists(),
+      "Установленный OpenAPI-плагин должен генерировать типы через Kubb",
+    );
+  } finally {
+    await schemaServer.stop(true);
+  }
+
   createChefLogger({ scope: "micro-chef / проверка пакетов" }).success(
-    "Проверены 6 архивов: установка, запуск CLI, режим окружения, сборка, chef types и декларации типов.",
+    "Проверены 7 архивов: установка, запуск CLI, режим окружения, сборка, chef types, chef openapi и декларации типов.",
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

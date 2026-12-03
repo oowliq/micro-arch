@@ -1,5 +1,11 @@
 # Переработка инфраструктуры Micro Chef
 
+Дополнительный пакет `@micro-chef/plugin-openapi` реализует `chef openapi` и
+beforeCommand для dev/build через программный API Kubb. Он не расширяет Core,
+ChefConfig или Rsbuild: schema/outputDir передаются фабрике, backends читаются
+из итогового контекста команды. Генераторы выбираются по прямым зависимостям
+приложения. Публичный entrypoint не загружает Kubb. Подробности — [OPENAPI.md](OPENAPI.md).
+
 Актуальное расширение 2026-12-02: один конфигурационный `preset` с наследованием `extends` и ранняя
 цепочка `configTransformers` перед setup. Она заменяет `chefConfigPoint` и
 пресеты-массивы плагинов, исторически описанные ниже. Core не меняется;

@@ -1,0 +1,42 @@
+{
+  "name": "@micro-chef/plugin-openapi",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@micro-chef/core": "workspace:*",
+    "@micro-chef/server": "workspace:*",
+    "@kubb/adapter-oas": "5.29.3",
+    "@kubb/plugin-ts": "6.0.5",
+    "@kubb/plugin-fetch": "6.7.5",
+    "@kubb/plugin-react-query": "5.14.4",
+    "@kubb/plugin-faker": "5.6.7",
+    "@kubb/plugin-msw": "6.3.9",
+    "kubb": "5.29.3",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "10.6.0",
+    "@tanstack/react-query": "5.108.4",
+    "@types/react": "19.3.3",
+    "msw": "3.0.8",
+    "react": "19.3.1"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsdown src/index.ts --config ../../tsdown.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests"
+  }
+}
