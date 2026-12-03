@@ -78,7 +78,7 @@ export async function stop(
   signal: "SIGINT" | "SIGTERM" = "SIGTERM",
 ) {
   proc.p.kill(signal);
-  const timeout = setTimeout(() => proc.p.kill("SIGKILL"), 6500);
+  const timeout = setTimeout(() => proc.p.kill("SIGKILL"), 8500);
 
   try {
     return await proc.result();

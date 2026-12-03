@@ -5,6 +5,22 @@ import { installSignals } from "../src/application/signals";
 // Windows delivers the same events as an interactive console Ctrl+C.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   test(`${signal} aborts the session and unregisters its handler`, () => {
+    // Keep the existing assertions in a child: a real signal leaves its exit deadline armed.
+    if (process.env.CHEF_SIGNAL_TEST_CHILD !== signal) {
+      const child = Bun.spawnSync(
+        [
+          process.execPath,
+          "test",
+          import.meta.path,
+          "--test-name-pattern",
+          signal,
+        ],
+        { env: { ...process.env, CHEF_SIGNAL_TEST_CHILD: signal } },
+      );
+      expect(child.exitCode, child.stderr.toString()).toBe(0);
+      return;
+    }
+
     const initialListeners = process.listenerCount(signal);
     const signals = installSignals();
 

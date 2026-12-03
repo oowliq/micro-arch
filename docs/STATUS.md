@@ -1,5 +1,34 @@
 # Состояние Micro Chef
 
+## Health checks и завершение запросов — 2026-12-03
+
+Реализован [утверждённый контракт](superpowers/specs/2026-12-03-health-checks-design.md):
+`/health`, `/health/liveness`, `/health/startup`, `/health/readiness` доступны
+в корне dev/preview/standalone независимо от basePath и внешних префиксов.
+GET/HEAD возвращают 200/503, компактный JSON и no-store; остальные поддерживаемые
+Bun методы — 405. Проверки обходят пользовательскую авторизацию, handlers,
+proxy и SPA fallback, сохраняют CSP и не опрашивают backend/remotes.
+
+Readiness связана с запуском и остановкой; dev ждёт afterListen Rsbuild.
+Начатые HTTP-запросы завершаются в пределах 5 секунд, затем соединения
+закрываются принудительно; WebSocket начинают закрываться сразу. Повторный
+close ожидает тот же cleanup. Внешний watchdog CLI/standalone — 7 секунд;
+он остаётся активным после cleanup, если пользовательский код удерживает процесс.
+
+Выполнены отдельный code-simplifier, финальный craftsmanship/diff review
+и независимое ревью. Исправлены коллизии native routes при нормализации
+завершающего слеша, неверный Content-Length HEAD и преждевременное снятие
+watchdog; регрессионные тесты подтвердили отказ до исправления и успех после.
+Проверены реальные HTTP, SSE-дедлайн, пользовательский WebSocket, состояния
+startup/readiness, dev/preview, перенесённый standalone и задержанный handler
+после SIGTERM. Пример Kubernetes probes добавлен в SERVER.md.
+
+Финальный `pnpm check`: **28/28 задач (18 из кеша)**, format/lint/build/typecheck,
+**235 unit**, **102 integration/compatibility**, **36 Chromium-сценариев**,
+установка и проверка **8 tarballs**. macOS arm64 / Bun 1.4.5 / pnpm 12.25.1.
+Сохраняются три прежних lint info и предупреждение tsdown о TS 7.0.
+Windows CI не запускался. Посторонние изменения сохранены; push не выполнялся.
+
 ## Production HTTP: кеши, сжатие и потоковый API — 2026-12-03
 
 Реализован [согласованный набор](superpowers/specs/2026-12-03-production-http-design.md)

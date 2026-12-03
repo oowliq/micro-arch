@@ -13,6 +13,7 @@ import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
+import { createServerLifecycle } from "./lifecycle";
 import { createBackendWebSocketProxy } from "./backend-websocket";
 import { createRemoteServerProxy } from "./remote-server-proxy";
 import type {
@@ -55,6 +56,7 @@ export async function startDevelopment(
     websockets.upgrade,
   );
   const app = await createApplication(configuration, context, csp, basePath);
+  const lifecycle = createServerLifecycle(app, csp);
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
       response.statusCode = error ? 500 : 404;
@@ -69,14 +71,10 @@ export async function startDevelopment(
   });
 
   const upstreams = new Map<string, { socket: WebSocket; queue: string[] }>();
-  let closed = false;
+  let closing: Promise<void> | undefined;
 
-  const close = async () => {
-    if (closed) {
-      return;
-    }
-
-    closed = true;
+  const stop = async (force: boolean) => {
+    const stopped = lifecycle.close(force);
     websockets.close();
 
     for (const upstream of upstreams.values()) {
@@ -86,9 +84,7 @@ export async function startDevelopment(
     upstreams.clear();
 
     try {
-      if (app.server) {
-        await app.stop(true);
-      }
+      await stopped;
     } finally {
       for (const socket of sockets) {
         socket.destroy();
@@ -100,6 +96,11 @@ export async function startDevelopment(
         );
       }
     }
+  };
+
+  const close = (force = false) => {
+    closing ??= stop(force);
+    return closing;
   };
 
   try {
@@ -234,12 +235,14 @@ export async function startDevelopment(
       hostname: options.host,
       port: options.port,
       reusePort: false,
+      websocket: lifecycle.websocket,
     });
     await bridge.afterListen();
+    lifecycle.markStarted();
 
     return { close, httpServer: internal };
   } catch (cause) {
-    await close();
+    await close(true);
 
     throw new ChefError(
       `Не удалось запустить Elysia на ${options.host}:${options.port}`,

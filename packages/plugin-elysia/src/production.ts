@@ -11,6 +11,7 @@ import {
   type ProductionOverrides,
 } from "@micro-chef/server";
 import { createApplication } from "./application";
+import { createServerLifecycle } from "./lifecycle";
 import { createAssetHandler } from "./static";
 import { validateServerConfig } from "./config-loader";
 import type { ProductionMetadata, ServerConfig } from "./types";
@@ -63,6 +64,7 @@ export async function startProduction(
     metadata.csp,
     metadata.base,
   );
+  const lifecycle = createServerLifecycle(app, metadata.csp);
   const assets = await createAssetHandler(
     directory,
     metadata,
@@ -91,12 +93,16 @@ export async function startProduction(
   );
 
   try {
-    app.listen({ hostname: host, port, reusePort: false });
+    app.listen({
+      hostname: host,
+      port,
+      reusePort: false,
+      websocket: lifecycle.websocket,
+    });
+    lifecycle.markStarted();
   } catch (cause) {
     websockets.close();
-    if (app.server) {
-      await app.stop(true);
-    }
+    await lifecycle.close(true);
 
     throw new ChefError(`Не удалось запустить Elysia на ${host}:${port}`, 1, {
       cause,
@@ -131,17 +137,11 @@ export async function startProduction(
     );
   }
 
-  let closed = false;
-
   return {
-    async close() {
-      if (closed) {
-        return;
-      }
-
-      closed = true;
+    close() {
+      const closing = lifecycle.close();
       websockets.close();
-      await app.stop(true);
+      return closing;
     },
   };
 }
@@ -161,7 +161,8 @@ export async function runStandalone(
       }
 
       closing = true;
-      const timeout = setTimeout(() => process.exit(code), 5000);
+      // Keep this unrefed deadline after cleanup: detached request code can retain handles.
+      const timeout = setTimeout(() => process.exit(code), 7000);
 
       timeout.unref();
 
@@ -172,7 +173,6 @@ export async function runStandalone(
         logger.error("Ошибка остановки Elysia");
         process.exitCode = 1;
       } finally {
-        clearTimeout(timeout);
         process.off("SIGINT", interrupt);
         process.off("SIGTERM", terminate);
       }

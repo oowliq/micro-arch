@@ -91,8 +91,8 @@ test.skipIf(process.platform === "win32")(
       const result = await stop(p);
 
       expect(result.code).toBe(143);
-      expect(Date.now() - then).toBeGreaterThan(4500);
-      expect(Date.now() - then).toBeLessThan(6200);
+      expect(Date.now() - then).toBeGreaterThan(6500);
+      expect(Date.now() - then).toBeLessThan(8200);
     } finally {
       if (p.p.exitCode === null) {
         p.p.kill("SIGKILL");
