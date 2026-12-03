@@ -1,9 +1,6 @@
 import type { Logger } from "@micro-chef/core";
 import type { BackendProxy } from "./types";
-import type {
-  BackendUpgrade,
-  BackendWebSocketServer,
-} from "./backend-websocket";
+import type { BackendUpgrade, BackendProxyServer } from "./backend-websocket";
 import { normalizeBackends, forwardingHeaders } from "@micro-chef/server";
 export { normalizeBackends, forwardingHeaders } from "@micro-chef/server";
 
@@ -35,7 +32,7 @@ export function createBackendTransport(
   // null means that the request was upgraded and needs no HTTP response.
   return async (
     request: Request,
-    server?: BackendWebSocketServer | null,
+    server?: BackendProxyServer | null,
   ): Promise<Response | undefined | null> => {
     const url = new URL(request.url);
     const backend = mappings.find(
@@ -72,7 +69,11 @@ export function createBackendTransport(
       return (await upgrade(request, target, server, headers)) ?? null;
     }
 
-    const timeout = AbortSignal.timeout(30_000);
+    // The deadline covers upstream headers, never the lifetime of a response stream.
+    const timeout = new AbortController();
+    const deadline = setTimeout(() => timeout.abort(), 30_000);
+    deadline.unref();
+    server?.timeout(request, 0);
 
     try {
       const response = await fetch(target, {
@@ -82,11 +83,12 @@ export function createBackendTransport(
           request.method === "GET" || request.method === "HEAD"
             ? undefined
             : request.body,
-        signal: AbortSignal.any([request.signal, timeout]),
+        signal: AbortSignal.any([request.signal, timeout.signal]),
         redirect: "manual",
         decompress: false,
       });
       const responseHeaders = forwardingHeaders(response.headers);
+      responseHeaders.set("X-Accel-Buffering", "no");
       if (!forwardCredentials) {
         responseHeaders.delete("set-cookie");
       }
@@ -97,18 +99,29 @@ export function createBackendTransport(
         headers: responseHeaders,
       });
     } catch {
+      if (request.signal.aborted) {
+        return new Response(null, {
+          status: 499,
+          headers: { "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
+        });
+      }
       logger.error(
-        timeout.aborted
+        timeout.signal.aborted
           ? "Превышено время ожидания backend"
           : "Не удалось выполнить запрос к backend",
       );
 
       return new Response(
-        timeout.aborted
+        timeout.signal.aborted
           ? "Превышено время ожидания backend"
           : "Backend недоступен",
-        { status: timeout.aborted ? 504 : 502 },
+        {
+          status: timeout.signal.aborted ? 504 : 502,
+          headers: { "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
+        },
       );
+    } finally {
+      clearTimeout(deadline);
     }
   };
 }

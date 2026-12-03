@@ -5,6 +5,8 @@ import { transformDeploymentHtml } from "./deployment";
 import { realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { ProductionMetadata } from "./types";
+import { assetEtag, compressAsset, type AssetEncoding } from "./static-assets";
+import { appendVary, assetResponse, selectEncoding } from "./static-http";
 
 /** Only frontend files recorded by the build may be served; server code is never public. */
 export async function createAssetHandler(
@@ -15,6 +17,7 @@ export async function createAssetHandler(
 ) {
   const root = await realpath(directory);
   const files = new Set(metadata.files);
+  const immutable = new Set(metadata.immutableAssets);
   const base = metadata.base.replace(/\/+$/, "");
   const prefix = `${base}/`;
 
@@ -47,7 +50,14 @@ export async function createAssetHandler(
     return file;
   }
 
-  const prepared = new Map<string, Blob>();
+  const prepared = new Map<
+    string,
+    { file: Blob; encodings: Partial<Record<AssetEncoding, Blob>> }
+  >();
+
+  async function prepare(name: string, file: Blob) {
+    prepared.set(name, { file, encodings: await compressAsset(file) });
+  }
 
   if (metadata.runtimeConfig) {
     const serialized = serializeRuntimeConfig(
@@ -68,7 +78,7 @@ export async function createAssetHandler(
         );
       }
 
-      prepared.set(
+      await prepare(
         name,
         new Blob([embedRuntimeConfig(await file.text(), serialized)], {
           type: "text/javascript; charset=utf-8",
@@ -77,9 +87,39 @@ export async function createAssetHandler(
     }
   }
 
+  if (deploymentPrefix || appPrefix) {
+    for (const name of files) {
+      if (!/\.html?$/i.test(name)) {
+        continue;
+      }
+      const file = await readAsset(name);
+      if (file) {
+        const response = transformDeploymentHtml(
+          new Response(file),
+          deploymentPrefix,
+          appPrefix,
+        );
+        await prepare(
+          name,
+          new Blob([await response.arrayBuffer()], { type: file.type }),
+        );
+      }
+    }
+  }
+
+  const validators = new Map<string, { etag: string; modified: string }>();
+
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
-    const missing = () => new Response("Не найдено", { status: 404 });
+    const failure = (status: number, message: string) =>
+      new Response(request.method === "HEAD" ? null : message, {
+        status,
+        headers: {
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    const missing = () => failure(404, "Не найдено");
 
     if (url.pathname === "/" && base !== "") {
       return Response.redirect(
@@ -103,7 +143,7 @@ export async function createAssetHandler(
         url.pathname === base ? "" : url.pathname.slice(prefix.length),
       );
     } catch {
-      return new Response("Некорректный путь", { status: 400 });
+      return failure(400, "Некорректный путь");
     }
 
     if (
@@ -116,7 +156,12 @@ export async function createAssetHandler(
     }
 
     const headers = new Headers(metadata.headers);
+    headers.set("X-Content-Type-Options", "nosniff");
     const origin = request.headers.get("origin");
+
+    if (metadata.origins.length && !metadata.origins.includes("*")) {
+      appendVary(headers, "Origin");
+    }
 
     if (
       origin &&
@@ -126,7 +171,6 @@ export async function createAssetHandler(
         "Access-Control-Allow-Origin",
         metadata.origins.includes("*") ? "*" : origin,
       );
-      headers.append("Vary", "Origin");
     }
 
     if (request.method === "OPTIONS") {
@@ -154,19 +198,25 @@ export async function createAssetHandler(
     }
 
     const preparedAsset = prepared.get(name);
-    const file = preparedAsset ?? (await readAsset(name));
+    const original = preparedAsset ? undefined : await readAsset(name);
+    const file = preparedAsset?.file ?? original;
     if (!file) {
       return missing();
     }
 
     headers.set("Content-Type", file.type);
     if (!headers.has("Cache-Control")) {
-      headers.set(
-        "Cache-Control",
-        name.endsWith(".html") || name.endsWith(".json")
-          ? "no-cache"
-          : "public, max-age=0, must-revalidate",
-      );
+      let policy = "public, max-age=0, must-revalidate";
+      if (
+        /^(?:text\/html|application\/(?:json|manifest\+json))(?:;|$)/i.test(
+          file.type,
+        )
+      ) {
+        policy = "no-cache";
+      } else if (immutable.has(name)) {
+        policy = "public, max-age=31536000, immutable";
+      }
+      headers.set("Cache-Control", policy);
     }
 
     if (preparedAsset) {
@@ -179,12 +229,59 @@ export async function createAssetHandler(
       ]) {
         headers.delete(header);
       }
+    } else {
+      let validator = metadata.assets?.[name] ?? validators.get(name);
+      if (!validator && original) {
+        validator = {
+          etag: await assetEtag(original),
+          modified: new Date(original.lastModified).toUTCString(),
+        };
+        validators.set(name, validator);
+      }
+      if (validator) {
+        headers.set("ETag", validator.etag);
+        headers.set("Last-Modified", validator.modified);
+      }
     }
 
-    const response = new Response(request.method === "HEAD" ? null : file, {
-      headers,
-    });
+    const encoded =
+      preparedAsset?.encodings ?? metadata.assets?.[name]?.encodings ?? {};
+    const available = (["br", "gzip"] as const).filter(
+      (encoding) => encoded[encoding],
+    );
+    // Ranges use the uncompressed representation when the client permits it.
+    const rangeRequested =
+      request.method === "GET" && request.headers.has("Range");
+    const identityAllowed =
+      selectEncoding(request.headers.get("Accept-Encoding"), []) === "identity";
+    const encoding =
+      rangeRequested && identityAllowed
+        ? "identity"
+        : selectEncoding(request.headers.get("Accept-Encoding"), available);
+    appendVary(headers, "Accept-Encoding");
+    if (!encoding) {
+      const response = failure(406, "Нет подходящего представления ресурса");
+      response.headers.set("Vary", headers.get("Vary") ?? "Accept-Encoding");
+      return response;
+    }
 
-    return transformDeploymentHtml(response, deploymentPrefix, appPrefix);
+    let body = file;
+    if (encoding !== "identity") {
+      const memory = preparedAsset?.encodings[encoding];
+      const stored = metadata.assets?.[name]?.encodings?.[encoding];
+      const compressed =
+        memory ?? (stored ? await readAsset(stored.path) : undefined);
+      if (!compressed) {
+        return missing();
+      }
+      body = compressed;
+      headers.set("Content-Encoding", encoding);
+      if (!preparedAsset && stored) {
+        headers.set("ETag", stored.etag);
+      }
+    } else {
+      headers.delete("Content-Encoding");
+    }
+    return assetResponse(request, body, headers);
   };
 }

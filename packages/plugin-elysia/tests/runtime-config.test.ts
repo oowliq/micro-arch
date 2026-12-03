@@ -9,8 +9,54 @@ import {
 import { embedRuntimeConfig } from "../src/runtime-config";
 import { createAssetHandler } from "../src/static";
 import type { ProductionMetadata } from "../src/types";
+import { prepareStaticAssets } from "../src/static-assets";
+import { gunzipSync } from "node:zlib";
 
 const source = `globalThis.config = Object.freeze(JSON.parse(${runtimeConfigPlaceholder}));`;
+
+test("compressed runtime JS contains startup values and never a build-time representation", async () => {
+  const fixture = await assetsFixture();
+  const previous = process.env.CHEF_UNIT_RUNTIME_TITLE;
+  try {
+    await writeFile(
+      join(fixture.directory, "entry.js"),
+      `${source}/*${"padding ".repeat(300)}*/`,
+    );
+    fixture.metadata.assets = await prepareStaticAssets(
+      fixture.directory,
+      fixture.metadata.files,
+    );
+    for (const title of ["first", "second"]) {
+      process.env.CHEF_UNIT_RUNTIME_TITLE = title;
+      const handle = await createAssetHandler(
+        fixture.directory,
+        fixture.metadata,
+      );
+      const response = await handle(
+        new Request("http://localhost/demo/entry.js", {
+          headers: { "accept-encoding": "gzip", "if-none-match": "*" },
+        }),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("etag")).toBeNull();
+      expect(response.headers.get("content-encoding")).toBe("gzip");
+      const target: { config?: Readonly<Record<string, string>> } = {};
+      new Function(
+        "globalThis",
+        gunzipSync(new Uint8Array(await response.arrayBuffer())).toString(),
+      )(target);
+      expect(target.config).toEqual({ title });
+    }
+  } finally {
+    if (previous === undefined) {
+      delete process.env.CHEF_UNIT_RUNTIME_TITLE;
+    } else {
+      process.env.CHEF_UNIT_RUNTIME_TITLE = previous;
+    }
+    await fixture.close();
+  }
+});
 
 async function assetsFixture() {
   const directory = await mkdtemp(join(tmpdir(), "chef runtime assets "));

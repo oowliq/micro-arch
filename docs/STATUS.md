@@ -1,5 +1,40 @@
 # Состояние Micro Chef
 
+## Production HTTP: кеши, сжатие и потоковый API — 2026-12-03
+
+Реализован [согласованный набор](superpowers/specs/2026-12-03-production-http-design.md)
+для preview и standalone: годовой immutable-кеш только для assets с contenthash
+из метаданных компиляции, перепроверка остальных файлов, SHA-256 ETag для каждого
+представления, Last-Modified, GET/HEAD/304 и одиночные byte ranges с If-Range.
+HTML/JSON не получают долгий кеш; runtime JS и HTML с внешним префиксом всегда
+no-store. Явный Cache-Control сохраняется в остальных случаях.
+
+Brotli/gzip для подходящих текстовых ресурсов готовятся при build в закрытом
+server/assets-*. Runtime JS/HTML сжимаются после подстановок при запуске.
+Учтены q=0, wildcard, identity, Vary/CORS, MIME шрифтов/картинок, nosniff и 404
+без кеширования. Предел 16 МиБ ограничивает временную память компрессора;
+крупные файлы раздаются с диска без сжатия. dist считается неизменяемым снимком.
+
+Backend и remote-server proxy сохраняют потоковую передачу запросов/ответов,
+принудительно выставляют X-Accel-Buffering: no и отменяют upstream при уходе
+клиента. 30-секундный дедлайн теперь действует только до получения заголовков;
+idle timeout Bun отключён для запросов API-прокси. Это устраняет ограничение
+потоков, отмеченное в предыдущем аудите. Внешним ingress Chef не управляет;
+пример proxy_buffering/proxy_request_buffering off добавлен в SERVER.md.
+
+Выполнены отдельный code-simplifier, финальный craftsmanship/diff review и
+независимое ревью без существенных замечаний. Регрессии подтвердили реальные
+HTTP-ответы build/preview/перенесённого standalone, gzip/Brotli, runtime env,
+поток upload до его завершения и SSE через 31 секунду с отменой клиента.
+
+Финальный `pnpm check`: **28/28 задач (18 из кеша)**, format/lint/build/typecheck,
+**221 unit**, **100 integration/compatibility**, **36 Chromium-сценариев**,
+установка и проверка **8 tarballs**. macOS arm64 / Bun 1.4.5 / pnpm 12.25.1.
+Предыдущий прогон показал ложное срабатывание теста command-output на слово
+private в /private/tmp; финальный прогон со штатным TMPDIR прошёл без изменений
+того теста. Сохраняются три прежних lint info и предупреждение tsdown о TS 7.0.
+Windows CI не запускался. Прежние изменения сохранены.
+
 ## Информативные сводки команд
 
 Реализован [согласованный формат](superpowers/specs/2026-12-03-command-output-design.md):

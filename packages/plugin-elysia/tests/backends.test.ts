@@ -1,7 +1,157 @@
 import { test, expect } from "bun:test";
 import { createBackendHandler, normalizeBackends } from "../src/backends";
+import { createApplication } from "../src/application";
 
 const logger = { info() {}, warn() {}, error() {} };
+
+test("proxy forwards upload chunks before the request body finishes", async () => {
+  const firstChunk = Promise.withResolvers<string>();
+  const upload =
+    Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+  const encoder = new TextEncoder();
+  const abort = new AbortController();
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const reader = request.body?.getReader();
+      if (!reader) {
+        return new Response(null, { status: 400 });
+      }
+      const first = await reader.read();
+      let body = new TextDecoder().decode(first.value);
+      firstChunk.resolve(body);
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) {
+          break;
+        }
+        body += new TextDecoder().decode(chunk.value);
+      }
+      return new Response(body);
+    },
+  });
+  try {
+    const handle = createBackendHandler(
+      [{ from: "/api", to: upstream.url.origin }],
+      logger,
+    );
+    const response = handle(
+      new Request("http://localhost/api/upload", {
+        method: "POST",
+        signal: abort.signal,
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            upload.resolve(controller);
+            controller.enqueue(encoder.encode("first"));
+          },
+        }),
+      }),
+    );
+    expect(
+      await Promise.race([
+        firstChunk.promise,
+        Bun.sleep(2000).then(() => "buffered"),
+      ]),
+    ).toBe("first");
+    const controller = await upload.promise;
+    controller.enqueue(encoder.encode("last"));
+    controller.close();
+    expect(await (await response)?.text()).toBe("firstlast");
+  } finally {
+    abort.abort();
+    await upstream.stop(true);
+  }
+});
+
+test("API streams arrive before completion, survive 30 seconds and cancel with the client", async () => {
+  const cancelled = Promise.withResolvers<void>();
+  const stream =
+    Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+  const encoder = new TextEncoder();
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, server) {
+      server.timeout(request, 0);
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            stream.resolve(controller);
+            controller.enqueue(encoder.encode("data: first\n\n"));
+          },
+          cancel() {
+            cancelled.resolve();
+          },
+        }),
+        {
+          headers: {
+            "content-type": "text/event-stream",
+            "cache-control": "no-cache",
+          },
+        },
+      );
+    },
+  });
+  const app = await createApplication(undefined, {
+    command: "preview",
+    mode: "production",
+    logger,
+    options: {},
+  });
+  const handle = createBackendHandler(
+    [{ from: "/api", to: upstream.url.origin }],
+    logger,
+  );
+  app.all(
+    "*",
+    async ({ request, server }) =>
+      (await handle(request, server)) ?? new Response(null, { status: 404 }),
+    { parse: "none" },
+  );
+  app.listen({ hostname: "127.0.0.1", port: 0 });
+  const abort = new AbortController();
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${app.server?.port}/api/events`,
+      { signal: abort.signal },
+    );
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error("Отсутствует поток API");
+    }
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(
+      "data: first\n\n",
+    );
+    const next = reader.read();
+    // Keep an observer attached while the old timeout would reject this read.
+    const observed = next.then(
+      (chunk) => ({ chunk }),
+      (error: unknown) => ({ error }),
+    );
+    await Bun.sleep(31_000);
+    (await stream.promise).enqueue(encoder.encode("data: second\n\n"));
+    const received = await observed;
+    expect(received).not.toHaveProperty("error");
+    if ("chunk" in received) {
+      expect(new TextDecoder().decode(received.chunk.value)).toBe(
+        "data: second\n\n",
+      );
+    }
+    expect(response.headers.get("x-accel-buffering")).toBe("no");
+    abort.abort();
+    await Promise.race([
+      cancelled.promise,
+      Bun.sleep(2000).then(() => {
+        throw new Error("Upstream was not cancelled");
+      }),
+    ]);
+  } finally {
+    abort.abort();
+    await app.stop(true);
+    await upstream.stop(true);
+  }
+}, 40_000);
 
 test("backends normalize prefixes, preserve target strings and reject invalid shapes", () => {
   expect(
@@ -66,6 +216,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
           headers: {
             "set-cookie": "session=one; HttpOnly",
             "x-upstream": "yes",
+            "x-accel-buffering": "yes",
           },
         },
       );
@@ -95,6 +246,7 @@ test("HTTP proxy replaces the longest prefix, preserves query, method, raw body 
     );
 
     expect(response?.status).toBe(201);
+    expect(response?.headers.get("x-accel-buffering")).toBe("no");
     expect(response?.headers.get("set-cookie")).toBe("session=one; HttpOnly");
     expect(await response?.json()).toEqual({
       path: "/v2//users",

@@ -16,6 +16,7 @@ import {
 } from "@micro-chef/server";
 import { findServerConfig } from "./config-loader";
 import type { ProductionMetadata } from "./types";
+import { prepareStaticAssets } from "./static-assets";
 
 export async function buildProduction(
   root: string,
@@ -75,6 +76,11 @@ export async function buildProduction(
       : undefined,
     options: normalizeServerOptions(settings.options),
     files,
+    assets: await prepareStaticAssets(
+      directory,
+      files,
+      settings.runtimeConfig?.assets,
+    ),
   };
   const temporary = await mkdtemp(join(tmpdir(), "chef-server-build-"));
 

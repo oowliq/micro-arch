@@ -21,6 +21,7 @@ import type { BuildContext, NativeValidator, RsbuildConfig } from "./config";
 import { prepareConfig } from "./compose-config";
 import { validateOutputDirectory, validateOutputRoot } from "./output";
 import { createRsdoctorPlugin } from "./rsdoctor";
+import type { Rspack } from "@rsbuild/core";
 
 export { composeConfig } from "./compose-config";
 
@@ -267,12 +268,26 @@ async function initializeBackend(
 
       close = result.close;
       validateCspHeaders(normalized.server.headers, cspHeader);
+      let compilations: Rspack.Stats[] = [];
+      if (result.stats) {
+        compilations =
+          "stats" in result.stats ? result.stats.stats : [result.stats];
+      }
+      const immutableAssets = compilations.flatMap(({ compilation }) =>
+        compilation
+          .getAssets()
+          .filter(
+            ({ info }) => info.immutable && info.contenthash && !info.copied,
+          )
+          .map(({ name }) => name),
+      );
 
       await provider.build({
         root: context.root,
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory: context.config.output.dir,
         settings: {
+          immutableAssets,
           application: summary.application,
           target: summary.target,
           remotes,

@@ -1,5 +1,6 @@
 import type { Elysia, AnyElysia } from "elysia";
 import type { ServerContext, ServerBuildSettings } from "@micro-chef/server";
+import type { StaticAssetMetadata } from "./static-assets";
 export type {
   BackendProxy,
   ServerContext,
@@ -16,4 +17,5 @@ export interface ServerConfig {
 
 export interface ProductionMetadata extends ServerBuildSettings {
   files: string[];
+  assets?: Record<string, StaticAssetMetadata>;
 }

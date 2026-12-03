@@ -12,12 +12,15 @@ interface BackendSocketData {
   close(socket: BackendSocket, code: number, reason: string): void;
 }
 
-export type BackendWebSocketServer = Pick<Server<BackendSocketData>, "upgrade">;
+export type BackendProxyServer = Pick<
+  Server<BackendSocketData>,
+  "upgrade" | "timeout"
+>;
 
 export type BackendUpgrade = (
   request: Request,
   target: string,
-  server: BackendWebSocketServer,
+  server: BackendProxyServer,
   headers?: Headers,
 ) => Promise<Response | undefined>;
 

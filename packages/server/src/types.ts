@@ -78,6 +78,8 @@ export interface RemoteConnection {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  /** Files whose URLs are content-addressed, as confirmed by the compiler. */
+  readonly immutableAssets?: readonly string[];
   readonly application?: string;
   readonly target?: string;
   readonly remotes?: readonly RemoteConnection[];

@@ -1,10 +1,7 @@
 import type { Logger } from "@micro-chef/core";
 import type { ResourceProxy } from "@micro-chef/server";
 import { createBackendTransport } from "./backends";
-import type {
-  BackendUpgrade,
-  BackendWebSocketServer,
-} from "./backend-websocket";
+import type { BackendUpgrade, BackendProxyServer } from "./backend-websocket";
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject path characters normalized by downstream servers.
 const invalidSegmentCharacters = /[\\/\u0000-\u001f\u007f]/;
@@ -39,7 +36,7 @@ export function createRemoteServerProxy(
     })
     .sort((left, right) => right.prefix.length - left.prefix.length);
 
-  return async (request: Request, server?: BackendWebSocketServer | null) => {
+  return async (request: Request, server?: BackendProxyServer | null) => {
     const pathname = new URL(request.url).pathname;
     const route = routes.find(
       ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`),
