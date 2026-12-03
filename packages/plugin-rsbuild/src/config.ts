@@ -4,6 +4,7 @@ import type {
   ServerConfiguration,
   SecurityOptions,
   ResourceProxy,
+  RemoteConnection,
 } from "@micro-chef/server";
 import type { RsbuildConfig, RsbuildPlugin, Rspack } from "@rsbuild/core";
 import type { CommandContext, ExtensionExecutor } from "@micro-chef/core";
@@ -32,6 +33,7 @@ export interface BuildConfig {
 }
 
 export interface BuildContext extends CommandContext<BuildConfig> {
+  readonly target?: string;
   extensions: ExtensionExecutor;
   overrides: Readonly<Record<string, unknown>>;
 }
@@ -43,5 +45,6 @@ export type NativeValidator = (configs: Rspack.Configuration[]) => void;
 export interface ContributionContext extends CommandContext<BuildConfig> {
   readonly proxyRemotes: boolean;
   addResourceProxy(proxy: ResourceProxy): void;
+  addRemote(remote: RemoteConnection): void;
   protectPlugin(plugin: RsbuildPlugin, validateNative?: NativeValidator): void;
 }

@@ -7,6 +7,7 @@ import {
 import {
   federationContainerName,
   resolveFederationRemotes,
+  resolveFederationRemote,
   resolveProxiedRemotes,
 } from "./remotes";
 import type { FederationOptions } from "./config";
@@ -53,6 +54,10 @@ export function createFederationPlugin(
                 ctx.command === "dev" ? "dev" : "build",
               )
             : undefined;
+
+        for (const remote of options.remotes ?? []) {
+          ctx.addRemote(resolveFederationRemote(remote));
+        }
 
         if (proxiedRemotes) {
           for (const { name, prefix, upstream, server } of proxiedRemotes) {

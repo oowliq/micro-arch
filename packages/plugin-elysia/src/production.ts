@@ -1,3 +1,4 @@
+import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
 import { readAppPrefix, readDeploymentPrefix } from "./deployment";
 import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
@@ -5,6 +6,8 @@ import { createBackendWebSocketProxy } from "./backend-websocket";
 import { createRemoteServerProxy } from "./remote-server-proxy";
 import {
   createResourceProxyHandler,
+  formatCommandSummary,
+  formatDestination,
   type ProductionOverrides,
 } from "@micro-chef/server";
 import { createApplication } from "./application";
@@ -101,8 +104,30 @@ export async function startProduction(
   }
 
   if (!metadata.silent) {
+    const details: [string, string][] = [
+      [
+        "Адрес сервера",
+        formatDestination(
+          `http://${host.includes(":") ? `[${host}]` : host}:${port}${metadata.base}`,
+        ),
+      ],
+      ["Каталог сборки", directory],
+    ];
+    if (deploymentPrefix || appPrefix) {
+      details.push([
+        "Внешний путь (ingress)",
+        `${deploymentPrefix}${appPrefix}${metadata.base}`,
+      ]);
+    }
+    const remotes = metadata.remotes?.map((remote) => ({
+      ...remote,
+      entry:
+        remote.entry.startsWith("/") && !remote.entry.startsWith("//")
+          ? prefixDeploymentPath(deploymentPrefix, remote.entry)
+          : remote.entry,
+    }));
     logger.info(
-      `Адрес сервера: http://${host.includes(":") ? `[${host}]` : host}:${port}${metadata.base}`,
+      formatCommandSummary({ ...metadata, remotes, command, details }),
     );
   }
 

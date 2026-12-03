@@ -1,0 +1,140 @@
+import { expect, test } from "bun:test";
+import { formatCommandSummary } from "../src/summary";
+import { formatTable } from "../src/table";
+import { version } from "../package.json";
+
+test("summary distinguishes actual resource, API and public dev routes", () => {
+  const output = formatCommandSummary({
+    command: "dev",
+    mode: "development",
+    base: "/shell",
+    details: [["Адрес сервера", "http://localhost:3000/shell"]],
+    backends: [{ from: "/api", to: "http://localhost:8080/v1" }],
+    remotes: [
+      {
+        name: "@demo/catalog",
+        entry: "https://apps.example.com/catalog/mf-manifest.json",
+      },
+    ],
+    resourceProxies: [
+      {
+        name: "@demo/catalog",
+        prefix: "/shell/__chef/apps/demo-catalog/assets/",
+        upstream: "https://apps.example.com/catalog/mf-manifest.json",
+        server: {
+          prefix: "/shell/__chef/apps/demo-catalog/server/",
+          publicPath: "/catalog",
+          credentials: true,
+        },
+      },
+    ],
+  });
+  expect(output).toContain(`Micro Chef · v${version}`);
+  expect(output).toContain("/shell/__chef/apps/demo-catalog/assets/*");
+  expect(output).toContain("/shell/__chef/apps/demo-catalog/server/*");
+  expect(output).toContain("/catalog/*");
+  expect(output).toContain("https://apps.example.com/catalog/*");
+  expect(output).toContain("/api/*");
+  expect(output).toContain("http://localhost:8080/v1/*");
+  expect(output).toContain("GET/HEAD");
+  expect(output).toContain("HTTP/WS");
+  expect(output).toContain("передаются");
+  expect(output).toContain("не передаются");
+  expect(output).not.toContain("/shell/api");
+});
+
+test("summaries redact URL credentials and query values without modifying configuration", () => {
+  const upstream =
+    "https://login:password@apps.example.com/catalog/mf-manifest.json?token=private#secret";
+  const remote = { name: "@demo/catalog", entry: upstream };
+  const output = formatCommandSummary({
+    command: "build",
+    mode: "production",
+    base: "/",
+    remotes: [remote],
+    backends: [
+      { from: "/api", to: "http://user:pass@api.example.com/v1?key=hidden" },
+    ],
+  });
+  for (const secret of [
+    "login",
+    "password",
+    "private",
+    "secret",
+    "user:pass",
+    "hidden",
+  ]) {
+    expect(output).not.toContain(secret);
+  }
+  expect(output).toContain("apps.example.com/catalog/mf-manifest.json");
+  expect(output).toContain("api.example.com/v1");
+  expect(output).toContain("прямой доступ");
+  expect(output).toContain("при запуске сборки");
+  expect(remote.entry).toBe(upstream);
+});
+
+test("narrow output preserves complete long URLs and removes terminal controls", () => {
+  const destination = `https://example.com/${"long-path/".repeat(15)}`;
+  const output = formatTable(
+    ["Путь", "Назначение"],
+    [["/api", destination]],
+    45,
+  );
+  expect(output).toContain(destination);
+  expect(output).toContain("Назначение:");
+  expect(
+    formatTable([], [["name", "\u001b[31mred\u001b[0m\rspoof\tvalue"]]),
+  ).not.toContain("\u001b");
+  expect(formatTable([], [["name", "a\rb\tvalue"]])).not.toContain("\r");
+});
+
+test("production does not advertise dev public mounts and reports disabled API credentials", () => {
+  const output = formatCommandSummary({
+    command: "preview",
+    mode: "production",
+    base: "/",
+    resourceProxies: [
+      {
+        name: "@demo/catalog",
+        prefix: "/__chef/apps/demo-catalog/assets/",
+        upstream: "https://apps.example.com/catalog/mf-manifest.json",
+        server: {
+          prefix: "/__chef/apps/demo-catalog/server/",
+          publicPath: "/dev-only",
+          credentials: false,
+        },
+      },
+    ],
+  });
+  expect(output).not.toContain("/dev-only");
+  expect(output).toContain("API — не передаются");
+});
+
+test("literal backend targets retain trailing slashes in route summaries", () => {
+  const output = formatCommandSummary({
+    command: "dev",
+    mode: "development",
+    base: "/",
+    backends: [{ from: "/api", to: "http://backend.example.com/v1/" }],
+  });
+  expect(output).toContain("http://backend.example.com/v1//*");
+});
+
+for (const target of [
+  "http:login:password@backend.example.com/v1",
+  "http:\\login:password@backend.example.com/v1",
+  "http://login:password@backend.example.com/v1",
+  "login:password@backend.example.com/v1",
+]) {
+  test(`summary redacts userinfo in literal target ${target.split(":")[0]}`, () => {
+    const output = formatCommandSummary({
+      command: "build",
+      mode: "production",
+      base: "/",
+      backends: [{ from: "/api", to: target }],
+    });
+    expect(output).not.toContain("login");
+    expect(output).not.toContain("password");
+    expect(output).toContain("backend.example.com/v1");
+  });
+}

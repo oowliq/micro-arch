@@ -1,5 +1,32 @@
 # Состояние Micro Chef
 
+## Информативные сводки команд
+
+Реализован [согласованный формат](superpowers/specs/2026-12-03-command-output-design.md):
+общий заголовок Micro Chef с версией пакета для build/dev/preview/standalone,
+mode/target/basePath, адреса и HMR, таблицы backend-прокси, ресурсов и API/WS
+remotes, политика Cookie/Authorization и прямые entry. Длинные адреса
+сохраняются; узкий TTY использует вертикальные записи. Userinfo/query/fragment
+скрываются, env/options/headers/attributes не выводятся.
+
+Build подписывает будущие маршруты и сообщает общий успех только после
+сборки клиента и сервера. Dev показывает готовность один раз после listen,
+сохраняя адреса Rsbuild. Preview/start используют снимок артефакта, overrides
+host/port и актуальный deployment-префикс прямых remotes. LogLevel сохранён,
+help/version не получают баннера. CLI-версия теперь берётся из package.json.
+
+Выполнены code-simplifier, финальный craftsmanship/diff review и независимое
+ревью. Регрессии подтвердили исправления двойного dev-заголовка, entry с
+feature-префиксом, маскирования нестандартных URL и буквальных backend targets
+с завершающим слешем. Маршрутизация и сетевое поведение не менялись.
+
+Проверено на macOS arm64 / Bun 1.4.5: `pnpm check` — 28/28 задач (6 из кеша),
+format/lint/build/typecheck, 211 unit-тестов, 99 integration/compatibility,
+36 Chromium-сценариев и установка 8 tarballs. После косметической правки символа
+заголовка повторно проверены summary-тесты, format и diff. Сохраняются три
+прежних lint info и предупреждение tsdown о TypeScript 7.0. Windows CI не
+запускался. Commit/push не выполнялись.
+
 ## Полный dev-прокси объявленных MFE
 
 Реализован [контракт](superpowers/specs/2026-12-03-full-dev-remote-proxy-design.md):

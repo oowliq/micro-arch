@@ -18,6 +18,7 @@ export default {configure(app) {return app.get('/api', handler);}};`,
         ...(debug ? ["--debug"] : []),
       ]).result();
       expect(result.code).toBe(1);
+      expect(result.out).not.toContain("Клиент и сервер собраны");
       expect(result.err).toContain(
         "Не удалось собрать production-сервер Elysia",
       );

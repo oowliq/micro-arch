@@ -4,7 +4,12 @@ import {
 } from "@micro-chef/runtime/internal";
 import { configureCsp, validateCspHeaders } from "./csp";
 import { join } from "node:path";
-import { resolveServerProvider, type ServerProvider } from "@micro-chef/server";
+import {
+  resolveServerProvider,
+  formatCommandSummary,
+  formatDestination,
+  type ServerProvider,
+} from "@micro-chef/server";
 import {
   configureLogging,
   localizeRsbuildMessage,
@@ -57,6 +62,7 @@ async function initializeBackend(
     nativeValidators,
     cspHeader: initialCspHeader,
     resourceProxies,
+    remotes,
     runtimeAssets,
   } = await prepareConfig(context);
 
@@ -110,7 +116,10 @@ async function initializeBackend(
     });
   }
 
-  configureLogging(config, context.logger);
+  let serverUrls: string[] = [];
+  configureLogging(config, context.logger, (urls) => {
+    serverUrls = urls;
+  });
   const { createRsbuild } = await import("@rsbuild/core");
   const rsbuild = await createRsbuild({
     cwd: context.root,
@@ -233,10 +242,27 @@ async function initializeBackend(
     },
   });
 
+  const summary = {
+    application: `@${context.config.app.scope}/${context.config.app.name}`,
+    mode: context.mode,
+    target: context.target,
+    base: normalized.server.base.replace(/\/+$/, "") || "/",
+    backends: context.config.backends,
+    resourceProxies: mountedProxies,
+    remotes,
+  };
   let close: (() => Promise<void>) | undefined;
 
   return {
     async build() {
+      rsbuild.logger.info(
+        formatCommandSummary({
+          ...summary,
+          command: "build",
+          details: [["Каталог сборки", context.config.output.dir]],
+        }),
+      );
+      const started = performance.now();
       const result = await withBuildDiagnostics(() => rsbuild.build());
 
       close = result.close;
@@ -247,6 +273,9 @@ async function initializeBackend(
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory: context.config.output.dir,
         settings: {
+          application: summary.application,
+          target: summary.target,
+          remotes,
           runtimeConfig:
             context.config.runtimeConfig === undefined
               ? undefined
@@ -272,11 +301,14 @@ async function initializeBackend(
             ),
           ),
           silent:
-            config.logLevel === "silent" ||
-            config.logLevel === "error" ||
-            config.logLevel === "warn",
+            rsbuild.logger.level === "silent" ||
+            rsbuild.logger.level === "error" ||
+            rsbuild.logger.level === "warn",
         },
       });
+      rsbuild.logger.success(
+        `Клиент и сервер собраны за ${((performance.now() - started) / 1000).toFixed(2)} с\nКаталог сборки: ${context.config.output.dir}`,
+      );
     },
 
     async startDev() {
@@ -317,7 +349,22 @@ async function initializeBackend(
       };
 
       validateCspHeaders(normalized.server.headers, cspHeader);
+      // Rsbuild also discovers URLs before compilation; report readiness only after listen.
       server.printUrls();
+      const details: [string, string][] = serverUrls.map((url) => [
+        "Адрес сервера",
+        formatDestination(new URL(summary.base, url).href),
+      ]);
+      details.push(["HMR", normalized.dev.hmr ? "включён" : "выключен"]);
+      if (externalPrefix) {
+        details.push([
+          "Внешний путь (ingress)",
+          `${externalPrefix}${summary.base}`,
+        ]);
+      }
+      rsbuild.logger.info(
+        formatCommandSummary({ ...summary, command: "dev", details }),
+      );
 
       return runningServer;
     },

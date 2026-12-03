@@ -47,10 +47,22 @@ pnpm --filter @micro-chef-example/host dev
 Текст сообщений Micro Chef, справка и ошибки конфигурации — на русском; метки статуса — INFO, SUCCESS, WARN, ERROR, DEBUG. Единый логгер на Consola используется CLI, Chef-плагинами, Rsbuild и инфраструктурной консолью Rspack:
 
 ```text
-INFO @admin/catalog › Сборка началась…
-SUCCESS @admin/catalog › Сборка завершена за 0.12 с
-INFO @admin/catalog › Адрес сервера: http://localhost:3000/
+INFO @admin/catalog › ◆ Micro Chef · v0.1.0
+    DEV · Сервер разработки готов
+
+    Режим:          development
+    Адрес сервера:  http://localhost:3000/
+    HMR:            включён
+
+    Прокси сервера · Backend
+    Локальный путь  Назначение                Протокол
+    /api/*          http://localhost:8080/*   HTTP/WS
 ```
+
+Сводки build/dev/preview показывают режим, адреса, маршруты backend и remote,
+политику Cookie/Authorization и прямые подключения. Preview берёт их из сборки;
+общий успех build появляется после сборки клиента и сервера. Секретные части URL
+скрываются, длинные адреса не обрезаются.
 
 Цвета включаются для интерактивного терминала. В CI, pipe и при `NO_COLOR` вывод обычный, без ANSI и анимации. Ошибки/предупреждения идут в stderr, обычные события — в stdout. `--debug` включает подробности и полную цепочку источников; обычно префикс содержит только уровень и имя приложения. Help/version выводятся без префикса.
 

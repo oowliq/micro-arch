@@ -13,7 +13,8 @@
   ],
   "dependencies": {
     "@micro-chef/core": "workspace:*",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "cli-table3": "0.6.5"
   },
   "engines": {
     "bun": ">=1.4.5"

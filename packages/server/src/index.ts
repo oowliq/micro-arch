@@ -1,5 +1,10 @@
 export type * from "./types";
 export {
+  formatCommandSummary,
+  formatDestination,
+  type CommandSummary,
+} from "./summary";
+export {
   runtimeConfigSchema,
   runtimeConfigPlaceholder,
   findRuntimeConfigSlot,
@@ -23,3 +28,4 @@ export {
   type CspHeader,
   type SecurityOptions,
 } from "./csp";
+export { formatTable } from "./table";

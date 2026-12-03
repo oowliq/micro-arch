@@ -137,7 +137,11 @@ export function createRsbuildLogger(logger: Logger) {
 }
 
 /** Keep machine diagnostics intact; replace human-facing tables and server banners. */
-export function configureLogging(config: RsbuildConfig, logger: Logger): void {
+export function configureLogging(
+  config: RsbuildConfig,
+  logger: Logger,
+  onServerUrls?: (urls: string[]) => void,
+): void {
   const nativeLogger = createRsbuildLogger(logger);
 
   config.customLogger = nativeLogger;
@@ -147,6 +151,10 @@ export function configureLogging(config: RsbuildConfig, logger: Logger): void {
     ...config.server,
 
     printUrls({ urls }) {
+      if (onServerUrls) {
+        onServerUrls(urls);
+        return;
+      }
       for (const url of urls) {
         nativeLogger.info(`Адрес сервера: ${url}`);
       }

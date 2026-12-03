@@ -403,6 +403,9 @@ importers:
       '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
+      cli-table3:
+        specifier: 0.6.5
+        version: 0.6.5
       zod:
         specifier: 4.6.7
         version: 4.6.7

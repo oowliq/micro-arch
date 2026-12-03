@@ -72,7 +72,15 @@ export interface ServerHandle {
   onError?(listener: (error: Error) => void): () => void;
 }
 
+export interface RemoteConnection {
+  readonly name: string;
+  readonly entry: string;
+}
+
 export interface ServerBuildSettings extends ServerAddress {
+  readonly application?: string;
+  readonly target?: string;
+  readonly remotes?: readonly RemoteConnection[];
   readonly runtimeConfig?: RuntimeConfigSettings;
   readonly resourceProxies?: readonly ResourceProxy[];
   readonly csp?: CspHeader;
