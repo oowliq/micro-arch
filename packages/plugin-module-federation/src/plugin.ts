@@ -48,7 +48,10 @@ export function createFederationPlugin(
         const typesDisabled = automaticTypesDisabled();
         const proxiedRemotes =
           ctx.command === "dev" || ctx.proxyRemotes
-            ? resolveProxiedRemotes(options)
+            ? resolveProxiedRemotes(
+                options,
+                ctx.command === "dev" ? "dev" : "build",
+              )
             : undefined;
 
         if (proxiedRemotes) {

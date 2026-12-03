@@ -43,6 +43,12 @@ export async function startDevelopment(
     context.logger,
     websockets.upgrade,
   );
+  const remotePublicPaths = createRemoteServerProxy(
+    resourceProxies,
+    context.logger,
+    websockets.upgrade,
+    "public",
+  );
   const proxy = createBackendHandler(
     backends,
     context.logger,
@@ -184,6 +190,11 @@ export async function startDevelopment(
 
         if (proxied !== undefined) {
           return proxied ?? undefined;
+        }
+
+        const remotePublic = await remotePublicPaths(request, server);
+        if (remotePublic !== undefined) {
+          return remotePublic ?? undefined;
         }
 
         const url = new URL(request.url);

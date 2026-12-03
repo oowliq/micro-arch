@@ -131,6 +131,20 @@ async function initializeBackend(
   });
   const normalized = rsbuild.getNormalizedConfig();
   const base = normalizeDeploymentPrefix(normalized.server.base);
+  for (const proxy of resourceProxies) {
+    const publicPath = proxy.server?.publicPath;
+    if (
+      base &&
+      publicPath &&
+      (publicPath === base ||
+        publicPath.startsWith(`${base}/`) ||
+        base.startsWith(`${publicPath}/`))
+    ) {
+      throw new ChefError(
+        `Публичный путь remote ${proxy.name} пересекается с basePath приложения; задайте разные пути`,
+      );
+    }
+  }
   const mountedProxies = resourceProxies.map((proxy) => ({
     ...proxy,
     prefix: `${base}${proxy.prefix}`,

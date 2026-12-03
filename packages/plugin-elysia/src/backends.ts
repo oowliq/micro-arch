@@ -13,7 +13,22 @@ export function createBackendHandler(
   upgrade?: BackendUpgrade,
   forwardCredentials = true,
 ) {
-  const mappings = normalizeBackends(backends).sort(
+  return createBackendTransport(
+    normalizeBackends(backends),
+    logger,
+    upgrade,
+    forwardCredentials,
+  );
+}
+
+/** Internal transport for mappings already resolved by Chef configuration or remote URLs. */
+export function createBackendTransport(
+  backends: readonly BackendProxy[],
+  logger: Logger,
+  upgrade?: BackendUpgrade,
+  forwardCredentials = true,
+) {
+  const mappings = [...backends].sort(
     (left, right) => right.from.length - left.from.length,
   );
 

@@ -43,8 +43,10 @@ export interface ProxiedRemote extends ResourceProxy {
 
 export function resolveProxiedRemotes(
   options: FederationOptions,
+  command: "dev" | "build" = "build",
 ): ProxiedRemote[] {
   const prefixes = new Set<string>();
+  const publicPaths = new Set<string>();
 
   return (options.remotes ?? []).map((remote) => {
     const { name, entry } = resolveFederationRemote(remote);
@@ -56,10 +58,11 @@ export function resolveProxiedRemotes(
     }
 
     const upstream = new URL(entry, options.devOrigin);
-    const serverProxy =
+    const serverOptions =
       typeof remote === "string" ? undefined : remote.serverProxy;
+    const serverProxyEnabled = command === "dev" || serverOptions !== undefined;
     const appPrefix = `/__chef/apps/${remotePathSegment(name)}/`;
-    const prefix = serverProxy
+    const prefix = serverProxyEnabled
       ? `${appPrefix}assets/`
       : `/__chef/remotes/${remotePathSegment(name)}/`;
 
@@ -71,6 +74,19 @@ export function resolveProxiedRemotes(
 
     prefixes.add(prefix);
 
+    let publicPath: string | undefined;
+    if (command === "dev") {
+      publicPath =
+        new URL(".", upstream).pathname.replace(/\/$/, "") ||
+        `/${remotePathSegment(name)}`;
+      if (publicPaths.has(publicPath)) {
+        throw new ChefError(
+          `Remote ${name} использует уже занятый публичный путь ${publicPath}`,
+        );
+      }
+      publicPaths.add(publicPath);
+    }
+
     const filename = upstream.pathname.slice(
       upstream.pathname.lastIndexOf("/") + 1,
     );
@@ -79,11 +95,12 @@ export function resolveProxiedRemotes(
       name,
       upstream: upstream.href,
       prefix,
-      ...(serverProxy
+      ...(serverProxyEnabled
         ? {
             server: {
               prefix: `${appPrefix}server/`,
-              credentials: serverProxy.credentials ?? false,
+              ...(publicPath ? { publicPath } : {}),
+              credentials: serverOptions?.credentials ?? command === "dev",
             },
           }
         : {}),

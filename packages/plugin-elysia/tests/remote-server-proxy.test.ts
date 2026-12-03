@@ -6,6 +6,57 @@ import { tmpdir } from "node:os";
 
 const logger = { info() {}, warn() {}, error() {} };
 
+test("public remote paths support URL characters and select the most specific mount", async () => {
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (request) => new Response(new URL(request.url).pathname),
+  });
+  try {
+    for (const path of ["/team+ui", "/@team/ui", "/%D1%82%D0%B5%D1%81%D1%82"]) {
+      const handle = createRemoteServerProxy(
+        [
+          {
+            name: "@demo/parent",
+            upstream: `${upstream.url.origin}/parent/mf-manifest.json`,
+            prefix: "/__chef/apps/parent/assets/",
+            server: {
+              prefix: "/__chef/apps/parent/server/",
+              publicPath: path,
+              credentials: true,
+            },
+          },
+          {
+            name: "@demo/child",
+            upstream: `${upstream.url.origin}${path}/nested/mf-manifest.json`,
+            prefix: "/__chef/apps/child/assets/",
+            server: {
+              prefix: "/__chef/apps/child/server/",
+              publicPath: `${path}/nested`,
+              credentials: true,
+            },
+          },
+        ],
+        logger,
+        undefined,
+        "public",
+      );
+      expect(
+        await (
+          await handle(new Request(`http://local.test${path}/api`))
+        )?.text(),
+      ).toBe("/parent/api");
+      expect(
+        await (
+          await handle(new Request(`http://local.test${path}/nested/api`))
+        )?.text(),
+      ).toBe(`${path}/nested/api`);
+    }
+  } finally {
+    upstream.stop(true);
+  }
+});
+
 test("remote API proxy forwards methods and bodies but credentials need separate consent", async () => {
   const upstream = Bun.serve({
     port: 0,

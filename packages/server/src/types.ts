@@ -14,7 +14,12 @@ export interface ResourceProxy {
   readonly name: string;
   readonly prefix: string;
   readonly upstream: string;
-  readonly server?: { readonly prefix: string; readonly credentials: boolean };
+  readonly server?: {
+    readonly prefix: string;
+    /** Additional origin-relative mount exposed only during development. */
+    readonly publicPath?: string;
+    readonly credentials: boolean;
+  };
 }
 
 export interface ServerAddress {

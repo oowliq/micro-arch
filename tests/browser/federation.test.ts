@@ -49,7 +49,7 @@ for (const mode of ["dev", "preview"] as const) {
       ).toBe("Привет из React remote");
       const remotePrefix =
         mode === "dev"
-          ? "http://127.0.0.1:3000/__chef/remotes/admin-remote/"
+          ? "http://127.0.0.1:3000/__chef/apps/admin-remote/assets/"
           : "http://127.0.0.1:3001/";
 
       expect(requests).toContain(`${remotePrefix}mf-manifest.json`);
@@ -200,8 +200,8 @@ for (const mode of ["dev", "preview"] as const) {
 
       for (const path of mode === "dev"
         ? [
-            "/admin/mfe/__chef/remotes/admin-widgets/",
-            "/admin/mfe/__chef/remotes/other-widgets/",
+            "/admin/mfe/__chef/apps/admin-widgets/assets/",
+            "/admin/mfe/__chef/apps/other-widgets/assets/",
           ]
         : ["/admin-widgets/", "/custom/widgets/"]) {
         expect(requests).toContain(`${origin}${path}mf-manifest.json`);

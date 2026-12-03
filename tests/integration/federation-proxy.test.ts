@@ -34,7 +34,7 @@ test("dev proxy survives rsbuild.configure server.setup callbacks", async () => 
           await (await fetch("http://127.0.0.1:31965/custom-setup")).text(),
         ).toBe("configured");
         const manifest = await fetch(
-          "http://127.0.0.1:31965/__chef/remotes/test-remote/mf-manifest.json",
+          "http://127.0.0.1:31965/__chef/apps/test-remote/assets/mf-manifest.json",
         );
         expect(manifest.status).toBe(200);
         expect(await manifest.json()).toMatchObject({

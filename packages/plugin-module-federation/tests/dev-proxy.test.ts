@@ -4,6 +4,72 @@ import { resolveProxiedRemotes } from "../src/remotes";
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 
+test("dev automatically proxies each remote server and exposes its public mount", () => {
+  const remotes = resolveProxiedRemotes(
+    {
+      devOrigin: "https://apps.test",
+      remotes: [
+        "@demo/layout",
+        {
+          name: "@demo/root",
+          entry: "https://other.test/mf-manifest.json",
+          serverProxy: { credentials: false },
+        },
+      ],
+    },
+    "dev",
+  );
+  expect(remotes[0].prefix).toBe("/__chef/apps/demo-layout/assets/");
+  expect(remotes[0].server).toEqual({
+    prefix: "/__chef/apps/demo-layout/server/",
+    publicPath: "/demo-layout",
+    credentials: true,
+  });
+  expect(remotes[1].server).toEqual({
+    prefix: "/__chef/apps/demo-root/server/",
+    publicPath: "/demo-root",
+    credentials: false,
+  });
+  expect(
+    resolveProxiedRemotes({
+      devOrigin: "https://apps.test",
+      remotes: ["@demo/layout"],
+    })[0].server,
+  ).toBeUndefined();
+});
+
+test("dev rejects ambiguous public mounts while allowing nested remote paths", () => {
+  expect(() =>
+    resolveProxiedRemotes(
+      {
+        remotes: [
+          {
+            name: "@demo/first",
+            entry: "https://first.test/shared/mf-manifest.json",
+          },
+          {
+            name: "@demo/second",
+            entry: "https://second.test/shared/mf-manifest.json",
+          },
+        ],
+      },
+      "dev",
+    ),
+  ).toThrow("публичный путь");
+  expect(
+    resolveProxiedRemotes(
+      {
+        devOrigin: "https://apps.test",
+        remotes: [
+          { name: "@demo/first", entry: "/parent/mf-manifest.json" },
+          { name: "@demo/second", entry: "/parent/child/mf-manifest.json" },
+        ],
+      },
+      "dev",
+    ).length,
+  ).toBe(2);
+});
+
 test("server proxy requires explicit opt-in and uses separate asset and API routes", () => {
   const [remote] = resolveProxiedRemotes({
     remotes: [

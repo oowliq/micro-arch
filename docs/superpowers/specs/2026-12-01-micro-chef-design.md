@@ -1,5 +1,9 @@
 # Micro Chef: архитектура MVP
 
+> Уточнение 2026-12-03: полный HTTP/WS proxy объявленных remotes в dev,
+> публичные пути приложений и передача credentials API по умолчанию.
+> Build сохраняет opt-in. [Приоритетный контракт](2026-12-03-full-dev-remote-proxy-design.md).
+
 > Уточнение 2026-12-03: единая адресация `appUrl`, внутренний mount basePath
 > для Elysia/static/runtime config/proxy и отдельный внешний CHEF_APP_PREFIX.
 > Приоритетный [контракт и миграция](2026-12-03-application-addressing-design.md)

@@ -1,5 +1,31 @@
 # Состояние Micro Chef
 
+## Полный dev-прокси объявленных MFE
+
+Реализован [контракт](superpowers/specs/2026-12-03-full-dev-remote-proxy-design.md):
+`chef dev` автоматически проксирует сервер каждого объявленного remote.
+Работают `appUrl` и обычные пути вроде `/demo-layout/api/events`, HTTP-методы,
+тело, query и WebSocket. Cookie/Authorization и ответный Set-Cookie передаются
+по умолчанию по согласованному dev-контракту; `serverProxy.credentials: false`
+отключает их. Build сохраняет прежний opt-in и выключенные credentials.
+
+Публичный маршрут определяется каталогом manifest; корневой entry получает
+путь из имени remote. Пользовательские handlers и явные backends имеют приоритет,
+вложенные remotes выбираются по наиболее длинному пути. Совпадающие mounts
+и пересечение с непустым basePath host отклоняются до listen.
+
+Выполнены code-simplifier, финальный craftsmanship review и diff review.
+Независимое ревью выявило несовместимость публичных URL с более строгой схемой
+пользовательских backends. Исправление отделяет внутренний transport от проверки
+конфига; регрессия подтверждена RED→GREEN. Проверены `+`, `@`, percent-encoded
+пути, выбор вложенного remote и приоритет локального обработчика.
+
+Проверено на macOS arm64 / Bun 1.4.5: `TURBO_FORCE=true pnpm check` —
+28/28 задач без кеша, format/lint/build/typecheck, 202 unit-теста,
+95 integration/compatibility, 36 Chromium-сценариев и установка 8 tarballs.
+Windows CI не запускался. Location/Cookie Path/Domain не переписываются;
+сквозной remote HMR не гарантируется.
+
 ## Runtime-конфиг без отдельного запроса
 
 Реализован [согласованный контракт](superpowers/specs/2026-12-03-embedded-runtime-config-design.md):

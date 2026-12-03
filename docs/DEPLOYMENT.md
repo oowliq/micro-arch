@@ -115,10 +115,38 @@ SSR/worker не входят в этот браузерный контракт.
 
 ## Прокси remotes
 
-Dev и `build --proxy-remotes` по умолчанию проксируют ресурсы через
+В `chef dev` каждый объявленный remote автоматически получает proxy ресурсов
+и сервера. Достаточно `remotes: ["@demo/layout"]` и `devOrigin`:
+
+```text
+POST http://localhost:3000/demo-layout/api/events
+  → POST <devOrigin>/demo-layout/api/events
+```
+
+Передаются HTTP-методы, тело, query, Cookie и Authorization; поддерживается
+WebSocket и ответный Set-Cookie. Для отдельного remote передачу credentials
+можно отключить через `serverProxy: { credentials: false }`. Chef направляет
+запрос опубликованному серверу remote, который обслуживает свои backends;
+читать его конфигурацию или повторять backends локально не нужно.
+
+Публичный маршрут — каталог manifest из entry. Если manifest в корне origin,
+публичный маршрут берётся из имени `/<scope-name>` вместо перехвата `/`.
+Явные Elysia handlers и backends имеют приоритет. Среди вложенных remote paths
+выбирается наиболее длинный; совпадающие пути разных remotes и пересечение
+с непустым basePath host отклоняются до запуска. Эти публичные маршруты
+располагаются от корня локального origin независимо от basePath host.
+Необъявленные приложения и пути автоматически не обнаруживаются.
+
+`appUrl` в remote работает автоматически: resources идут через
+`<B>/__chef/apps/<name>/assets/`, API — через `<B>/__chef/apps/<name>/server/`.
+Readonly resource transport по-прежнему не передаёт credentials. Это разделение
+не требует отдельного `serverProxy` в dev. Для прямого root-relative URL
+в приложении префикс remote указывается явно, для `appUrl` он не нужен.
+
+В `build --proxy-remotes` по умолчанию проксируются только ресурсы через
 `<B>/__chef/remotes/<name>/`: только GET/HEAD, без credentials. Через него
 приходит и JS со встроенным конфигом; `appUrl` для произвольного API выдаёт ошибку.
-Чтобы remote обращался к своему серверу через host, включите отдельный транспорт:
+Чтобы remote обращался к своему серверу через host в такой сборке, включите транспорт:
 
 ```ts
 federation: {
@@ -136,8 +164,8 @@ Assets идут через `<B>/__chef/apps/<name>/assets/`, серверные 
 Upstream ограничен каталогом manifest объявленного remote; произвольные адреса
 и выход из этого пути не разрешаются. При CDN используйте `server.publicUrl`.
 
-Cookie, Authorization, Proxy-Authorization и ответный Set-Cookie по умолчанию
-удаляются. `serverProxy: { credentials: true }` явно разрешает их передачу
+В сборке Cookie, Authorization, Proxy-Authorization и ответный Set-Cookie
+по умолчанию удаляются. `serverProxy: { credentials: true }` разрешает их передачу
 выбранному upstream. Cookie Path/Domain и Location не переписываются.
 Обычный build без `--proxy-remotes` использует прямой entry; `serverProxy`
 не включает прокси в таком build. Сквозной HMR удалённого приложения не гарантируется.
@@ -171,7 +199,8 @@ URL остаются ответственностью приложения.
 - С непустым B пользовательские Elysia-маршруты теперь находятся под B.
   Уберите повторный B из `.get`/`.post`/`.ws`; обновите прежние root API-клиенты.
   Собственный `prefix` экземпляра Elysia остаётся вложенным в B.
-- Прокси remotes тоже монтируются под B; для API через них нужен `serverProxy`.
+- Служебные proxy remotes монтируются под B. В dev API включён автоматически;
+  при `build --proxy-remotes` для него нужен `serverProxy`.
 - Уберите `@micro-chef/runtime` из `shared`, включая нативные overrides MF.
 - Для API при CDN задайте `server.publicUrl`. Для runtime-конфига CDN должен
   получать подготовленный JS от Chef и соблюдать его `no-store`.

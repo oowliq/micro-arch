@@ -1,6 +1,6 @@
 import type { Logger } from "@micro-chef/core";
 import type { ResourceProxy } from "@micro-chef/server";
-import { createBackendHandler } from "./backends";
+import { createBackendTransport } from "./backends";
 import type {
   BackendUpgrade,
   BackendWebSocketServer,
@@ -9,30 +9,35 @@ import type {
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject path characters normalized by downstream servers.
 const invalidSegmentCharacters = /[\\/\u0000-\u001f\u007f]/;
 
-/** API transport is opt-in and never shares the asset proxy's credential policy. */
+/** API transport has its own routes and credential policy, separate from assets. */
 export function createRemoteServerProxy(
   remotes: readonly ResourceProxy[] = [],
   logger: Logger,
   upgrade?: BackendUpgrade,
+  mount: "internal" | "public" = "internal",
 ) {
-  const routes = remotes.flatMap((remote) => {
-    if (!remote.server) {
-      return [];
-    }
-    const prefix = remote.server.prefix.replace(/\/$/, "");
-    const target = new URL(".", remote.upstream).href.replace(/\/$/, "");
-    return [
-      {
-        prefix,
-        forward: createBackendHandler(
-          [{ from: prefix, to: target }],
-          logger,
-          upgrade,
-          remote.server.credentials,
-        ),
-      },
-    ];
-  });
+  const routes = remotes
+    .flatMap((remote) => {
+      const path =
+        mount === "public" ? remote.server?.publicPath : remote.server?.prefix;
+      if (!remote.server || !path) {
+        return [];
+      }
+      const prefix = path.replace(/\/$/, "");
+      const target = new URL(".", remote.upstream).href.replace(/\/$/, "");
+      return [
+        {
+          prefix,
+          forward: createBackendTransport(
+            [{ from: prefix, to: target }],
+            logger,
+            upgrade,
+            remote.server.credentials,
+          ),
+        },
+      ];
+    })
+    .sort((left, right) => right.prefix.length - left.prefix.length);
 
   return async (request: Request, server?: BackendWebSocketServer | null) => {
     const pathname = new URL(request.url).pathname;

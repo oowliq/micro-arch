@@ -19,7 +19,7 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
       async function own(){ const url=appUrl('/backend-env?q=1'); const response=await fetch(url,{method:'POST',body:'${name}'}); if(!response.ok)throw new Error('API '+response.status+' '+url); return {api:await response.json(),config:getRuntimeConfig(),url}; }
     `;
     const host = await fixture(
-      `export default {app:{scope:'demo',name:'shell'},server:{host:'127.0.0.1',port:32532},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(entry)},serverProxy:{}}]}};`,
+      `export default {app:{scope:'demo',name:'shell'},server:{host:'127.0.0.1',port:32532},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(entry)}${mode === "dev" ? "" : ",serverProxy:{}"}}]}};`,
       `${source("shell")} import './style.css'; Promise.all([own(),import('@demo/layout/load').then(m=>m.load())]).then(result=>{document.body.textContent=JSON.stringify(result);document.body.dataset.ready='true';}).catch(error=>{document.body.textContent=error.message;document.body.dataset.error='true';});`,
       serverConfig,
     );

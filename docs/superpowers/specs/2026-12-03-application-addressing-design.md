@@ -1,5 +1,9 @@
 # Единая адресация приложения
 
+> Последующее уточнение: [полный dev-прокси](2026-12-03-full-dev-remote-proxy-design.md)
+> заменяет opt-in API в dev автоматическим transport для объявленных remotes.
+> Контракт build не меняется.
+
 > Последующее уточнение: runtime-конфиг теперь приходит внутри JS через
 > getRuntimeConfig; разделы ниже о JSON endpoint/loadRuntimeConfig — исторические.
 > Приоритетный [контракт](2026-12-03-embedded-runtime-config-design.md) не меняет appUrl.

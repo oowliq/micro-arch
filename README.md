@@ -201,14 +201,18 @@ Redirect отклоняется — укажите конечный URL. Для 
 Chef отключает lazy compilation в dev, чтобы динамические чанки не пытались
 запустить компиляцию на сервере host. Повторное включение этой настройки
 в `rsbuild.configure` требует собственной маршрутизации lazy compilation.
-Сквозной remote HMR/WebSocket не гарантируется; изменения remote проверяются
+Прикладные WebSocket подключённого remote проксируются. Сквозной remote HMR
+не гарантируется; изменения remote проверяются
 перезагрузкой host. Host HMR сохраняется.
 
 В dev для скачивания типов используется `typesOrigin ?? devOrigin`; абсолютный
 entry сохраняет приоритет. Build и `chef types` используют typesOrigin.
-Обычный build сохраняет исходные browser entry. Прокси обслуживает GET/HEAD только для
-явно объявленных remotes, без автоматического поиска транзитивных зависимостей
-и без передачи cookies/Authorization локального приложения на стенд.
+Обычный build сохраняет исходные browser entry. В dev объявление remote включает
+и proxy его сервера: `/admin-widgets/api/...` направляется на devOrigin вместе
+с телом запроса, Cookie и Authorization. Работает и `appUrl` внутри remote.
+Для отключения credentials у отдельного remote задайте
+`serverProxy: { credentials: false }`. Произвольные необъявленные приложения
+не проксируются. [Контракт публичных путей](docs/DEPLOYMENT.md#прокси-remotes).
 
 Чтобы сохранить эти прокси в сборке:
 
@@ -224,7 +228,7 @@ bun dist/server/index.js
 их из артефакта. Пути прокси находятся под `basePath` приложения. Без флага прокси
 не создаются. При раздаче только статики нужен внешний сервер с этими маршрутами.
 
-Для API remote через host включите `serverProxy: {}` у объекта remote.
+В `build --proxy-remotes` для API remote через host включите `serverProxy: {}`.
 Это отдельный HTTP/WebSocket-транспорт; credentials передаются только при
 `serverProxy: { credentials: true }`. `appUrl` выбирает маршрут автоматически.
 `@micro-chef/runtime` запрещён в `shared`; при CDN задайте `server.publicUrl`.

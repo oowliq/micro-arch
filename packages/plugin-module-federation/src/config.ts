@@ -7,6 +7,7 @@ export type FederationRemote =
   | {
       name: string;
       entry: string;
+      /** API proxy is automatic in dev; build --proxy-remotes requires this field. */
       serverProxy?: { readonly credentials?: boolean };
       attributes?: Readonly<Record<string, string>>;
     };

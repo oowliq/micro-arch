@@ -128,7 +128,11 @@ for (const command of ["dev", "preview"]) {
         ).toBe("rgb(12, 34, 56)");
         expect(
           requests.some((url) =>
-            url.includes(`/__chef/remotes/test-${name}/mf-manifest.json`),
+            url.includes(
+              command === "dev"
+                ? `/__chef/apps/test-${name}/assets/mf-manifest.json`
+                : `/__chef/remotes/test-${name}/mf-manifest.json`,
+            ),
           ),
         ).toBe(true);
       }

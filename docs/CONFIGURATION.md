@@ -16,9 +16,11 @@ query, fragment и credentials не допускаются. Root-relative зна
 своей компиляции и не зависит от URL сервера.
 
 Объект `federation.remotes` принимает `serverProxy: { credentials?: boolean }`.
-В dev и `build --proxy-remotes` это включает отдельный HTTP/WebSocket proxy API
-объявленного remote. Credentials по умолчанию не передаются. Без `serverProxy`
-прокси ресурсов остаётся GET/HEAD. `@micro-chef/runtime` в `shared` запрещён.
+В dev HTTP/WebSocket proxy API каждого объявленного remote включён автоматически,
+credentials передаются по умолчанию; `credentials: false` отключает их.
+В `build --proxy-remotes` это поле включает proxy API, credentials по умолчанию
+не передаются, а без поля прокси ресурсов остаётся GET/HEAD.
+`@micro-chef/runtime` в `shared` запрещён.
 Схема размещения, примеры и миграция — [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Пресеты
