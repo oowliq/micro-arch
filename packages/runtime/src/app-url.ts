@@ -70,8 +70,7 @@ export function resolveAppUrl(path: string, context: AppAddress): string {
   if (context.publicUrl === undefined) {
     if (
       !context.resource &&
-      /\/__chef\/remotes\/[^/]+\//.test(address.pathname) &&
-      path !== "/chef-runtime.json"
+      /\/__chef\/remotes\/[^/]+\//.test(address.pathname)
     ) {
       throw new Error(
         "Для API remote включите serverProxy или задайте server.publicUrl",

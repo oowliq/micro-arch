@@ -19,7 +19,6 @@ export function createElysiaPlugin(): ChefPlugin {
       websocketPath,
       backends,
       csp,
-      runtimeConfig,
       base,
       resourceProxies,
     }) {
@@ -34,7 +33,6 @@ export function createElysiaPlugin(): ChefPlugin {
         backends,
         configuration,
         csp,
-        runtimeConfig,
         base,
         resourceProxies,
       );

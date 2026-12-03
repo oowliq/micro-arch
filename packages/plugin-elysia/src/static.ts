@@ -1,3 +1,6 @@
+import { ChefError } from "@micro-chef/core";
+import { readRuntimeConfig, serializeRuntimeConfig } from "@micro-chef/server";
+import { embedRuntimeConfig } from "./runtime-config";
 import { transformDeploymentHtml } from "./deployment";
 import { realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
@@ -14,6 +17,65 @@ export async function createAssetHandler(
   const files = new Set(metadata.files);
   const base = metadata.base.replace(/\/+$/, "");
   const prefix = `${base}/`;
+
+  async function readAsset(name: string) {
+    const path = resolve(root, name);
+    let canonical: string;
+
+    try {
+      canonical = await realpath(path);
+    } catch {
+      return undefined;
+    }
+
+    const within = relative(root, canonical);
+
+    if (
+      isAbsolute(within) ||
+      within === ".." ||
+      within.startsWith(`..${sep}`)
+    ) {
+      return undefined;
+    }
+
+    const file = Bun.file(canonical);
+
+    if (!(await file.exists())) {
+      return undefined;
+    }
+
+    return file;
+  }
+
+  const prepared = new Map<string, Blob>();
+
+  if (metadata.runtimeConfig) {
+    const serialized = serializeRuntimeConfig(
+      readRuntimeConfig(metadata.runtimeConfig.variables),
+    );
+
+    if (metadata.runtimeConfig.assets.length === 0) {
+      throw new ChefError(
+        "В сборке отсутствуют JS assets runtime-конфигурации",
+      );
+    }
+
+    for (const name of metadata.runtimeConfig.assets) {
+      const file = files.has(name) ? await readAsset(name) : undefined;
+      if (!file) {
+        throw new ChefError(
+          "Не найден JS asset runtime-конфигурации внутри каталога сборки",
+        );
+      }
+
+      prepared.set(
+        name,
+        new Blob([embedRuntimeConfig(await file.text(), serialized)], {
+          type: "text/javascript; charset=utf-8",
+        }),
+      );
+    }
+  }
 
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -91,28 +153,9 @@ export async function createAssetHandler(
       return missing();
     }
 
-    const path = resolve(root, name);
-    let canonical: string;
-
-    try {
-      canonical = await realpath(path);
-    } catch {
-      return missing();
-    }
-
-    const within = relative(root, canonical);
-
-    if (
-      isAbsolute(within) ||
-      within === ".." ||
-      within.startsWith(`..${sep}`)
-    ) {
-      return missing();
-    }
-
-    const file = Bun.file(canonical);
-
-    if (!(await file.exists())) {
+    const preparedAsset = prepared.get(name);
+    const file = preparedAsset ?? (await readAsset(name));
+    if (!file) {
       return missing();
     }
 
@@ -124,6 +167,18 @@ export async function createAssetHandler(
           ? "no-cache"
           : "public, max-age=0, must-revalidate",
       );
+    }
+
+    if (preparedAsset) {
+      headers.set("Cache-Control", "no-store");
+      for (const header of [
+        "ETag",
+        "Last-Modified",
+        "Content-Length",
+        "Content-Encoding",
+      ]) {
+        headers.delete(header);
+      }
     }
 
     const response = new Response(request.method === "HEAD" ? null : file, {

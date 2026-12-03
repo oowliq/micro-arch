@@ -11,7 +11,7 @@ const response = await fetch(appUrl("/backend-env"));
 ```
 
 В `chef.server.config.ts` маршрут объявляется как `/backend-env`.
-`loadRuntimeConfig()` использует тот же resolver для `/chef-runtime.json`.
+`getRuntimeConfig()` читает настройки из JS собственной компиляции без запросов.
 Импортированные assets и чанки сохраняют стандартный `assetPrefix: "auto"`.
 Добавлять название приложения в каждый fetch или публиковать `PUBLIC_APP_PATH`
 не требуется. `@micro-chef/runtime` нельзя добавлять в `federation.shared`:
@@ -21,11 +21,11 @@ const response = await fetch(appUrl("/backend-env"));
 
 Публичный mount состоит из `D + A + B`:
 
-| Настройка                    | Назначение                                                      | Когда задаётся               |
-| ---------------------------- | --------------------------------------------------------------- | ---------------------------- |
-| `CHEF_DEPLOYMENT_PREFIX` (D) | Общий префикс feature-стенда, например `/feature-42`            | При запуске сервера          |
-| `CHEF_APP_PREFIX` (A)        | Внешний префикс конкретного приложения, снимаемый ingress       | При запуске сервера          |
-| `basePath` (B)               | Внутренний mount: static, Elysia, runtime config и remote proxy | При сборке, либо запуске dev |
+| Настройка                    | Назначение                                                | Когда задаётся               |
+| ---------------------------- | --------------------------------------------------------- | ---------------------------- |
+| `CHEF_DEPLOYMENT_PREFIX` (D) | Общий префикс feature-стенда, например `/feature-42`      | При запуске сервера          |
+| `CHEF_APP_PREFIX` (A)        | Внешний префикс конкретного приложения, снимаемый ingress | При запуске сервера          |
+| `basePath` (B)               | Внутренний mount: static, Elysia и remote proxy           | При сборке, либо запуске dev |
 
 Все три по умолчанию пустые. Для env `/` также означает корень; завершающий
 слеш удаляется, вложенные префиксы поддерживаются. Значения проверяются до
@@ -110,14 +110,14 @@ remote обычного стенда, и `appUrl` такого remote остан
 Chef HTML содержит `<meta name="chef-deployment-prefix" content="…">` с D.
 Контекст неизменяемый и общий для страницы; смена окружения требует новой
 страницы. `deploymentPath` без meta выдаёт ошибку. Автоматический `appUrl`
-и `loadRuntimeConfig` от собственной компиляции meta не требуют.
+и `getRuntimeConfig` от собственной компиляции meta не требуют.
 SSR/worker не входят в этот браузерный контракт.
 
 ## Прокси remotes
 
 Dev и `build --proxy-remotes` по умолчанию проксируют ресурсы через
 `<B>/__chef/remotes/<name>/`: только GET/HEAD, без credentials. Через него
-работает `loadRuntimeConfig()`, но `appUrl` для произвольного API выдаёт ошибку.
+приходит и JS со встроенным конфигом; `appUrl` для произвольного API выдаёт ошибку.
 Чтобы remote обращался к своему серверу через host, включите отдельный транспорт:
 
 ```ts
@@ -173,4 +173,5 @@ URL остаются ответственностью приложения.
   Собственный `prefix` экземпляра Elysia остаётся вложенным в B.
 - Прокси remotes тоже монтируются под B; для API через них нужен `serverProxy`.
 - Уберите `@micro-chef/runtime` из `shared`, включая нативные overrides MF.
-- Для CDN задайте `server.publicUrl` или явно передайте URL в `loadRuntimeConfig`.
+- Для API при CDN задайте `server.publicUrl`. Для runtime-конфига CDN должен
+  получать подготовленный JS от Chef и соблюдать его `no-store`.

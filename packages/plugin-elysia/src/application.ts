@@ -1,11 +1,6 @@
 import { Elysia, type AnyElysia } from "elysia";
 import { ChefError } from "@micro-chef/core";
-import {
-  normalizeServerOptions,
-  type CspHeader,
-  type RuntimeConfigSettings,
-} from "@micro-chef/server";
-import { registerRuntimeConfig } from "./runtime-config";
+import { normalizeServerOptions, type CspHeader } from "@micro-chef/server";
 import { applyCsp } from "./csp";
 import type { ServerConfig, ServerContext } from "./types";
 
@@ -13,7 +8,6 @@ export async function createApplication(
   configuration: ServerConfig | undefined,
   context: ServerContext,
   csp?: CspHeader,
-  runtimeConfig?: RuntimeConfigSettings,
   basePath = "",
 ): Promise<Elysia> {
   const initial = new Elysia();
@@ -57,10 +51,6 @@ export async function createApplication(
         app.onStop(hook.fn);
       }
       await app.modules;
-    }
-
-    if (runtimeConfig) {
-      registerRuntimeConfig(app, runtimeConfig);
     }
 
     if (csp) {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { chromium } from "playwright";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { startDevelopment } from "../../packages/plugin-elysia/src/dev";
 import { fixture, ready, start, stop } from "../integration/support";
@@ -14,10 +14,15 @@ for (const [appPrefix, nativePath] of [
     const project = await fixture(
       `export default {
     app: { scope: "demo", name: "hmr" }, basePath: "/demo", federation: false,
+    runtimeConfig: { label: "CHEF_HMR_CONFIG" },
     server: { host: "127.0.0.1", port: 32405 }, security: { csp: true },
     rsbuild: { configure(config) { config.dev = { ...config.dev, client: { port: 32406 } }; ${nativePath ? `config.plugins.push({name:'native-hmr',setup(api){api.modifyRsbuildConfig({order:'post',handler(config){config.dev.client.path='/updates';}});}});` : ""} } }
   };`,
-      'import "./style.css"; document.body.textContent = "ready";',
+      `import "./style.css"; import { getRuntimeConfig } from ${JSON.stringify(resolve("packages/runtime/dist/index.js"))};
+       import { value } from './value';
+       const config = getRuntimeConfig();
+       document.body.textContent = value + ':' + config.label;
+       import.meta.webpackHot.accept('./value', () => { if (config !== getRuntimeConfig()) throw new Error('config changed'); document.body.textContent = value + ':' + getRuntimeConfig().label; });`,
     );
     const stylesheet = join(project.root, "src/style.css");
     let process: ReturnType<typeof start> | undefined;
@@ -26,9 +31,14 @@ for (const [appPrefix, nativePath] of [
 
     try {
       await writeFile(stylesheet, "body { --version: before; }");
+      await writeFile(
+        join(project.root, "src/value.ts"),
+        'export const value = "before";',
+      );
       process = start(project.root, ["dev"], {
         CHEF_DEPLOYMENT_PREFIX: "/feature-42",
         CHEF_APP_PREFIX: appPrefix,
+        CHEF_HMR_CONFIG: "snapshot",
       });
       await ready(32405, process, "/demo/");
       gateway = await startDevelopment(
@@ -87,6 +97,18 @@ for (const [appPrefix, nativePath] of [
             .getPropertyValue("--version")
             .trim() === "after",
         null,
+        { timeout: 10000 },
+      );
+      expect(
+        await page.evaluate(() => document.documentElement.dataset.persistent),
+      ).toBe("same-document");
+      await writeFile(
+        join(project.root, "src/value.ts"),
+        'export const value = "after";',
+      );
+      await page.waitForFunction(
+        () => document.body.textContent === "after:snapshot",
+        undefined,
         { timeout: 10000 },
       );
       expect(

@@ -1,9 +1,45 @@
 # Состояние Micro Chef
 
+## Runtime-конфиг без отдельного запроса
+
+Реализован [согласованный контракт](superpowers/specs/2026-12-03-embedded-runtime-config-design.md):
+синхронный `getRuntimeConfig()` получает замороженные настройки своей компиляции.
+При импорте функции B из A используется конфиг B, включая remote без HTML
+и ленивые чанки. Старый `loadRuntimeConfig` и JSON endpoint удалены до публикации;
+миграция описана в [RUNTIME-CONFIG.md](RUNTIME-CONFIG.md).
+
+Rspack добавляет RuntimeModule и сохраняет список JS assets со слотом. Build
+не читает значения env. Preview/standalone готовят отмеченные JS в памяти при
+старте и принудительно отдают их с `no-store`; исходный dist не меняется.
+Dev использует снимок env компилятора, сохраняемый при HMR. Значения изолированы
+в runtime сборки, shared по-прежнему запрещён. Build-time SRI Rsbuild отклоняется;
+статический CDN должен получать подготовленные ответы Chef, а не сырой dist.
+
+Выполнены code-simplifier, финальный craftsmanship review и diff review.
+Независимое ревью выявило inline runtime в HTML, SRI отдельного окружения,
+пропуск нестандартных расширений JS и коллизию маркера с пользовательским
+литералом. Исправления подтверждены регрессиями RED→GREEN. Слот проверяется
+для каждого runtime, альтернативные кавычки минификатора поддерживаются.
+
+Проверено на macOS arm64 / Bun 1.4.5: `TURBO_FORCE=true pnpm check` —
+28/28 задач без кеша, format/lint/build/typecheck, 199 unit-тестов,
+92 integration/compatibility, 36 Chromium-сценариев и установка 8 tarballs.
+Проверены A → B без HTML B, ленивые чанки, пустой/отсутствующий конфиг,
+вложенные remotes через proxy/feature prefixes в dev/preview/standalone,
+HMR без смены страницы, повторный запуск с другими env, неизменность dist,
+сериализация строк, no-store и ошибки запуска до listen.
+
+Зафиксированные ограничения: в dev no-store действует на все ресурсы сборщика;
+в production — только на подготовленные JS. Source maps изменённых
+минифицированных runtime-файлов не пересчитываются, колонки после слота могут
+смещаться. Сохраняются две прежние lint info и предупреждение tsdown о TypeScript 7.0.
+Windows CI не запускался. Commit/push не выполнялись.
+
 ## Единая адресация приложения
 
 Реализован согласованный [контракт](superpowers/specs/2026-12-03-application-addressing-design.md):
-`appUrl` и default `loadRuntimeConfig` используют адрес собственной компиляции.
+`appUrl` использует адрес собственной компиляции; runtime-конфиг теперь
+встраивается в JS по описанному выше контракту.
 `CHEF_APP_PREFIX` задаёт снимаемый ingress префикс приложения, а
 `CHEF_DEPLOYMENT_PREFIX` — общий префикс окружения. `basePath` теперь монтирует
 пользовательские Elysia-маршруты, static, runtime config и proxy remotes.
@@ -33,7 +69,7 @@ CDN, credentials и WebSocket. Упаковочный consumer использу�
 Сохраняются прежние две lint info и предупреждение tsdown о TypeScript 7.0.
 Windows CI и реальный Kubernetes-кластер не проверялись. Коммит/push не выполнялись.
 
-## Публичный runtime-конфиг
+## Публичный runtime-конфиг (предыдущий JSON-контракт)
 
 Добавлены явная карта `runtimeConfig` на env запуска и JSON endpoint
 `<basePath>/chef-runtime.json`, общий для dev/preview/standalone. Клиентский

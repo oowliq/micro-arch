@@ -1,3 +1,4 @@
+import { createRuntimeConfigPlugin } from "./runtime-config";
 import { configureCsp } from "./csp";
 import { createApplicationAddressingPlugin } from "./application-addressing";
 import { configureHtmlAssets } from "./html-assets";
@@ -110,9 +111,34 @@ export async function prepareConfig(context: BuildContext) {
   config.plugins.push(
     createApplicationAddressingPlugin(context.config.server.publicUrl),
   );
+  const runtimeAssets = new Set<string>();
+  if (
+    context.config.runtimeConfig !== undefined &&
+    context.command !== "preview"
+  ) {
+    config.plugins.push(
+      createRuntimeConfigPlugin(
+        context.config.runtimeConfig,
+        context.command === "dev",
+        runtimeAssets,
+      ),
+    );
+    if (context.command === "dev") {
+      config.server = {
+        ...config.server,
+        headers: { ...config.server?.headers, "Cache-Control": "no-store" },
+      };
+    }
+  }
   const cspHeader = configureCsp(config, context);
 
-  return { config, nativeValidators, cspHeader, resourceProxies };
+  return {
+    config,
+    nativeValidators,
+    cspHeader,
+    resourceProxies,
+    runtimeAssets,
+  };
 }
 
 export async function composeConfig(

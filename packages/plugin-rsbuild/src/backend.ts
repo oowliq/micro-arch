@@ -57,6 +57,7 @@ async function initializeBackend(
     nativeValidators,
     cspHeader: initialCspHeader,
     resourceProxies,
+    runtimeAssets,
   } = await prepareConfig(context);
 
   if (context.command === "build" && context.overrides.rsdoctor === true) {
@@ -150,14 +151,6 @@ async function initializeBackend(
           origin.every((value) => typeof value === "string")
         ? origin
         : [];
-  const runtimeConfig =
-    context.config.runtimeConfig === undefined
-      ? undefined
-      : {
-          path: `${normalized.server.base.replace(/\/+$/, "")}/chef-runtime.json`,
-          variables: context.config.runtimeConfig,
-          origins,
-        };
 
   const cspHeader = configureCsp(normalized, context, initialCspHeader);
 
@@ -240,7 +233,13 @@ async function initializeBackend(
         configFile: context.configFile ?? join(context.root, "chef.config.ts"),
         outputDirectory: context.config.output.dir,
         settings: {
-          runtimeConfig,
+          runtimeConfig:
+            context.config.runtimeConfig === undefined
+              ? undefined
+              : {
+                  variables: context.config.runtimeConfig,
+                  assets: [...runtimeAssets].sort(),
+                },
           resourceProxies: mountedProxies,
           csp: cspHeader,
           options: context.config.server.options ?? {},
@@ -277,7 +276,6 @@ async function initializeBackend(
       const runningServer = await provider.startDev({
         base: normalized.server.base,
         resourceProxies: mountedProxies,
-        runtimeConfig,
         csp: cspHeader,
         root: context.root,
         server: {

@@ -1,154 +1,179 @@
 import { expect, test } from "bun:test";
-import { Elysia } from "elysia";
-import { createApplication } from "../src/application";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  runtimeConfigPlaceholder,
+  serializeRuntimeConfig,
+} from "@micro-chef/server";
+import { embedRuntimeConfig } from "../src/runtime-config";
+import { createAssetHandler } from "../src/static";
+import type { ProductionMetadata } from "../src/types";
 
-const context = {
-  command: "dev" as const,
-  mode: "development",
-  options: {},
-  logger: { info() {}, warn() {}, error() {} },
-};
-const settings = {
-  path: "/demo/chef-runtime.json",
-  variables: {
-    title: "CHEF_TEST_RUNTIME_TITLE",
-    empty: "CHEF_TEST_RUNTIME_EMPTY",
-  },
-  origins: ["https://host.example.com"],
-};
+const source = `globalThis.config = Object.freeze(JSON.parse(${runtimeConfigPlaceholder}));`;
 
-test("runtime endpoint snapshots only declared env and supports CORS, HEAD and no-store", async () => {
-  const previous = {
-    title: process.env.CHEF_TEST_RUNTIME_TITLE,
-    empty: process.env.CHEF_TEST_RUNTIME_EMPTY,
+async function assetsFixture() {
+  const directory = await mkdtemp(join(tmpdir(), "chef runtime assets "));
+  await writeFile(join(directory, "entry.js"), source);
+  await writeFile(join(directory, "lazy.js"), "export const value = 1;");
+  const metadata: ProductionMetadata = {
+    files: ["entry.js", "lazy.js"],
+    runtimeConfig: {
+      variables: { title: "CHEF_UNIT_RUNTIME_TITLE" },
+      assets: ["entry.js"],
+    },
+    base: "/demo",
+    host: "127.0.0.1",
+    port: 3000,
+    mode: "production",
+    origins: ["https://host.example.com"],
+    headers: {
+      "Cache-Control": "public, max-age=31536000, immutable",
+      ETag: "old-build",
+      "Last-Modified": "old-date",
+    },
+    silent: true,
   };
-  process.env.CHEF_TEST_RUNTIME_TITLE = "runtime value";
-  process.env.CHEF_TEST_RUNTIME_EMPTY = "";
+  return {
+    directory,
+    metadata,
+    close: () => rm(directory, { recursive: true, force: true }),
+  };
+}
+
+test("runtime serialization preserves special strings as data and rejects a missing compiler slot", () => {
+  const values = { title: `雪</script>"'\\\n\u2028\u2029$&$'$$`, empty: "" };
+  const script = embedRuntimeConfig(source, serializeRuntimeConfig(values));
+  const target: { config?: Readonly<Record<string, string>> } = {};
+  new Function("globalThis", script)(target);
+  expect(target.config).toEqual(values);
+  expect(Object.isFrozen(target.config)).toBe(true);
+  expect(script).not.toContain("</script>");
+  expect(() =>
+    embedRuntimeConfig("unrelated", serializeRuntimeConfig(values)),
+  ).toThrow("слот");
+});
+
+test("prepared JS snapshots env, overrides immutable caching and leaves the original build unchanged", async () => {
+  const fixture = await assetsFixture();
+  const previous = process.env.CHEF_UNIT_RUNTIME_TITLE;
+  process.env.CHEF_UNIT_RUNTIME_TITLE = "first";
   try {
-    const app = await createApplication(
-      undefined,
-      context,
-      undefined,
-      settings,
+    const first = await createAssetHandler(fixture.directory, fixture.metadata);
+    process.env.CHEF_UNIT_RUNTIME_TITLE = "second";
+    const second = await createAssetHandler(
+      fixture.directory,
+      fixture.metadata,
     );
-    process.env.CHEF_TEST_RUNTIME_TITLE = "changed after start";
-    const response = await app.handle(
-      new Request("http://localhost/demo/chef-runtime.json", {
-        headers: { origin: "https://host.example.com" },
-      }),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("access-control-allow-origin")).toBe(
-      "https://host.example.com",
-    );
-    expect(await response.json()).toEqual({
-      title: "runtime value",
-      empty: "",
-    });
-    const head = await app.handle(
-      new Request("http://localhost/demo/chef-runtime.json", {
-        method: "HEAD",
-      }),
-    );
-    expect(head.status).toBe(200);
-    expect(await head.text()).toBe("");
-    const options = await app.handle(
-      new Request("http://localhost/demo/chef-runtime.json", {
-        method: "OPTIONS",
-      }),
-    );
-    expect(options.status).toBe(204);
-    const post = await app.handle(
-      new Request("http://localhost/demo/chef-runtime.json", {
-        method: "POST",
-      }),
-    );
-    expect(post.status).toBe(405);
-    const outside = await app.handle(
-      new Request("http://localhost/chef-runtime.json"),
-    );
-    expect(outside.status).toBe(404);
-  } finally {
-    for (const [key, value] of [
-      ["CHEF_TEST_RUNTIME_TITLE", previous.title],
-      ["CHEF_TEST_RUNTIME_EMPTY", previous.empty],
+    for (const [serve, title] of [
+      [first, "first"],
+      [second, "second"],
     ] as const) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-  }
-});
-
-test("runtime config fails before listen on missing env and route collisions", async () => {
-  delete process.env.CHEF_TEST_RUNTIME_MISSING;
-  await expect(
-    createApplication(undefined, context, undefined, {
-      path: settings.path,
-      variables: { required: "CHEF_TEST_RUNTIME_MISSING" },
-    }),
-  ).rejects.toThrow("required");
-  for (const path of [settings.path, `${settings.path}/`]) {
-    await expect(
-      createApplication(
-        {
-          configure(app) {
-            return app.get(path, () => "collision");
+      const response = await serve(
+        new Request("https://app.test/demo/entry.js", {
+          headers: {
+            origin: "https://host.example.com",
+            "If-None-Match": "old-build",
           },
-        },
-        context,
-        undefined,
-        { path: settings.path, variables: {} },
-      ),
-    ).rejects.toThrow("chef-runtime.json");
+        }),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("etag")).toBeNull();
+      expect(response.headers.get("last-modified")).toBeNull();
+      expect(response.headers.get("access-control-allow-origin")).toBe(
+        "https://host.example.com",
+      );
+      const target: { config?: Readonly<Record<string, string>> } = {};
+      new Function("globalThis", await response.text())(target);
+      expect(target.config).toEqual({ title });
+      const head = await serve(
+        new Request("https://app.test/demo/entry.js", { method: "HEAD" }),
+      );
+      expect(head.headers.get("cache-control")).toBe("no-store");
+      expect(await head.text()).toBe("");
+      expect(
+        (await serve(new Request("https://app.test/demo/lazy.js"))).headers.get(
+          "cache-control",
+        ),
+      ).toContain("immutable");
+      expect(
+        (await serve(new Request("https://app.test/demo/chef-runtime.json")))
+          .status,
+      ).toBe(404);
+    }
+    expect(await readFile(join(fixture.directory, "entry.js"), "utf8")).toBe(
+      source,
+    );
+  } finally {
+    if (previous === undefined) {
+      delete process.env.CHEF_UNIT_RUNTIME_TITLE;
+    } else {
+      process.env.CHEF_UNIT_RUNTIME_TITLE = previous;
+    }
+    await fixture.close();
   }
 });
 
-test("runtime config remains outside the user instance prefix", async () => {
-  const app = await createApplication(
-    {
-      configure() {
-        return new Elysia({ prefix: "/api" });
-      },
-    },
-    context,
-    undefined,
-    { path: settings.path, variables: {} },
-  );
-  expect(
-    (await app.handle(new Request(`http://localhost${settings.path}`))).status,
-  ).toBe(200);
-  expect(
-    (await app.handle(new Request(`http://localhost/api${settings.path}`)))
-      .status,
-  ).toBe(404);
+test("startup rejects absent env, missing slots, missing files and escaping symlinks", async () => {
+  const fixture = await assetsFixture();
+  const outside = await mkdtemp(join(tmpdir(), "chef outside assets "));
+  try {
+    await expect(
+      createAssetHandler(fixture.directory, {
+        ...fixture.metadata,
+        runtimeConfig: {
+          assets: ["entry.js"],
+          variables: { title: "CHEF_UNIT_RUNTIME_MISSING" },
+        },
+      }),
+    ).rejects.toThrow("title");
+    const metadata = {
+      ...fixture.metadata,
+      runtimeConfig: { assets: ["entry.js"], variables: {} },
+    };
+    await writeFile(join(fixture.directory, "entry.js"), "no slot");
+    await expect(
+      createAssetHandler(fixture.directory, metadata),
+    ).rejects.toThrow("слот");
+    await rm(join(fixture.directory, "entry.js"));
+    await expect(
+      createAssetHandler(fixture.directory, metadata),
+    ).rejects.toThrow("Не найден JS");
+    await writeFile(join(outside, "entry.js"), source);
+    await symlink(
+      outside,
+      join(fixture.directory, "linked"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    await expect(
+      createAssetHandler(fixture.directory, {
+        ...metadata,
+        files: ["linked/entry.js"],
+        runtimeConfig: { variables: {}, assets: ["linked/entry.js"] },
+      }),
+    ).rejects.toThrow("Не найден JS");
+  } finally {
+    await fixture.close();
+    await rm(outside, { recursive: true, force: true });
+  }
 });
 
-test("strict Elysia routes may use a distinct trailing-slash URL", async () => {
-  const app = await createApplication(
-    {
-      configure() {
-        return new Elysia({ strictPath: true }).get(
-          `${settings.path}/`,
-          () => "separate",
-        );
-      },
-    },
-    context,
-    undefined,
-    { path: settings.path, variables: {} },
+test("runtime slot accepts alternative quoting and rejects ambiguous user literals", () => {
+  const serialized = serializeRuntimeConfig({ title: "value" });
+  const alternative = source.replace(
+    runtimeConfigPlaceholder,
+    "'__CHEF_RUNTIME_CONFIG_V1__'",
   );
-  expect(
-    await (
-      await app.handle(new Request(`http://localhost${settings.path}`))
-    ).json(),
-  ).toEqual({});
-  expect(
-    await (
-      await app.handle(new Request(`http://localhost${settings.path}/`))
-    ).text(),
-  ).toBe("separate");
+  const target: { config?: Readonly<Record<string, string>> } = {};
+  new Function("globalThis", embedRuntimeConfig(alternative, serialized))(
+    target,
+  );
+  expect(target.config).toEqual({ title: "value" });
+  expect(() =>
+    embedRuntimeConfig(
+      source + `const user = ${runtimeConfigPlaceholder};`,
+      serialized,
+    ),
+  ).toThrow("неоднозначный");
 });

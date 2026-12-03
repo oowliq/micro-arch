@@ -4,9 +4,8 @@ import { ChefError } from "@micro-chef/core";
 export type RuntimeConfigBindings = Readonly<Record<string, string>>;
 
 export interface RuntimeConfigSettings {
-  readonly path: string;
   readonly variables: RuntimeConfigBindings;
-  readonly origins?: readonly string[];
+  readonly assets: readonly string[];
 }
 
 // Zod record parsing skips __proto__; reject reserved keys on the original input.
@@ -65,4 +64,33 @@ export function readRuntimeConfig(
   }
 
   return Object.freeze(values);
+}
+
+/** A whole JS string literal, retained by the minifier inside JSON.parse. */
+export const runtimeConfigPlaceholder = '"__CHEF_RUNTIME_CONFIG_V1__"';
+
+export function serializeRuntimeConfig(
+  values: Readonly<Record<string, string>>,
+): string {
+  return JSON.stringify(JSON.stringify(values))
+    .replaceAll("<", "\\u003c")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+/** Accept minifier quote choices, but never silently overwrite an ordinary user literal. */
+export function findRuntimeConfigSlot(
+  source: string,
+): { start: number; end: number } | undefined {
+  const matches = [...source.matchAll(/(["'`])__CHEF_RUNTIME_CONFIG_V1__\1/g)];
+  if (matches.length > 1) {
+    throw new ChefError(
+      "Обнаружен неоднозначный слот runtime-конфигурации: зарезервированный маркер встречается несколько раз",
+    );
+  }
+
+  const match = matches[0];
+  return match
+    ? { start: match.index, end: match.index + match[0].length }
+    : undefined;
 }

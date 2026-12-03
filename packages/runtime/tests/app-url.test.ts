@@ -63,9 +63,10 @@ test("remote server proxy uses its separate route and readonly proxy rejects app
     assetBase: "/feature/shell/__chef/remotes/demo-layout/",
   };
   expect(() => resolveAppUrl("/api", readonly)).toThrow("serverProxy");
-  expect(resolveAppUrl("/chef-runtime.json", readonly)).toBe(
-    "https://apps.test/feature/shell/__chef/remotes/demo-layout/chef-runtime.json",
+  expect(() => resolveAppUrl("/chef-runtime.json", readonly)).toThrow(
+    "serverProxy",
   );
+
   expect(
     resolveAppUrl("/__chef/apps/profile/assets/mf-manifest.json", {
       ...context,

@@ -1,6 +1,9 @@
 export type * from "./types";
 export {
   runtimeConfigSchema,
+  runtimeConfigPlaceholder,
+  findRuntimeConfigSlot,
+  serializeRuntimeConfig,
   normalizeRuntimeConfig,
   readRuntimeConfig,
   type RuntimeConfigBindings,

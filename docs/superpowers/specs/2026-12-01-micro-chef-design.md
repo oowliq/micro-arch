@@ -5,8 +5,9 @@
 > Приоритетный [контракт и миграция](2026-12-03-application-addressing-design.md)
 > заменяет прежнюю независимость пользовательских маршрутов и proxy от basePath.
 >
-> Расширение 2026-12-03: публичный runtimeConfig через env запуска и JSON,
-> включая remotes без HTML. См. [контракт](2026-12-03-runtime-config-design.md).
+> Уточнение 2026-12-03: публичный runtimeConfig встраивается в JS при запуске,
+> включая remotes без HTML. Синхронный getRuntimeConfig заменяет JSON-контракт.
+> См. [приоритетный контракт](2026-12-03-embedded-runtime-config-design.md).
 
 > Расширение 2026-12-03: runtime-префикс стенда без пересборки, общий
 > deploymentPath для remotes без HTML и автоматическое разрешение entries.

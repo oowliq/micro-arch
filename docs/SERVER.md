@@ -42,7 +42,7 @@ export default defineServerConfig({
 `.get("/api/health", ...)` при `basePath: "/app"` доступен как `/app/api/health`.
 Это относится и к WebSocket. Собственный `prefix` возвращённого экземпляра
 Elysia становится вложенным в `basePath`; настройки сервера и lifecycle hooks
-сохраняются. Runtime config остаётся на `<basePath>/chef-runtime.json`.
+сохраняются. Runtime config встраивается в JS при запуске, отдельного endpoint нет.
 Фронт использует `appUrl("/api/health")` из `@micro-chef/runtime`.
 При strip ingress оставьте `basePath` пустым и задайте `CHEF_APP_PREFIX` при
 запуске. [Адресация, feature deploy и миграция](DEPLOYMENT.md).

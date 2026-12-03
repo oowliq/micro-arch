@@ -120,9 +120,9 @@ export default defineConfig({
 ## Runtime-конфигурация
 
 `runtimeConfig: { apiUrl: "APP_API_URL" }` явно публикует выбранные env **запуска**.
-Фронт получает их через `await loadRuntimeConfig()` из `@micro-chef/runtime`,
-в том числе в remotes без HTML. Одна сборка работает с разными ConfigMap без
-пересборки; изменение env требует rollout и новой загрузки страницы.
+Фронт читает их синхронно через `getRuntimeConfig()` из `@micro-chef/runtime`:
+настройки приходят внутри JS без отдельного запроса, в том числе в remotes без HTML.
+Одна сборка работает с разными ConfigMap без пересборки; изменение env требует rollout и новой загрузки страницы.
 [Контракт и пример Kubernetes](docs/RUNTIME-CONFIG.md).
 
 ## Feature deploy

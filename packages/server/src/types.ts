@@ -90,7 +90,6 @@ export interface ServerBuildInput {
 export interface ServerDevelopmentInput {
   readonly base?: string;
   readonly resourceProxies?: readonly ResourceProxy[];
-  readonly runtimeConfig?: RuntimeConfigSettings;
   readonly csp?: CspHeader;
   readonly root: string;
   readonly server: ServerConfiguration;

@@ -9,7 +9,7 @@ const context = {
   logger: { info() {}, warn() {}, error() {} },
 };
 
-test("basePath mounts application routes and hooks without moving the runtime endpoint twice", async () => {
+test("basePath mounts application routes and hooks", async () => {
   const app = await createApplication(
     {
       configure(app) {
@@ -23,7 +23,6 @@ test("basePath mounts application routes and hooks without moving the runtime en
     },
     context,
     undefined,
-    { path: "/app/chef-runtime.json", variables: {} },
     "/app",
   );
   const response = await app.handle(
@@ -43,7 +42,7 @@ test("basePath mounts application routes and hooks without moving the runtime en
   expect(
     (await app.handle(new Request("http://localhost/app/chef-runtime.json")))
       .status,
-  ).toBe(200);
+  ).toBe(404);
 });
 
 test("returned Elysia prefix is nested inside the application mount", async () => {
@@ -55,7 +54,6 @@ test("returned Elysia prefix is nested inside the application mount", async () =
     },
     context,
     undefined,
-    { path: "/app/chef-runtime.json", variables: {} },
     "/app",
   );
   expect(
@@ -66,7 +64,7 @@ test("returned Elysia prefix is nested inside the application mount", async () =
   expect(
     (await app.handle(new Request("http://localhost/app/chef-runtime.json")))
       .status,
-  ).toBe(200);
+  ).toBe(404);
 });
 
 test("application mount preserves server settings and start/stop hooks", async () => {
@@ -88,7 +86,6 @@ test("application mount preserves server settings and start/stop hooks", async (
       },
     },
     context,
-    undefined,
     undefined,
     "/app",
   );
@@ -123,7 +120,6 @@ test("application WebSockets retain their mount and lifecycle", async () => {
       },
     },
     context,
-    undefined,
     undefined,
     "/app",
   );

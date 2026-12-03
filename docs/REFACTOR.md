@@ -149,18 +149,19 @@ plugin дополняет root-relative entry до регистрации. Core 
 ## Публичный runtime-конфиг
 
 CLI владеет полем runtimeConfig; общая Zod-схема карты и серверные настройки
-находятся в @micro-chef/server. Rsbuild передаёт серверу карту имён и путь
-endpoint, Elysia читает env при старте. @micro-chef/runtime загружает JSON
-от publicPath своей сборки или явного URL; HTML для загрузки не нужен.
+находятся в @micro-chef/server. Rsbuild добавляет собственный
+runtime-модуль и список JS assets; Elysia читает env при старте и готовит JS
+в памяти. @micro-chef/runtime предоставляет синхронный getRuntimeConfig,
+изолированный внутри каждой компиляции; HTML и отдельный запрос не нужны.
 Core и существующая семантика PUBLIC_* не меняются. [Контракт](RUNTIME-CONFIG.md).
 
 ## Единая адресация приложения
 
 Согласованное уточнение 2026-12-03: `basePath` монтирует пользовательский Elysia
-сервер, runtime config и proxy remotes вместе с assets. `CHEF_APP_PREFIX` —
+сервер и proxy remotes вместе с assets. `CHEF_APP_PREFIX` —
 отдельный внешний префикс приложения, `CHEF_DEPLOYMENT_PREFIX` — общий префикс
-стенда; ingress снимает оба. `appUrl` и default `loadRuntimeConfig` используют
-собственный publicPath компиляции или явный `server.publicUrl` при CDN.
+стенда; ingress снимает оба. `appUrl` использует собственный publicPath компиляции или явный `server.publicUrl`
+при CDN. `getRuntimeConfig` читает настройки прямо из runtime компиляции.
 `@micro-chef/runtime` запрещён в shared. Отдельный opt-in `serverProxy` не меняет
 политику readonly proxy ресурсов; credentials требуют явного разрешения.
 Core не меняется. Старый dev middleware удалён: dev/production используют

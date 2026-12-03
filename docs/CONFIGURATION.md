@@ -11,8 +11,9 @@
 `server.publicUrl` — необязательный публичный mount сервера: абсолютный HTTP(S)
 URL или путь от корня сайта. Он нужен при CDN/неавтоматическом assetPrefix;
 query, fragment и credentials не допускаются. Root-relative значение получает
-общий feature-префикс из контекста страницы. `appUrl` и `loadRuntimeConfig`
-используют этот адрес; поле не переносит маршруты сервера.
+общий feature-префикс из контекста страницы. `appUrl` использует этот адрес;
+поле не переносит маршруты сервера. `getRuntimeConfig` читает настройки из JS
+своей компиляции и не зависит от URL сервера.
 
 Объект `federation.remotes` принимает `serverProxy: { credentials?: boolean }`.
 В dev и `build --proxy-remotes` это включает отдельный HTTP/WebSocket proxy API

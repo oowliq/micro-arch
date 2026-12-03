@@ -15,8 +15,8 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
       : "/demo-layout/mf-manifest.json";
     const source = (
       name: string,
-    ) => `import { appUrl,loadRuntimeConfig } from ${runtime};
-      async function own(){ const url=appUrl('/backend-env?q=1'); const response=await fetch(url,{method:'POST',body:'${name}'}); if(!response.ok)throw new Error('API '+response.status+' '+url); return {api:await response.json(),config:await loadRuntimeConfig(),url}; }
+    ) => `import { appUrl,getRuntimeConfig } from ${runtime};
+      async function own(){ const url=appUrl('/backend-env?q=1'); const response=await fetch(url,{method:'POST',body:'${name}'}); if(!response.ok)throw new Error('API '+response.status+' '+url); return {api:await response.json(),config:getRuntimeConfig(),url}; }
     `;
     const host = await fixture(
       `export default {app:{scope:'demo',name:'shell'},server:{host:'127.0.0.1',port:32532},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(entry)},serverProxy:{}}]}};`,
@@ -205,7 +205,7 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
 test("absolute normal remote keeps its own API inside a feature host", async () => {
   const remote = await fixture(
     `export default {app:{scope:'demo',name:'normal'},basePath:'/normal',server:{host:'127.0.0.1',port:32536},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}},rsbuild:{configure(config){config.server.cors={origin:['http://127.0.0.1:32537']};}}};`,
-    `import {appUrl,loadRuntimeConfig} from ${runtime}; export async function load(){const url=appUrl('/api');return {url,text:await (await fetch(url)).text(),config:await loadRuntimeConfig()};}`,
+    `import {appUrl,getRuntimeConfig} from ${runtime}; export async function load(){const url=appUrl('/api');return {url,text:await (await fetch(url)).text(),config:getRuntimeConfig()};}`,
     `export default {configure(app){app.get('/api',()=>new Response('normal api',{headers:{'access-control-allow-origin':'http://127.0.0.1:32537'}}));}};`,
   );
   const host = await fixture(
@@ -279,7 +279,7 @@ test("CDN and native asset prefixes require an explicit independent server URL",
       for (const explicit of [false, true]) {
         const project = await fixture(
           `export default {app:{scope:'demo',name:'cdn'},federation:false,server:{host:'127.0.0.1',port:32535,${explicit ? "publicUrl:'http://127.0.0.1:32535'" : ""}},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},rsbuild:{configure(config){${native ? `config.plugins.push({name:'native-path',setup(api){api.onBeforeCreateCompiler(({bundlerConfigs})=>{for(const cfg of bundlerConfigs){cfg.output.publicPath='https://cdn.example.test/assets/';}});}});` : `config.output.assetPrefix='https://cdn.example.test/assets/';`}}}};`,
-          `import {appUrl,loadRuntimeConfig} from ${runtime}; async function load(){const url=appUrl('/api');const text=await (await fetch(url)).text();const config=await loadRuntimeConfig();document.body.textContent=text+':'+config.name;} load().catch(error=>{document.body.textContent=error.message;}).finally(()=>{document.body.dataset.ready='true';});`,
+          `import {appUrl,getRuntimeConfig} from ${runtime}; async function load(){const url=appUrl('/api');const text=await (await fetch(url)).text();const config=getRuntimeConfig();document.body.textContent=text+':'+config.name;} load().catch(error=>{document.body.textContent=error.message;}).finally(()=>{document.body.dataset.ready='true';});`,
           `export default {configure(app){app.get('/api',()=> 'own api');}};`,
         );
         let running: ReturnType<typeof start> | undefined;
