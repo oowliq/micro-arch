@@ -107,19 +107,24 @@ test("runtime config fails before listen on missing env and route collisions", a
   }
 });
 
-test("runtime config rejects an instance prefix that would relocate the endpoint", async () => {
-  await expect(
-    createApplication(
-      {
-        configure() {
-          return new Elysia({ prefix: "/api" });
-        },
+test("runtime config remains outside the user instance prefix", async () => {
+  const app = await createApplication(
+    {
+      configure() {
+        return new Elysia({ prefix: "/api" });
       },
-      context,
-      undefined,
-      { path: settings.path, variables: {} },
-    ),
-  ).rejects.toThrow("prefix");
+    },
+    context,
+    undefined,
+    { path: settings.path, variables: {} },
+  );
+  expect(
+    (await app.handle(new Request(`http://localhost${settings.path}`))).status,
+  ).toBe(200);
+  expect(
+    (await app.handle(new Request(`http://localhost/api${settings.path}`)))
+      .status,
+  ).toBe(404);
 });
 
 test("strict Elysia routes may use a distinct trailing-slash URL", async () => {

@@ -1,7 +1,8 @@
-import { readDeploymentPrefix } from "./deployment";
+import { readAppPrefix, readDeploymentPrefix } from "./deployment";
 import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
 import { createBackendWebSocketProxy } from "./backend-websocket";
+import { createRemoteServerProxy } from "./remote-server-proxy";
 import {
   createResourceProxyHandler,
   type ProductionOverrides,
@@ -24,6 +25,7 @@ export async function startProduction(
 
   validateServerConfig(configuration);
   const deploymentPrefix = readDeploymentPrefix();
+  const appPrefix = readAppPrefix();
 
   const host = overrides.host ?? metadata.host;
   const port = overrides.port ?? metadata.port;
@@ -33,6 +35,11 @@ export async function startProduction(
   }
 
   const websockets = createBackendWebSocketProxy(logger);
+  const remoteServers = createRemoteServerProxy(
+    metadata.resourceProxies,
+    logger,
+    websockets.upgrade,
+  );
   const proxy = createBackendHandler(
     metadata.backends,
     logger,
@@ -52,16 +59,22 @@ export async function startProduction(
     },
     metadata.csp,
     metadata.runtimeConfig,
+    metadata.base,
   );
   const assets = await createAssetHandler(
     directory,
     metadata,
     deploymentPrefix,
+    appPrefix,
   );
 
   app.all(
     "*",
     async ({ request, server }) => {
+      const remote = await remoteServers(request, server);
+      if (remote !== undefined) {
+        return remote ?? undefined;
+      }
       const resource = await resources(request);
       if (resource) {
         return resource;

@@ -25,6 +25,8 @@ test("rejects prefixes that are not unambiguous deployment paths", () => {
     "/a\\b",
     "/a\n",
     "/a/<script>",
+    "/__chef/remotes/archive",
+    "/team/__chef/apps/layout/assets",
   ]) {
     expect(() => normalizeDeploymentPrefix(prefix)).toThrow();
   }

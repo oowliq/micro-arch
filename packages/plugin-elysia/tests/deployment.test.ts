@@ -5,9 +5,25 @@ import {
   transformDeploymentHtml,
 } from "../src/deployment";
 
+test("application prefix rewrites only managed assets and leaves deployment context independent", async () => {
+  const response = new Response(
+    '<meta name="chef-deployment-prefix" content=""><script data-chef-asset src="/static/app.js"></script><link data-chef-asset href="/static/app.css"><script src="/other/app.js"></script>',
+    { headers: { "content-type": "text/html" } },
+  );
+  const html = await transformDeploymentHtml(
+    response,
+    "/feature",
+    "/shell",
+  ).text();
+  expect(html).toContain('content="/feature"');
+  expect(html).toContain('src="/feature/shell/static/app.js"');
+  expect(html).toContain('href="/feature/shell/static/app.css"');
+  expect(html).toContain('src="/other/app.js"');
+});
+
 test("prepares runtime context and local assets without changing external URLs", async () => {
   const response = new Response(
-    '<html><head><meta name="chef-deployment-prefix" content=""><link rel="stylesheet" href="/demo/static/app.css?v=1"><script src="/demo/static/app.js" defer></script><script src="https://cdn.example.test/app.js"></script><link href="//cdn.example.test/app.css" rel="stylesheet"></head><body>unchanged /demo/path</body></html>',
+    '<html><head><meta name="chef-deployment-prefix" content=""><link data-chef-asset rel="stylesheet" href="/demo/static/app.css?v=1"><script data-chef-asset src="/demo/static/app.js" defer></script><script src="https://cdn.example.test/app.js"></script><link href="//cdn.example.test/app.css" rel="stylesheet"></head><body>unchanged /demo/path</body></html>',
     {
       headers: {
         "content-type": "text/html",
@@ -39,7 +55,7 @@ test("does not reinterpret JSON or JavaScript responses as HTML", async () => {
 
 test("rewrites gzip, deflate and Brotli HTML without obsolete encoding headers", async () => {
   const html =
-    '<meta name="chef-deployment-prefix" content=""><script src="/app.js"></script>';
+    '<meta name="chef-deployment-prefix" content=""><script data-chef-asset src="/app.js"></script>';
   for (const [encoding, compress] of [
     ["gzip", gzipSync],
     ["deflate", deflateSync],

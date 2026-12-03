@@ -7,6 +7,7 @@ export type FederationRemote =
   | {
       name: string;
       entry: string;
+      serverProxy?: { readonly credentials?: boolean };
       attributes?: Readonly<Record<string, string>>;
     };
 

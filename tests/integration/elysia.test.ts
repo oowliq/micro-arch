@@ -32,15 +32,19 @@ test("Elysia configure serves API alongside frontend in dev and preview", async 
       const process = start(project.root, [mode]);
 
       try {
-        await ready(31986, process, "/api/message");
+        await ready(31986, process, "/test/elysia/api/message");
         expect(
-          await (await fetch("http://127.0.0.1:31986/api/message")).text(),
+          await (
+            await fetch("http://127.0.0.1:31986/test/elysia/api/message")
+          ).text(),
         ).toBe("closure:default");
         expect(
           (await fetch("http://127.0.0.1:31986/test/elysia/")).status,
         ).toBe(200);
         expect(
-          await (await fetch("http://127.0.0.1:31986/api/missing")).text(),
+          await (
+            await fetch("http://127.0.0.1:31986/test/elysia/api/missing")
+          ).text(),
         ).toBe("API missing");
 
         if (mode === "preview") {
@@ -188,9 +192,11 @@ test("production artifact runs after relocation without project files and reads 
     };
 
     try {
-      await ready(31986, handle, "/api/message");
+      await ready(31986, handle, "/test/elysia/api/message");
       expect(
-        await (await fetch("http://127.0.0.1:31986/api/message")).text(),
+        await (
+          await fetch("http://127.0.0.1:31986/test/elysia/api/message")
+        ).text(),
       ).toBe("closure:runtime-value");
       expect((await fetch("http://127.0.0.1:31986/test/elysia/")).status).toBe(
         200,
@@ -337,9 +343,11 @@ ${config.replace("app:", "preset: {plugins:[createRsbuildPlugin()]}, plugins: [c
       ]);
 
       try {
-        await ready(31987, process, "/api/message");
+        await ready(31987, process, "/test/elysia/api/message");
         expect(
-          await (await fetch("http://127.0.0.1:31987/api/message")).text(),
+          await (
+            await fetch("http://127.0.0.1:31987/test/elysia/api/message")
+          ).text(),
         ).toBe("preset plugin:default");
       } finally {
         await stop(process);

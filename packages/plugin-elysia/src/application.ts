@@ -14,6 +14,7 @@ export async function createApplication(
   context: ServerContext,
   csp?: CspHeader,
   runtimeConfig?: RuntimeConfigSettings,
+  basePath = "",
 ): Promise<Elysia> {
   const initial = new Elysia();
   let app: AnyElysia = initial;
@@ -40,6 +41,22 @@ export async function createApplication(
       throw new ChefError(
         "chef.server.config.ts: configure не должен запускать сервер: listen управляет Micro Chef",
       );
+    }
+
+    const base = basePath.replace(/\/+$/, "");
+    if (base || app.config.prefix) {
+      const application = app;
+      app = new Elysia({ ...application.config, prefix: "" }).group(
+        base,
+        (group) => group.use(application),
+      );
+      for (const hook of application.event.start ?? []) {
+        app.onStart(hook.fn);
+      }
+      for (const hook of application.event.stop ?? []) {
+        app.onStop(hook.fn);
+      }
+      await app.modules;
     }
 
     if (runtimeConfig) {

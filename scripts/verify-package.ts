@@ -120,7 +120,7 @@ try {
   await mkdir(join(consumer, "src"));
   await writeFile(
     join(consumer, "src/index.tsx"),
-    'import { deploymentPath, loadRuntimeConfig } from "@micro-chef/runtime"; void loadRuntimeConfig().then(config => { document.documentElement.dataset.runtime = config.apiUrl; }); import { createRoot } from "react-dom/client"; document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
+    'import { appUrl, deploymentPath, loadRuntimeConfig } from "@micro-chef/runtime"; void loadRuntimeConfig().then(config => { document.documentElement.dataset.runtime = config.apiUrl; }); import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(

@@ -37,6 +37,16 @@ export default defineServerConfig({
 `configure` получает Elysia и контекст `{ command, mode, logger, options }`.
 Допускается async-функция, возврат расширенного приложения либо изменение
 переданного экземпляра без возврата. `listen`/`stop` выполняет Chef.
+
+Пользовательские маршруты монтируются под `basePath` вместе со статикой:
+`.get("/api/health", ...)` при `basePath: "/app"` доступен как `/app/api/health`.
+Это относится и к WebSocket. Собственный `prefix` возвращённого экземпляра
+Elysia становится вложенным в `basePath`; настройки сервера и lifecycle hooks
+сохраняются. Runtime config остаётся на `<basePath>/chef-runtime.json`.
+Фронт использует `appUrl("/api/health")` из `@micro-chef/runtime`.
+При strip ingress оставьте `basePath` пустым и задайте `CHEF_APP_PREFIX` при
+запуске. [Адресация, feature deploy и миграция](DEPLOYMENT.md).
+
 `server.options` — JSON-объект, который пресеты/трансформеры могут заменить;
 он глубоко заморожен в dev и production. Функции, undefined, BigInt, Date,
 NaN/Infinity, -0, Symbol, ключи `__proto__` и циклы отклоняются, чтобы снимок не менял значения молча. Значения сохраняются в серверной сборке:

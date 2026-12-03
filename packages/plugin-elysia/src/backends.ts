@@ -11,6 +11,7 @@ export function createBackendHandler(
   backends: readonly BackendProxy[] | undefined,
   logger: Logger,
   upgrade?: BackendUpgrade,
+  forwardCredentials = true,
 ) {
   const mappings = normalizeBackends(backends).sort(
     (left, right) => right.from.length - left.from.length,
@@ -39,18 +40,23 @@ export function createBackendHandler(
         : url.pathname.slice(backend.from.length);
     const target = `${backend.to}${suffix}${url.search}`;
 
+    const headers = forwardingHeaders(request.headers);
+    headers.delete("host");
+    headers.delete("content-length");
+    if (!forwardCredentials) {
+      headers.delete("cookie");
+      headers.delete("authorization");
+      headers.delete("proxy-authorization");
+    }
+
     if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
       if (!upgrade || !server || request.method !== "GET") {
         return new Response("Некорректный WebSocket-запрос", { status: 400 });
       }
 
-      return (await upgrade(request, target, server)) ?? null;
+      return (await upgrade(request, target, server, headers)) ?? null;
     }
 
-    const headers = forwardingHeaders(request.headers);
-
-    headers.delete("host");
-    headers.delete("content-length");
     const timeout = AbortSignal.timeout(30_000);
 
     try {
@@ -66,6 +72,9 @@ export function createBackendHandler(
         decompress: false,
       });
       const responseHeaders = forwardingHeaders(response.headers);
+      if (!forwardCredentials) {
+        responseHeaders.delete("set-cookie");
+      }
 
       return new Response(response.body, {
         status: response.status,

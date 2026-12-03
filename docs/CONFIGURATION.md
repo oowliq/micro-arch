@@ -1,5 +1,27 @@
 # Пресеты и преобразование конфигурации
 
+## Адреса приложения
+
+`basePath` — внутренний mount приложения для static, пользовательских Elysia
+маршрутов, runtime config и прокси remotes; по умолчанию корень. Runtime env
+`CHEF_APP_PREFIX` и `CHEF_DEPLOYMENT_PREFIX` задают снимаемые ingress внешние
+префиксы приложения и окружения соответственно. Сегмент `__chef` зарезервирован
+для внутренних маршрутов и не допускается в mount или этих env.
+
+`server.publicUrl` — необязательный публичный mount сервера: абсолютный HTTP(S)
+URL или путь от корня сайта. Он нужен при CDN/неавтоматическом assetPrefix;
+query, fragment и credentials не допускаются. Root-relative значение получает
+общий feature-префикс из контекста страницы. `appUrl` и `loadRuntimeConfig`
+используют этот адрес; поле не переносит маршруты сервера.
+
+Объект `federation.remotes` принимает `serverProxy: { credentials?: boolean }`.
+В dev и `build --proxy-remotes` это включает отдельный HTTP/WebSocket proxy API
+объявленного remote. Credentials по умолчанию не передаются. Без `serverProxy`
+прокси ресурсов остаётся GET/HEAD. `@micro-chef/runtime` в `shared` запрещён.
+Схема размещения, примеры и миграция — [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Пресеты
+
 Пресет — часть `chef.config.ts`: настройки приложения, сервера, MF,
 `plugins` и `configTransformers`. `definePreset` сохраняет типизацию объекта.
 Проект выбирает один `preset`. Пресет может наследовать одного родителя через `extends`.

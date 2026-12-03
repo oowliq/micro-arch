@@ -6,6 +6,62 @@ import { join } from "node:path";
 const root = join(tmpdir(), "chef config root");
 const ctx = { root, command: "build", mode: "production" };
 
+test("application mounts cannot occupy the reserved proxy namespace", () => {
+  for (const basePath of [
+    "/__chef/remotes/archive",
+    "/team/__chef/apps/layout/assets",
+  ]) {
+    expect(() =>
+      validateConfig({ app: { scope: "test", name: "paths" }, basePath }),
+    ).toThrow("basePath");
+  }
+  for (const entry of [
+    "/__chef/remotes/archive/mf-manifest.json",
+    "https://apps.test/team/%5f%5fchef/apps/layout/assets/mf-manifest.json",
+  ]) {
+    expect(() =>
+      validateConfig({
+        app: { scope: "test", name: "paths" },
+        federation: { remotes: [{ name: "@test/layout", entry }] },
+      }),
+    ).toThrow("federation.remotes");
+  }
+});
+
+test("server public URL and remote API proxy are explicit validated configuration", () => {
+  const app = { scope: "test", name: "paths" };
+  for (const publicUrl of [
+    "/",
+    "/demo/app",
+    "https://api.example.test/demo/",
+  ]) {
+    expect(
+      resolveChefConfig({ app, server: { publicUrl } }, {}, ctx).server
+        .publicUrl,
+    ).toBe(publicUrl);
+  }
+  const remote = {
+    name: "@test/layout",
+    entry: "/test-layout/mf-manifest.json",
+    serverProxy: { credentials: true },
+  };
+  expect(
+    resolveChefConfig({ app, federation: { remotes: [remote] } }, {}, ctx)
+      .federation,
+  ).toMatchObject({ remotes: [remote] });
+  for (const publicUrl of [
+    "//private-sentinel",
+    "https://user:private-sentinel@api.test/",
+    "/app/../private-sentinel",
+    "https://api.test/app?private-sentinel",
+    "https://api.test/%2e%2e/private-sentinel",
+  ]) {
+    expect(() => validateConfig({ app, server: { publicUrl } })).toThrow(
+      "server.publicUrl",
+    );
+  }
+});
+
 test("typesOrigin accepts only HTTP origins without leaking invalid values", () => {
   const app = { scope: "test", name: "types" };
   const config = resolveChefConfig(

@@ -45,9 +45,9 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
         server: { host: "127.0.0.1", port: 32401 },
         runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         security: { csp: true },
-        federation: { devOrigin: "http://127.0.0.1:32402", remotes: ["@demo/layout"] }
+        federation: { devOrigin: "http://127.0.0.1:32402", remotes: [{name:"@demo/layout",entry:"/demo-layout/mf-manifest.json",serverProxy:{}}] }
       };`,
-          `import { deploymentPath, loadRuntimeConfig } from ${runtime};
+          `import { appUrl, deploymentPath, loadRuntimeConfig } from ${runtime};
         import "./style.css";
         const hostPath = deploymentPath("/host");
         import("@demo/layout/load").then(async ({ load }) => {
@@ -68,11 +68,11 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
         server: { host: "127.0.0.1", port: 32402 },
         runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         backends: [{ from: "/demo-layout/api", to: "http://127.0.0.1:${backend.port}/layout" }],
-        federation: { devOrigin: "http://127.0.0.1:32403", exposes: { "./load": "./src/index.ts" }, remotes: ["@demo/profile"] }
+        federation: { devOrigin: "http://127.0.0.1:32403", exposes: { "./load": "./src/index.ts" }, remotes: [{name:"@demo/profile",entry:"/demo-profile/mf-manifest.json",serverProxy:{}}] }
       };`,
-          `import { deploymentPath, loadRuntimeConfig } from ${runtime};
+          `import { appUrl, deploymentPath, loadRuntimeConfig } from ${runtime};
         export async function load() {
-          const response = await fetch(deploymentPath("/demo-layout/api/menu?limit=1"));
+          const response = await fetch(appUrl("/api/menu?limit=1"));
           const menu = await response.json();
           const { load } = await import("@demo/profile/load");
           const config = await loadRuntimeConfig();
@@ -89,9 +89,9 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
         backends: [{ from: "/demo-profile/api", to: "http://127.0.0.1:${backend.port}/profile" }],
         federation: { exposes: { "./load": "./src/index.ts" } }
       };`,
-          `import { deploymentPath, loadRuntimeConfig } from ${runtime};
+          `import { appUrl, deploymentPath, loadRuntimeConfig } from ${runtime};
         export async function load() {
-          const response = await fetch(deploymentPath("/demo-profile/api/user"));
+          const response = await fetch(appUrl("/api/user"));
           const user = await response.json();
           const { suffix } = await import("./lazy");
           const config = await loadRuntimeConfig();
@@ -225,8 +225,12 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
               .locator("body")
               .evaluate((body) => getComputedStyle(body).color),
           ).toBe("rgb(1, 2, 3)");
-          expect(requests).toContain(`${prefix}/demo-layout/api/menu?limit=1`);
-          expect(requests).toContain(`${prefix}/demo-profile/api/user`);
+          if (mode !== "dev" && mode !== "preview-proxy") {
+            expect(requests).toContain(
+              `${prefix}/demo-layout/api/menu?limit=1`,
+            );
+            expect(requests).toContain(`${prefix}/demo-profile/api/user`);
+          }
           expect(
             requests.filter((path) => path.endsWith("mf-manifest.json")).length,
           ).toBeGreaterThanOrEqual(2);

@@ -72,7 +72,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
     'import("@test/remote/value");',
   );
   const resource =
-    "http://127.0.0.1:31964/__chef/remotes/test-remote/chunk.js?v=2";
+    "http://127.0.0.1:31964/app/__chef/remotes/test-remote/chunk.js?v=2";
   const verify = async () => {
     const response = await fetch(resource);
     expect(response.status).toBe(200);
@@ -168,7 +168,7 @@ test("ordinary build keeps original entries and proxy build requires an upstream
       expect(
         (
           await fetch(
-            "http://127.0.0.1:31964/__chef/remotes/test-remote/chunk.js",
+            "http://127.0.0.1:31964/app/__chef/remotes/test-remote/chunk.js",
           )
         ).status,
       ).toBe(404);

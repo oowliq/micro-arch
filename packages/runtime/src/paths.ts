@@ -10,6 +10,12 @@ export function normalizeDeploymentPrefix(prefix: string): string {
     return "";
   }
 
+  if (normalized.split("/").includes("__chef")) {
+    throw new Error(
+      "Сегмент __chef зарезервирован для внутренних маршрутов Micro Chef",
+    );
+  }
+
   if (
     !/^(?:\/[A-Za-z0-9_.-]+)+$/.test(normalized) ||
     normalized.split("/").some((segment) => segment === "." || segment === "..")

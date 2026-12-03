@@ -1,5 +1,38 @@
 # Состояние Micro Chef
 
+## Единая адресация приложения
+
+Реализован согласованный [контракт](superpowers/specs/2026-12-03-application-addressing-design.md):
+`appUrl` и default `loadRuntimeConfig` используют адрес собственной компиляции.
+`CHEF_APP_PREFIX` задаёт снимаемый ingress префикс приложения, а
+`CHEF_DEPLOYMENT_PREFIX` — общий префикс окружения. `basePath` теперь монтирует
+пользовательские Elysia-маршруты, static, runtime config и proxy remotes.
+Миграция strip/preserve ingress описана в [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Переносимая сборка использует auto publicPath; переписываются только собственные
+HTML assets. При CDN/неавтоматическом publicPath нужен `server.publicUrl`.
+Shared runtime отклоняется, включая нативный MF override. `serverProxy` включает
+отдельный API/WS транспорт объявленного remote; credentials требуют явного
+opt-in, readonly resource proxy сохраняет прежнюю политику. Старый dev middleware
+удалён, его проверки транспорта перенесены на общий handler.
+
+Выполнены code-simplifier и финальный craftsmanship review. Независимое ревью
+выявило scheme-like сегмент API, потерю serve/websocket/start/stop Elysia при
+mount, поздний HMR override и неоднозначность служебных путей. Добавлены
+воспроизводящие регрессии; все четыре замечания исправлены с RED→GREEN.
+Сегмент `__chef` зарезервирован в mount/env/remote entries; нативный server.base
+тоже проверяется. Отложенных замечаний итогового ревью нет.
+
+Проверено на macOS arm64 / Bun 1.4.5: `TURBO_FORCE=true pnpm check` —
+28/28 задач без кеша, format/lint/build/typecheck, 201 unit-тест,
+87 integration/compatibility, 35 Chromium-сценариев и установка 8 tarballs.
+Сценарии включают root/strip/preserve, два feature-префикса одной сборки,
+dev/preview/standalone, вложенные remotes без HTML, отдельный normal remote
+в feature host, API/runtime config/CSS/chunks, HMR с поздним native override,
+CDN, credentials и WebSocket. Упаковочный consumer использует публичный appUrl.
+Сохраняются прежние две lint info и предупреждение tsdown о TypeScript 7.0.
+Windows CI и реальный Kubernetes-кластер не проверялись. Коммит/push не выполнялись.
+
 ## Публичный runtime-конфиг
 
 Добавлены явная карта `runtimeConfig` на env запуска и JSON endpoint
@@ -15,8 +48,9 @@ CORS/CSP, кеширование успешных запросов и повто
 meta-тега. Выполнены code-simplifier, финальный craftsmanship и diff review.
 Независимое ревью выявило конфликт endpoint с завершающим слешем при loose
 routing Elysia; исправление подтверждено RED→GREEN с сохранением strictPath.
-Prefix всего экземпляра Elysia при runtimeConfig явно отклоняется, чтобы
-не смещать служебный URL; для API используется app.group, для приложения basePath.
+Изначально prefix всего экземпляра Elysia отклонялся; единая адресация выше
+заменила это ограничение: пользовательский prefix вложен в basePath,
+служебный endpoint остаётся непосредственно под basePath.
 
 Полный `TURBO_FORCE=true pnpm check` прошёл на macOS arm64 / Bun 1.4.5:
 28/28 задач без кеша, format/lint/build/typecheck, 186 unit-тестов,

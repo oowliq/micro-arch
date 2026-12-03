@@ -12,7 +12,7 @@ import {
   configureInfrastructureLogging,
 } from "./logging";
 import { ChefError } from "@micro-chef/core";
-import type { BuildContext, NativeValidator } from "./config";
+import type { BuildContext, NativeValidator, RsbuildConfig } from "./config";
 import { prepareConfig } from "./compose-config";
 import { validateOutputDirectory, validateOutputRoot } from "./output";
 import { createRsdoctorPlugin } from "./rsdoctor";
@@ -70,19 +70,43 @@ async function initializeBackend(
     context.command === "dev"
       ? normalizeDeploymentPrefix(process.env.CHEF_DEPLOYMENT_PREFIX ?? "")
       : "";
+  const appPrefix =
+    context.command === "dev"
+      ? normalizeDeploymentPrefix(process.env.CHEF_APP_PREFIX ?? "")
+      : "";
+  const externalPrefix = `${deploymentPrefix}${appPrefix}`;
+  let websocketPath = "/rsbuild-hmr";
 
   if (context.command === "dev") {
     config.dev = {
       ...config.dev,
       client: {
         ...config.dev?.client,
-        path: prefixDeploymentPath(
-          deploymentPrefix,
-          config.dev?.client?.path ?? "/rsbuild-hmr",
-        ),
+        path:
+          config.dev?.client?.path ??
+          `${(config.server?.base ?? "").replace(/\/+$/, "")}/rsbuild-hmr`,
       },
     };
     config.server = { ...config.server, middlewareMode: true };
+    config.plugins ??= [];
+    config.plugins.push({
+      name: "chef:hmr-address",
+      setup(api) {
+        api.modifyRsbuildConfig({
+          order: "post",
+          handler(finalConfig: RsbuildConfig) {
+            websocketPath = finalConfig.dev?.client?.path ?? "/rsbuild-hmr";
+            finalConfig.dev = {
+              ...finalConfig.dev,
+              client: {
+                ...finalConfig.dev?.client,
+                path: prefixDeploymentPath(externalPrefix, websocketPath),
+              },
+            };
+          },
+        });
+      },
+    });
   }
 
   configureLogging(config, context.logger);
@@ -105,6 +129,14 @@ async function initializeBackend(
           : "build",
   });
   const normalized = rsbuild.getNormalizedConfig();
+  const base = normalizeDeploymentPrefix(normalized.server.base);
+  const mountedProxies = resourceProxies.map((proxy) => ({
+    ...proxy,
+    prefix: `${base}${proxy.prefix}`,
+    server: proxy.server
+      ? { ...proxy.server, prefix: `${base}${proxy.server.prefix}` }
+      : undefined,
+  }));
   const origin =
     normalized.server.cors === true
       ? "*"
@@ -209,7 +241,7 @@ async function initializeBackend(
         outputDirectory: context.config.output.dir,
         settings: {
           runtimeConfig,
-          resourceProxies,
+          resourceProxies: mountedProxies,
           csp: cspHeader,
           options: context.config.server.options ?? {},
           backends: context.config.backends ?? [],
@@ -243,6 +275,8 @@ async function initializeBackend(
       validateCspHeaders(normalized.server.headers, cspHeader);
 
       const runningServer = await provider.startDev({
+        base: normalized.server.base,
+        resourceProxies: mountedProxies,
         runtimeConfig,
         csp: cspHeader,
         root: context.root,
@@ -258,9 +292,7 @@ async function initializeBackend(
           options: context.config.server.options ?? {},
         },
         bridge: server,
-        websocketPath: (normalized.dev.client.path ?? "/rsbuild-hmr").slice(
-          deploymentPrefix.length,
-        ),
+        websocketPath,
         backends: context.config.backends,
       });
 

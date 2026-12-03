@@ -76,7 +76,9 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
           expect(input.csp?.value).toContain(
             "style-src 'self' 'unsafe-inline'",
           );
-          expect(input.csp?.value).toContain("ws://127.0.0.1:4321/rsbuild-hmr");
+          expect(input.csp?.value).toContain(
+            "ws://127.0.0.1:4321/app/rsbuild-hmr",
+          );
           expect(input.backends).toEqual([
             { from: "/api", to: "http://backend.invalid" },
           ]);

@@ -9,12 +9,6 @@ export function registerRuntimeConfig(
   app: AnyElysia,
   settings: RuntimeConfigSettings,
 ): void {
-  if (app.config.prefix) {
-    throw new ChefError(
-      "runtimeConfig не поддерживает prefix экземпляра Elysia: используйте app.group для API и basePath для приложения",
-    );
-  }
-
   const conflict = app.routes.some((route) => {
     const path = app.config.strictPath
       ? route.path

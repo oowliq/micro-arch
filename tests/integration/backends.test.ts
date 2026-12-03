@@ -46,14 +46,16 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
   const project = await fixture(
     `export default async () => ({
     app:{scope:'test',name:'backends'},basePath:'/frontend',federation:false,
-    backends:[{from:'/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1'}],
+    backends:[{from:'/frontend/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1'}],
     server:{host:'127.0.0.1',port:31992}
   });`,
     undefined,
     `export default {configure(app){return app.get('/api/local',()=> 'local route');}};`,
   );
   const verify = async (prefix: string) => {
-    const socket = new WebSocket("ws://127.0.0.1:31992/api/events?q=a%2Fb");
+    const socket = new WebSocket(
+      "ws://127.0.0.1:31992/frontend/api/events?q=a%2Fb",
+    );
     try {
       const greeting = await new Promise<MessageEvent>((resolve, reject) => {
         socket.onmessage = resolve;
@@ -73,11 +75,14 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
       socket.close();
     }
 
-    const response = await fetch("http://127.0.0.1:31992/api/users?q=a%2Fb", {
-      method: "POST",
-      body: "raw payload",
-      headers: { "content-type": "application/json" },
-    });
+    const response = await fetch(
+      "http://127.0.0.1:31992/frontend/api/users?q=a%2Fb",
+      {
+        method: "POST",
+        body: "raw payload",
+        headers: { "content-type": "application/json" },
+      },
+    );
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -86,13 +91,13 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
       method: "POST",
       body: "raw payload",
     });
-    expect(await (await fetch("http://127.0.0.1:31992/api/local")).text()).toBe(
-      "local route",
-    );
+    expect(
+      await (await fetch("http://127.0.0.1:31992/frontend/api/local")).text(),
+    ).toBe("local route");
     expect((await fetch("http://127.0.0.1:31992/frontend")).status).toBe(200);
     expect(
       (
-        await fetch("http://127.0.0.1:31992/apiary", {
+        await fetch("http://127.0.0.1:31992/frontend/apiary", {
           headers: { accept: "application/json" },
         })
       ).status,
@@ -110,11 +115,14 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
       const handle = start(project.root, [command]);
 
       try {
-        await ready(31992, handle, "/api/local");
+        await ready(31992, handle, "/frontend/api/local");
         await verify("/v1");
-        const missing = await fetch("http://127.0.0.1:31992/api/missing", {
-          headers: { accept: "text/html" },
-        });
+        const missing = await fetch(
+          "http://127.0.0.1:31992/frontend/api/missing",
+          {
+            headers: { accept: "text/html" },
+          },
+        );
 
         expect(missing.status).toBe(404);
         expect(await missing.text()).toBe("API missing");
@@ -159,7 +167,7 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
     };
 
     try {
-      await ready(31992, handle, "/api/local");
+      await ready(31992, handle, "/frontend/api/local");
       await verify("/v1");
     } finally {
       await stop(handle);

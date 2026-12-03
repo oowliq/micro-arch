@@ -8,6 +8,7 @@ export async function createAssetHandler(
   directory: string,
   metadata: ProductionMetadata,
   deploymentPrefix = "",
+  appPrefix = "",
 ) {
   const root = await realpath(directory);
   const files = new Set(metadata.files);
@@ -19,7 +20,10 @@ export async function createAssetHandler(
     const missing = () => new Response("Не найдено", { status: 404 });
 
     if (url.pathname === "/" && base !== "") {
-      return Response.redirect(new URL(`${deploymentPrefix}${base}`, url), 302);
+      return Response.redirect(
+        new URL(`${deploymentPrefix}${appPrefix}${base}`, url),
+        302,
+      );
     }
 
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
@@ -126,6 +130,6 @@ export async function createAssetHandler(
       headers,
     });
 
-    return transformDeploymentHtml(response, deploymentPrefix);
+    return transformDeploymentHtml(response, deploymentPrefix, appPrefix);
   };
 }

@@ -1,10 +1,25 @@
 import { expect, test } from "bun:test";
-import { createServer } from "node:http";
-import { once } from "node:events";
+import { createResourceProxyHandler } from "@micro-chef/server";
 import { resolveProxiedRemotes } from "../src/remotes";
-import { createFederationProxy } from "../src/dev-proxy";
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
+
+test("server proxy requires explicit opt-in and uses separate asset and API routes", () => {
+  const [remote] = resolveProxiedRemotes({
+    remotes: [
+      {
+        name: "@test/layout",
+        entry: "https://apps.test/layout/mf-manifest.json",
+        serverProxy: {},
+      },
+    ],
+  });
+  expect(remote.prefix).toBe("/__chef/apps/test-layout/assets/");
+  expect(remote.server).toEqual({
+    prefix: "/__chef/apps/test-layout/server/",
+    credentials: false,
+  });
+});
 
 test("development remotes reject names that produce the same proxy path", () => {
   expect(() =>
@@ -138,25 +153,22 @@ test("proxy serves configured remote resources without restricting manifest publ
     ],
   });
   const errors: string[] = [];
-  const proxy = createFederationProxy(remotes, {
+  const proxy = createResourceProxyHandler(remotes, {
     ...logger,
     error(message) {
       errors.push(message);
     },
   });
-  const server = createServer((request, response) => {
-    proxy(request, response, () => {
-      response.statusCode = 404;
-      response.end("unmatched");
-    });
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      return (
+        (await proxy(request)) ?? new Response("unmatched", { status: 404 })
+      );
+    },
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    throw new Error("Missing address");
-  }
-  const host = `http://127.0.0.1:${address.port}`;
+  const host = `http://127.0.0.1:${server.port}`;
   const prefix = "/__chef/remotes/test-remote/";
   try {
     expect((await fetch(host + remotes[0].entry)).status).toBe(200);
@@ -233,7 +245,6 @@ test("proxy serves configured remote resources without restricting manifest publ
     expect((await fetch(host + remotes[0].entry)).status).toBe(502);
   } finally {
     upstream.stop(true);
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    server.stop(true);
   }
 });

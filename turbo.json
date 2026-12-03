@@ -19,6 +19,7 @@
       "passThroughEnv": [
         "PUBLIC_*",
         "CHEF_TYPES_DISABLED",
+        "CHEF_APP_PREFIX",
         "CHEF_DEPLOYMENT_PREFIX"
       ]
     },

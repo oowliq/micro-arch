@@ -1,5 +1,13 @@
 import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
-import { readDeploymentPrefix, transformDeploymentHtml } from "./deployment";
+import {
+  readAppPrefix,
+  readDeploymentPrefix,
+  transformDeploymentHtml,
+} from "./deployment";
+import {
+  createResourceProxyHandler,
+  type ResourceProxy,
+} from "@micro-chef/server";
 import { createServer } from "node:http";
 import type {
   DevelopmentBridge,
@@ -10,6 +18,7 @@ import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
 import { createBackendWebSocketProxy } from "./backend-websocket";
+import { createRemoteServerProxy } from "./remote-server-proxy";
 import type {
   BackendProxy,
   ServerConfiguration,
@@ -26,9 +35,19 @@ export async function startDevelopment(
   configuration?: ServerConfig,
   csp?: CspHeader,
   runtimeConfig?: RuntimeConfigSettings,
+  basePath = "",
+  resourceProxies: readonly ResourceProxy[] = [],
 ) {
   const deploymentPrefix = readDeploymentPrefix();
+  const appPrefix = readAppPrefix();
+  const externalPrefix = `${deploymentPrefix}${appPrefix}`;
+  const resources = createResourceProxyHandler(resourceProxies, context.logger);
   const websockets = createBackendWebSocketProxy(context.logger);
+  const remoteServers = createRemoteServerProxy(
+    resourceProxies,
+    context.logger,
+    websockets.upgrade,
+  );
   const proxy = createBackendHandler(
     backends,
     context.logger,
@@ -39,6 +58,7 @@ export async function startDevelopment(
     context,
     csp,
     runtimeConfig,
+    basePath,
   );
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
@@ -108,7 +128,7 @@ export async function startDevelopment(
       open(ws) {
         const url = new URL(ws.data.request.url);
         const upstream = new WebSocket(
-          `ws://127.0.0.1:${address.port}${deploymentPrefix}${url.pathname}${url.search}`,
+          `ws://127.0.0.1:${address.port}${externalPrefix}${url.pathname}${url.search}`,
         );
         const connection = { socket: upstream, queue: [] as string[] };
 
@@ -163,6 +183,14 @@ export async function startDevelopment(
     app.all(
       "*",
       async ({ request, server }) => {
+        const remote = await remoteServers(request, server);
+        if (remote !== undefined) {
+          return remote ?? undefined;
+        }
+        const resource = await resources(request);
+        if (resource) {
+          return resource;
+        }
         const proxied = await proxy(request, server);
 
         if (proxied !== undefined) {
@@ -180,7 +208,7 @@ export async function startDevelopment(
 
         // Only Rsbuild responses reach this bridge; backend and user redirects retain their contract.
         if (
-          deploymentPrefix &&
+          externalPrefix &&
           response.status >= 300 &&
           response.status < 400 &&
           location?.startsWith("/") &&
@@ -188,7 +216,7 @@ export async function startDevelopment(
         ) {
           headers.set(
             "Location",
-            prefixDeploymentPath(deploymentPrefix, location),
+            prefixDeploymentPath(externalPrefix, location),
           );
         }
 
@@ -198,7 +226,7 @@ export async function startDevelopment(
           headers,
         });
 
-        return transformDeploymentHtml(forwarded, deploymentPrefix);
+        return transformDeploymentHtml(forwarded, deploymentPrefix, appPrefix);
       },
       { parse: "none" },
     );

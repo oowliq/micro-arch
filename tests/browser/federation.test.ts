@@ -146,15 +146,13 @@ for (const mode of ["dev", "preview"] as const) {
 
         async fetch(request) {
           const url = new URL(request.url);
-          const port =
-            url.pathname.startsWith("/admin/mfe/") ||
-            url.pathname.startsWith("/__chef/remotes/")
-              ? 31991
-              : url.pathname.startsWith("/admin-widgets/")
-                ? 31992
-                : url.pathname.startsWith("/custom/widgets/")
-                  ? 31993
-                  : undefined;
+          const port = url.pathname.startsWith("/admin/mfe/")
+            ? 31991
+            : url.pathname.startsWith("/admin-widgets/")
+              ? 31992
+              : url.pathname.startsWith("/custom/widgets/")
+                ? 31993
+                : undefined;
 
           if (!port) {
             return new Response("Not found", { status: 404 });
@@ -201,7 +199,10 @@ for (const mode of ["dev", "preview"] as const) {
       );
 
       for (const path of mode === "dev"
-        ? ["/__chef/remotes/admin-widgets/", "/__chef/remotes/other-widgets/"]
+        ? [
+            "/admin/mfe/__chef/remotes/admin-widgets/",
+            "/admin/mfe/__chef/remotes/other-widgets/",
+          ]
         : ["/admin-widgets/", "/custom/widgets/"]) {
         expect(requests).toContain(`${origin}${path}mf-manifest.json`);
         expect(

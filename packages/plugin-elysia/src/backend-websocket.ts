@@ -18,6 +18,7 @@ export type BackendUpgrade = (
   request: Request,
   target: string,
   server: BackendWebSocketServer,
+  headers?: Headers,
 ) => Promise<Response | undefined>;
 
 const bufferLimit = 1024 * 1024;
@@ -34,7 +35,12 @@ export function createBackendWebSocketProxy(logger: Logger) {
   const connections = new Set<() => void>();
   let closed = false;
 
-  const upgrade: BackendUpgrade = async (request, target, server) => {
+  const upgrade: BackendUpgrade = async (
+    request,
+    target,
+    server,
+    requestHeaders,
+  ) => {
     if (closed || request.signal.aborted) {
       return new Response("Backend недоступен", { status: 502 });
     }
@@ -50,7 +56,7 @@ export function createBackendWebSocketProxy(logger: Logger) {
         url.protocol = "wss:";
       }
 
-      const headers = forwardingHeaders(request.headers);
+      const headers = forwardingHeaders(requestHeaders ?? request.headers);
       const protocols = (request.headers.get("sec-websocket-protocol") ?? "")
         .split(",")
         .map((protocol) => protocol.trim())

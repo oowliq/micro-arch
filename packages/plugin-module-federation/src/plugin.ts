@@ -10,6 +10,7 @@ import {
   resolveProxiedRemotes,
 } from "./remotes";
 import type { FederationOptions } from "./config";
+import { assertRuntimeNotShared } from "./shared";
 
 export function createFederationPlugin(
   configuration:
@@ -41,6 +42,7 @@ export function createFederationPlugin(
 
       api.extensions.contribute(rsbuildConfigPoint, async (config, ctx) => {
         const options = resolveOptions(ctx.config);
+        assertRuntimeNotShared(options.shared);
         const { automaticTypesDisabled, consumeRemoteTypes } =
           await import("./types");
         const typesDisabled = automaticTypesDisabled();
@@ -49,9 +51,9 @@ export function createFederationPlugin(
             ? resolveProxiedRemotes(options)
             : undefined;
 
-        if (ctx.proxyRemotes) {
-          for (const { name, prefix, upstream } of proxiedRemotes ?? []) {
-            ctx.addResourceProxy({ name, prefix, upstream });
+        if (proxiedRemotes) {
+          for (const { name, prefix, upstream, server } of proxiedRemotes) {
+            ctx.addResourceProxy({ name, prefix, upstream, server });
           }
         }
 
@@ -107,6 +109,22 @@ export function createFederationPlugin(
                 "Нативный плагин удалил, продублировал или переименовал управляемую федерацию",
               );
             }
+            for (const nativePlugin of federation) {
+              if (
+                nativePlugin &&
+                typeof nativePlugin === "object" &&
+                "_options" in nativePlugin
+              ) {
+                const settings = nativePlugin._options;
+                if (
+                  settings &&
+                  typeof settings === "object" &&
+                  "shared" in settings
+                ) {
+                  assertRuntimeNotShared(settings.shared);
+                }
+              }
+            }
           }
         });
 
@@ -136,40 +154,6 @@ export function createFederationPlugin(
         };
 
         const plugins = [...(config.plugins ?? []), plugin, typeConsumer];
-
-        if (ctx.command === "dev" && proxiedRemotes?.length) {
-          const { createFederationProxy } = await import("./dev-proxy");
-          const proxyPlugin: typeof plugin = {
-            name: "chef:federation-dev-proxy",
-            setup(api) {
-              // Compose after rsbuild.configure so user setup cannot replace the proxy.
-              api.modifyRsbuildConfig({
-                order: "post",
-                handler(config) {
-                  const previousSetup = config.server?.setup ?? [];
-                  const setup = Array.isArray(previousSetup)
-                    ? previousSetup
-                    : [previousSetup];
-
-                  config.server = {
-                    ...config.server,
-                    setup: [
-                      ({ server }) => {
-                        server.middlewares.use(
-                          createFederationProxy(proxiedRemotes, ctx.logger),
-                        );
-                      },
-                      ...setup,
-                    ],
-                  };
-                },
-              });
-            },
-          };
-
-          ctx.protectPlugin(proxyPlugin);
-          plugins.push(proxyPlugin);
-        }
 
         return {
           ...config,

@@ -1,5 +1,10 @@
 # Micro Chef: архитектура MVP
 
+> Уточнение 2026-12-03: единая адресация `appUrl`, внутренний mount basePath
+> для Elysia/static/runtime config/proxy и отдельный внешний CHEF_APP_PREFIX.
+> Приоритетный [контракт и миграция](2026-12-03-application-addressing-design.md)
+> заменяет прежнюю независимость пользовательских маршрутов и proxy от basePath.
+>
 > Расширение 2026-12-03: публичный runtimeConfig через env запуска и JSON,
 > включая remotes без HTML. См. [контракт](2026-12-03-runtime-config-design.md).
 

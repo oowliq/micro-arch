@@ -14,6 +14,7 @@ export interface ResourceProxy {
   readonly name: string;
   readonly prefix: string;
   readonly upstream: string;
+  readonly server?: { readonly prefix: string; readonly credentials: boolean };
 }
 
 export interface ServerAddress {
@@ -31,6 +32,7 @@ export type ServerValue =
 export type ServerOptionsData = Readonly<Record<string, ServerValue>>;
 
 export interface ServerOptions {
+  readonly publicUrl?: string;
   readonly host?: string;
   readonly port?: number;
   readonly options?: ServerOptionsData;
@@ -86,6 +88,8 @@ export interface ServerBuildInput {
 }
 
 export interface ServerDevelopmentInput {
+  readonly base?: string;
+  readonly resourceProxies?: readonly ResourceProxy[];
   readonly runtimeConfig?: RuntimeConfigSettings;
   readonly csp?: CspHeader;
   readonly root: string;

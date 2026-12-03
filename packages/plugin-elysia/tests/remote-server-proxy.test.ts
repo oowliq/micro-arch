@@ -1,0 +1,165 @@
+import { expect, test } from "bun:test";
+import { createRemoteServerProxy } from "../src/remote-server-proxy";
+import { startProduction } from "../src/production";
+import { WebSocketClient } from "../src/websocket-client";
+import { tmpdir } from "node:os";
+
+const logger = { info() {}, warn() {}, error() {} };
+
+test("remote API proxy forwards methods and bodies but credentials need separate consent", async () => {
+  const upstream = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      return Response.json(
+        {
+          method: request.method,
+          path: new URL(request.url).pathname,
+          query: new URL(request.url).search,
+          body: await request.text(),
+          cookie: request.headers.get("cookie"),
+          authorization: request.headers.get("authorization"),
+        },
+        { headers: { "set-cookie": "session=upstream" } },
+      );
+    },
+  });
+  try {
+    for (const credentials of [false, true]) {
+      const handle = createRemoteServerProxy(
+        [
+          {
+            name: "@demo/layout",
+            prefix: "/__chef/apps/layout/assets/",
+            upstream: new URL("/layout/mf-manifest.json", upstream.url).href,
+            server: { prefix: "/__chef/apps/layout/server/", credentials },
+          },
+        ],
+        logger,
+      );
+      const response = await handle(
+        new Request("http://localhost/__chef/apps/layout/server/api?q=1", {
+          method: "POST",
+          body: "payload",
+          headers: { cookie: "session=host", authorization: "Bearer host" },
+        }),
+      );
+      expect(response?.status).toBe(200);
+      expect(await response?.json()).toEqual({
+        method: "POST",
+        path: "/layout/api",
+        query: "?q=1",
+        body: "payload",
+        cookie: credentials ? "session=host" : null,
+        authorization: credentials ? "Bearer host" : null,
+      });
+      expect(response?.headers.get("set-cookie")).toBe(
+        credentials ? "session=upstream" : null,
+      );
+      expect(
+        await handle(new Request("http://localhost/unrelated")),
+      ).toBeUndefined();
+      expect(
+        (
+          await handle(
+            new Request(
+              "http://localhost/__chef/apps/layout/server/%2f..%2fprivate",
+            ),
+          )
+        )?.status,
+      ).toBe(400);
+    }
+    const disabled = createRemoteServerProxy(
+      [
+        {
+          name: "@demo/layout",
+          prefix: "/__chef/remotes/layout/",
+          upstream: upstream.url.href,
+        },
+      ],
+      logger,
+    );
+    expect(
+      await disabled(new Request("http://localhost/__chef/remotes/layout/api")),
+    ).toBeUndefined();
+  } finally {
+    upstream.stop(true);
+  }
+});
+
+test("remote WebSocket proxy preserves upgrade while filtering upstream credentials", async () => {
+  const upstream = Bun.serve<{ cookie: string | null }>({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, server) {
+      if (
+        server.upgrade(request, {
+          data: { cookie: request.headers.get("cookie") },
+        })
+      ) {
+        return;
+      }
+      return new Response("upgrade required", { status: 400 });
+    },
+    websocket: {
+      open(socket) {
+        socket.send(socket.data.cookie ?? "anonymous");
+      },
+      message(socket, message) {
+        socket.send(message);
+      },
+    },
+  });
+  try {
+    for (const credentials of [false, true]) {
+      const server = await startProduction(
+        { configure() {} },
+        {
+          base: "/",
+          host: "127.0.0.1",
+          port: 32534,
+          mode: "production",
+          origins: [],
+          headers: {},
+          silent: true,
+          files: [],
+          resourceProxies: [
+            {
+              name: "@demo/layout",
+              prefix: "/__chef/apps/layout/assets/",
+              upstream: new URL("/mf-manifest.json", upstream.url).href,
+              server: { prefix: "/__chef/apps/layout/server/", credentials },
+            },
+          ],
+        },
+        tmpdir(),
+      );
+      const socket = new WebSocketClient(
+        "ws://127.0.0.1:32534/__chef/apps/layout/server/events",
+        { headers: { cookie: "session=host" } },
+      );
+      try {
+        const reply = await new Promise<string>((resolve, reject) => {
+          const timeout = setTimeout(
+            () => reject(new Error("WebSocket timeout")),
+            3000,
+          );
+          socket.onmessage = (event) => {
+            clearTimeout(timeout);
+            resolve(String(event.data));
+          };
+          socket.onerror = () => {
+            clearTimeout(timeout);
+            reject(new Error("WebSocket failed"));
+          };
+        });
+        expect(reply).toBe(credentials ? "session=host" : "anonymous");
+      } finally {
+        socket.close();
+        await server.close();
+      }
+    }
+  } finally {
+    upstream.stop(true);
+  }
+});

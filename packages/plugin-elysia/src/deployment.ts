@@ -6,19 +6,28 @@ import {
 import { ChefError } from "@micro-chef/core";
 
 export function readDeploymentPrefix(): string {
+  return readPrefix("CHEF_DEPLOYMENT_PREFIX");
+}
+
+export function readAppPrefix(): string {
+  return readPrefix("CHEF_APP_PREFIX");
+}
+
+function readPrefix(name: string): string {
   try {
-    return normalizeDeploymentPrefix(process.env.CHEF_DEPLOYMENT_PREFIX ?? "");
+    return normalizeDeploymentPrefix(process.env[name] ?? "");
   } catch {
-    throw new ChefError("CHEF_DEPLOYMENT_PREFIX: некорректный префикс стенда");
+    throw new ChefError(`${name}: некорректный префикс стенда или приложения`);
   }
 }
 
 export function transformDeploymentHtml(
   response: Response,
   prefix: string,
+  appPrefix = "",
 ): Response {
   if (
-    !prefix ||
+    (!prefix && !appPrefix) ||
     response.headers
       .get("content-type")
       ?.split(";", 1)[0]
@@ -62,13 +71,16 @@ export function transformDeploymentHtml(
         element.setAttribute("content", prefix);
       },
     })
-    .on("script[src], link[href]", {
+    .on("script[data-chef-asset][src], link[data-chef-asset][href]", {
       element(element) {
         const attribute = element.tagName === "script" ? "src" : "href";
         const path = element.getAttribute(attribute);
 
         if (path?.startsWith("/") && !path.startsWith("//")) {
-          element.setAttribute(attribute, prefixDeploymentPath(prefix, path));
+          element.setAttribute(
+            attribute,
+            prefixDeploymentPath(`${prefix}${appPrefix}`, path),
+          );
         }
       },
     })

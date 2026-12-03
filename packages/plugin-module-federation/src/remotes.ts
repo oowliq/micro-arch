@@ -56,7 +56,12 @@ export function resolveProxiedRemotes(
     }
 
     const upstream = new URL(entry, options.devOrigin);
-    const prefix = `/__chef/remotes/${remotePathSegment(name)}/`;
+    const serverProxy =
+      typeof remote === "string" ? undefined : remote.serverProxy;
+    const appPrefix = `/__chef/apps/${remotePathSegment(name)}/`;
+    const prefix = serverProxy
+      ? `${appPrefix}assets/`
+      : `/__chef/remotes/${remotePathSegment(name)}/`;
 
     if (prefixes.has(prefix)) {
       throw new ChefError(
@@ -74,6 +79,14 @@ export function resolveProxiedRemotes(
       name,
       upstream: upstream.href,
       prefix,
+      ...(serverProxy
+        ? {
+            server: {
+              prefix: `${appPrefix}server/`,
+              credentials: serverProxy.credentials ?? false,
+            },
+          }
+        : {}),
       entry: `${prefix}${filename}${upstream.search}`,
     };
   });

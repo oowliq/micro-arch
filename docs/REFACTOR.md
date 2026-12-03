@@ -153,3 +153,16 @@ CLI владеет полем runtimeConfig; общая Zod-схема карт�
 endpoint, Elysia читает env при старте. @micro-chef/runtime загружает JSON
 от publicPath своей сборки или явного URL; HTML для загрузки не нужен.
 Core и существующая семантика PUBLIC_* не меняются. [Контракт](RUNTIME-CONFIG.md).
+
+## Единая адресация приложения
+
+Согласованное уточнение 2026-12-03: `basePath` монтирует пользовательский Elysia
+сервер, runtime config и proxy remotes вместе с assets. `CHEF_APP_PREFIX` —
+отдельный внешний префикс приложения, `CHEF_DEPLOYMENT_PREFIX` — общий префикс
+стенда; ingress снимает оба. `appUrl` и default `loadRuntimeConfig` используют
+собственный publicPath компиляции или явный `server.publicUrl` при CDN.
+`@micro-chef/runtime` запрещён в shared. Отдельный opt-in `serverProxy` не меняет
+политику readonly proxy ресурсов; credentials требуют явного разрешения.
+Core не меняется. Старый dev middleware удалён: dev/production используют
+общий provider и транспорт. Сегмент `__chef` зарезервирован для proxy.
+Это намеренная миграция до публикации; [контракт и переход](DEPLOYMENT.md).

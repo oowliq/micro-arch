@@ -1,29 +1,17 @@
-// Rspack substitutes this identifier with the publicPath of this compilation.
-declare const __webpack_public_path__: string;
+import { appUrl } from "./app-url";
 
 export type RuntimeConfig = Readonly<Record<string, string>>;
 
 const configurations = new Map<string, Promise<RuntimeConfig>>();
 
 function configUrl(input?: string | URL): string {
-  if (
-    input === undefined &&
-    (typeof __webpack_public_path__ === "undefined" || !__webpack_public_path__)
-  ) {
-    throw new Error(
-      "Не удалось определить URL runtime-конфигурации; передайте URL явно",
-    );
+  if (input === undefined) {
+    return appUrl("/chef-runtime.json");
   }
 
   try {
     const pageUrl = globalThis.location?.href;
-    const url =
-      input === undefined
-        ? new URL(
-            "chef-runtime.json",
-            new URL(__webpack_public_path__, pageUrl),
-          )
-        : new URL(input, pageUrl);
+    const url = new URL(input, pageUrl);
 
     if (
       !["http:", "https:"].includes(url.protocol) ||

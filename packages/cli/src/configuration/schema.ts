@@ -10,6 +10,9 @@ import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
 import type { ChefConfigTransformer } from "./types";
 
 const attributesSchema = z.record(z.string(), z.string());
+const serverProxySchema = z.strictObject({
+  credentials: z.boolean().optional(),
+});
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, {
   error: "Значение не должно быть пустым или состоять из пробелов",
@@ -81,7 +84,8 @@ const remoteEntrySchema = nonEmptyString.refine(
         url.username ||
         url.password ||
         url.hash ||
-        !url.pathname.endsWith(".json")
+        !url.pathname.endsWith(".json") ||
+        decodeURIComponent(url.pathname).split("/").includes("__chef")
       ) {
         return false;
       }
@@ -97,7 +101,7 @@ const remoteEntrySchema = nonEmptyString.refine(
   },
   {
     error:
-      "Укажите путь от / или абсолютный HTTP(S) URL manifest с расширением .json, без учётных данных и фрагмента",
+      "Укажите путь от / или абсолютный HTTP(S) URL manifest с расширением .json, без учётных данных и фрагмента; сегмент __chef зарезервирован",
   },
 );
 const remotesSchema = z
@@ -107,6 +111,7 @@ const remotesSchema = z
       z.strictObject({
         name: remoteNameSchema,
         entry: remoteEntrySchema,
+        serverProxy: serverProxySchema.optional(),
         attributes: attributesSchema.optional(),
       }),
     ]),
@@ -190,10 +195,44 @@ const basePathSchema = z
   .transform((value) => value.replace(/\/+$/, ""))
   .default("");
 
+const publicUrlSchema = nonEmptyString.refine(
+  (value) => {
+    if (/[\\\s]/.test(value) || value.startsWith("//")) {
+      return false;
+    }
+    try {
+      const url = new URL(value, "https://chef.invalid");
+      const path = value.startsWith("/")
+        ? value
+        : value.replace(/^https?:\/\/[^/]+/, "") || "/";
+      return (
+        (value.startsWith("/") || /^https?:\/\//.test(value)) &&
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash &&
+        basePathSchema.safeParse(path).success
+      );
+    } catch {
+      return false;
+    }
+  },
+  {
+    error:
+      "Укажите путь от / или HTTP(S) URL сервера без учётных данных, query, fragment и переходов ..",
+  },
+);
+
 export const chefConfigSchema = z.strictObject({
   runtimeConfig: runtimeConfigSchema.optional(),
   security: z.strictObject({ csp: cspSchema.optional() }).prefault({}),
-  basePath: basePathSchema,
+  basePath: basePathSchema.refine(
+    (value) => !value.split("/").includes("__chef"),
+    {
+      error:
+        "Сегмент __chef зарезервирован для внутренних маршрутов Micro Chef",
+    },
+  ),
   backends: backendsSchema,
   app: z.strictObject({
     scope: identitySegmentSchema,
@@ -205,6 +244,7 @@ export const chefConfigSchema = z.strictObject({
     .strictObject({
       port: z.number().int().min(1).max(65535).default(3000),
       host: nonEmptyString.default("localhost"),
+      publicUrl: publicUrlSchema.optional(),
       options: serverOptionsSchema.optional(),
     })
     .prefault({}),
@@ -249,6 +289,7 @@ export const chefConfigValuesSchema = z.strictObject({
     .strictObject({
       port: z.number().optional(),
       host: z.string().optional(),
+      publicUrl: z.string().optional(),
       options: serverOptionsSchema.optional(),
     })
     .optional(),
@@ -273,6 +314,7 @@ export const chefConfigValuesSchema = z.strictObject({
               z.strictObject({
                 name: z.string(),
                 entry: z.string(),
+                serverProxy: serverProxySchema.optional(),
                 attributes: attributesSchema.optional(),
               }),
             ]),

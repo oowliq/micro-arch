@@ -71,7 +71,7 @@ test("CSP build snapshot survives preview config changes and standalone relocati
       await ready(31953, standalone, "/app");
       const response = await fetch("http://127.0.0.1:31953/app");
       expect(response.headers.get("content-security-policy")).toBe(policy);
-      const custom = await fetch("http://127.0.0.1:31953/custom");
+      const custom = await fetch("http://127.0.0.1:31953/app/custom");
       expect(await custom.text()).toBe("<h1>Custom</h1>");
       expect(custom.headers.get("content-security-policy")).toBe(policy);
     } finally {
@@ -196,7 +196,7 @@ for (const command of ["dev", "preview"] as const) {
       };`,
         undefined,
         `export default { configure(app) { return app
-        .onRequest(({request}) => { if(new URL(request.url).pathname === '/early') return new Response('early', {status:401}); })
+        .onRequest(({request}) => { if(new URL(request.url).pathname === '/app/early') return new Response('early', {status:401}); })
         .onError(({error}) => { if(error.message === 'custom') return new Response('<h1>Failure</h1>', {status:503,headers:{'content-type':'text/html'}}); })
         .get('/custom', () => new Response('<h1>Custom</h1>', {headers:{'content-type':'text/html'}}))
         .get('/literal', '<h1>Literal</h1>')
@@ -212,17 +212,17 @@ for (const command of ["dev", "preview"] as const) {
           expect(build.code, build.err).toBe(0);
         }
         server = start(project.root, [command]);
-        await ready(31956, server, "/custom");
+        await ready(31956, server, "/app/custom");
         const name = reportOnly
           ? "content-security-policy-report-only"
           : "content-security-policy";
         for (const [path, status] of [
-          ["/custom", 200],
-          ["/literal", 200],
-          ["/json", 200],
-          ["/early", 401],
-          ["/error", 503],
-          ["/redirect", 302],
+          ["/app/custom", 200],
+          ["/app/literal", 200],
+          ["/app/json", 200],
+          ["/app/early", 401],
+          ["/app/error", 503],
+          ["/app/redirect", 302],
           ["/missing.txt", 404],
           ["/proxy", 201],
         ] as const) {

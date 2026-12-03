@@ -99,7 +99,7 @@ export default defineConfig({
 ```
 
 - `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
-- `remotes: ["@admin/widgets"]` в production подключает `/admin-widgets/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Это соглашение для размещения нескольких приложений под префиксами; remote должен явно задать `basePath: "/admin-widgets"`. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/widgets/mount")`.
+- `remotes: ["@admin/widgets"]` в production подключает `/admin-widgets/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Remote должен быть доступен под `/admin-widgets`: через `basePath` при preserve ingress или `CHEF_APP_PREFIX` при strip ingress. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/widgets/mount")`.
 - `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/demo/shell"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
 - `dev.assetPrefix` и `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin-widgets/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote; `chef build --proxy-remotes` включает такой же прокси в сервере сборки. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; внутреннее имя контейнера MF кодируется в JS-совместимый идентификатор без коллизий.
@@ -130,9 +130,12 @@ export default defineConfig({
 Одна сборка может работать под разными префиксами стенда без пересборки.
 При запуске задайте `CHEF_DEPLOYMENT_PREFIX`, например `/feature-42`.
 Стандартный Chef автоматически учитывает его в HTML и root-relative remotes.
-Для ручных запросов из host и remotes без HTML используйте
-`deploymentPath("/demo-layout/api/menu")` из `@micro-chef/runtime`.
-Внешний роутер снимает префикс стенда перед передачей запроса Chef.
+Для собственного API из host и remotes без HTML используйте
+`appUrl("/api/menu")` из `@micro-chef/runtime`. При strip ingress задайте
+`CHEF_APP_PREFIX=/demo-layout` при запуске и оставьте `basePath` пустым;
+при preserve ingress задайте `basePath: "/demo-layout"` без APP_PREFIX.
+`basePath` монтирует и пользовательские маршруты Elysia.
+Внешний роутер снимает оба внешних префикса перед передачей запроса Chef.
 [Контракт, примеры и ограничения](docs/DEPLOYMENT.md).
 
 ## Команды
@@ -218,8 +221,14 @@ bun dist/server/index.js
 
 Флаг использует те же `federation.devOrigin` и абсолютные entry, что и dev.
 Маршруты и upstream-адреса фиксируются при build; preview и standalone берут
-их из артефакта. `basePath` приложения не меняет пути прокси. Без флага прокси
+их из артефакта. Пути прокси находятся под `basePath` приложения. Без флага прокси
 не создаются. При раздаче только статики нужен внешний сервер с этими маршрутами.
+
+Для API remote через host включите `serverProxy: {}` у объекта remote.
+Это отдельный HTTP/WebSocket-транспорт; credentials передаются только при
+`serverProxy: { credentials: true }`. `appUrl` выбирает маршрут автоматически.
+`@micro-chef/runtime` запрещён в `shared`; при CDN задайте `server.publicUrl`.
+Подробности и миграция — [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Типы микрофронтов
 

@@ -54,14 +54,15 @@ export async function mount(container: HTMLElement) {
 копии runtime до перезагрузки страницы. После ошибки следующий вызов пробует снова.
 HTTP-ошибки, некорректный JSON и значения не строкового типа отклоняются.
 
-Стандартный Chef вычисляет адрес `<asset base>/chef-runtime.json` от publicPath
+Стандартный Chef вычисляет адрес через `appUrl("/chef-runtime.json")` от publicPath
 собственной JS-сборки. При `assetPrefix: "auto"` сохраняются origin remote,
-basePath и префикс прокси/стенда. Для автоматического адреса не добавляйте
-`@micro-chef/runtime` в `federation.shared`: каждой сборке нужен свой publicPath.
+basePath и префикс прокси/стенда. `@micro-chef/runtime` в `federation.shared`
+отклоняется, включая нативный override: каждой сборке нужен свой publicPath.
 Это не меняет общий контекст `deploymentPath` между отдельными копиями пакета.
 
-Если assets находятся на CDN, который не обслуживает этот JSON, используйте
-явный URL. Он нужен также при общем singleton runtime или вне Rspack:
+При CDN или другом неавтоматическом assetPrefix задайте `server.publicUrl`
+с адресом сервера приложения. Без него автоматический resolver выдаёт ошибку
+до запроса. Для отдельного JSON или вне Rspack можно передать явный URL:
 
 ```ts
 const config = await loadRuntimeConfig(
@@ -81,14 +82,14 @@ remote на другом origin указывайте абсолютный адр
 
 Dev, preview и standalone регистрируют `<basePath>/chef-runtime.json`.
 В production путь берётся из настроек сборки. Внешний роутер снимает deployment
-prefix так же, как для остальных ресурсов. Endpoint поддерживает GET, HEAD,
+и application prefixes так же, как для остальных ресурсов. Endpoint поддерживает GET, HEAD,
 OPTIONS; остальные методы получают 405. Ответы содержат `Cache-Control: no-store`,
 подчиняются общей CSP и разрешённым CORS origins. Одноимённый пользовательский
 маршрут — ошибка запуска. Имя `chef-runtime.json` зарезервировано при включённой
 функции; не используйте его для файлов public. При стандартном loose routing
-учитывается и конфликт пути с завершающим слешем. `prefix` всего экземпляра
-Elysia при включённом runtimeConfig отклоняется: он переносит служебный endpoint.
-Для группы пользовательских API используйте `app.group`, для приложения — basePath.
+учитывается и конфликт пути с завершающим слешем. `prefix` экземпляра Elysia
+влияет только на пользовательские маршруты внутри basePath и не переносит
+служебный endpoint. [Единая адресация и proxy remotes](DEPLOYMENT.md).
 
 Снимок env создаётся один раз при старте сервера. Для новых значений нужны
 перезапуск сервера и повторная загрузка страницы, пересборка не требуется.

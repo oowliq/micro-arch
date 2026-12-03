@@ -1,119 +1,176 @@
-# Feature deploy без пересборки
+# Адрес приложения и feature deploy
 
-Один build можно обслуживать в корне сайта и под префиксом окружения.
-Например, `/feature-42/demo-layout` и `/feature-42/demo-profile` используют
-те же JS/CSS/manifest, что `/demo-layout` и `/demo-profile` обычного стенда.
+Фронт обращается к собственному серверу одинаково локально, за ingress и в
+feature-окружении. Remote использует адрес своей сборки, даже внутри другого
+host, на вложенной странице и без собственного HTML:
 
-## Настройка окружения
+```ts
+import { appUrl } from "@micro-chef/runtime";
 
-В окружении **запуска** `chef dev`, `chef preview` или standalone задайте:
+const response = await fetch(appUrl("/backend-env"));
+```
+
+В `chef.server.config.ts` маршрут объявляется как `/backend-env`.
+`loadRuntimeConfig()` использует тот же resolver для `/chef-runtime.json`.
+Импортированные assets и чанки сохраняют стандартный `assetPrefix: "auto"`.
+Добавлять название приложения в каждый fetch или публиковать `PUBLIC_APP_PATH`
+не требуется. `@micro-chef/runtime` нельзя добавлять в `federation.shared`:
+каждой компиляции нужен собственный контекст адреса.
+
+## Три части адреса
+
+Публичный mount состоит из `D + A + B`:
+
+| Настройка                    | Назначение                                                      | Когда задаётся               |
+| ---------------------------- | --------------------------------------------------------------- | ---------------------------- |
+| `CHEF_DEPLOYMENT_PREFIX` (D) | Общий префикс feature-стенда, например `/feature-42`            | При запуске сервера          |
+| `CHEF_APP_PREFIX` (A)        | Внешний префикс конкретного приложения, снимаемый ingress       | При запуске сервера          |
+| `basePath` (B)               | Внутренний mount: static, Elysia, runtime config и remote proxy | При сборке, либо запуске dev |
+
+Все три по умолчанию пустые. Для env `/` также означает корень; завершающий
+слеш удаляется, вложенные префиксы поддерживаются. Значения проверяются до
+запуска сервера. Env при `chef build` не встраиваются в артефакт.
+Сегмент `__chef` зарезервирован: его нельзя использовать в B, A, D и адресах
+объявленных remotes. Служебные proxy URL создаёт Chef. Это исключает совпадение
+публичного mount обычного приложения с внутренним маршрутом прокси.
+
+### Ingress снимает путь приложения
+
+Оставьте `basePath: ""` и `output.assetPrefix: "auto"`. В runtime-stage Dockerfile
+или env контейнера задайте:
+
+```dockerfile
+ENV CHEF_APP_PREFIX=/demo-shell
+```
 
 ```text
-CHEF_DEPLOYMENT_PREFIX=/feature-42
+/demo-shell/backend-env → Chef: /backend-env
 ```
 
-Для обычного стенда оставьте переменную пустой или не задавайте её. `/` также
-означает корень. Завершающий слеш удаляется; вложенные префиксы вроде
-`/team/feature-42` поддерживаются. Значение проверяется до запуска сервера.
-Не передавайте префикс через `PUBLIC_*`: такие значения фиксируются при build.
-Значение `CHEF_DEPLOYMENT_PREFIX` при `chef build` не встраивается в артефакт.
+Локально переменная не нужна. Для feature deploy тот же образ получает
+дополнительно `CHEF_DEPLOYMENT_PREFIX=/feature-42`:
 
-В конфигурации сохраняются пути внутри окружения:
+```text
+/feature-42/demo-shell/backend-env → Chef: /backend-env
+```
+
+У соседнего layout свой `CHEF_APP_PREFIX=/demo-layout` и тот же D. Его manifest
+находится по `/feature-42/demo-layout/mf-manifest.json`, без `/demo-shell`.
+
+### Ingress сохраняет путь приложения
+
+Задайте `basePath: "/demo-shell"`, оставьте A пустым:
+
+```text
+/feature-42/demo-shell/backend-env → Chef: /demo-shell/backend-env
+```
+
+Маршрут Elysia по-прежнему объявляется как `/backend-env`: Chef монтирует его
+под B. При необходимости A и B можно сочетать: внешний роутер снимает D+A,
+а B передаёт серверу. Не дублируйте один снимаемый префикс в A и B.
+
+## Контракт appUrl
+
+Helper возвращает абсолютный HTTP(S) URL. Вход — путь приложения от `/`,
+например `/api/menu?q=1`. Query, fragment и завершающий слеш сохраняются.
+Абсолютные URL, относительные пути, dot-segments и backslash отклоняются.
+Для внешнего API используйте его URL напрямую. Для WebSocket можно создать
+`new URL(appUrl("/events"))` и сменить протокол на `ws:` или `wss:`.
+
+По умолчанию адрес берётся из publicPath собственной компиляции, а не из
+текущего маршрута страницы. Это работает и для remote без HTML. При CDN или
+любом неавтоматическом `assetPrefix` требуется явный mount сервера:
 
 ```ts
-export default defineConfig({
-  app: { scope: "demo", name: "layout" },
-  basePath: "/demo-layout",
-  backends: [{ from: "/demo-layout/api", to: "http://layout-backend:8080" }],
-  federation: { remotes: ["@demo/profile"] },
-});
+server: { publicUrl: "https://apps.example.com/demo-layout" },
+output: { assetPrefix: "https://cdn.example.com/layout/" },
 ```
 
-Префикс не добавляется в `basePath` или `backends.from` вручную.
+Без `server.publicUrl` resolver выдаёт ошибку до отправки API/config-запроса
+на CDN. Проверяется конечный Rspack publicPath, включая нативные overrides.
+Абсолютный `publicUrl` не изменяется. Значение от корня, например
+`"/demo-layout"`, использует origin страницы и общий D из meta-контекста;
+для него нужен Chef HTML host. Оно уже содержит mount приложения: A/B
+дополнительно не добавляются. Нельзя задавать credentials, query или fragment.
+Для прямого cross-origin API настройте CORS в своих обработчиках и CSP host;
+настройка Rsbuild `server.cors.origin` обслуживает frontend/runtime-config.
 
-## Запросы из любого микрофронтенда
+## Адреса других приложений
 
-Приложение объявляет `@micro-chef/runtime` своей зависимостью и использует:
+`deploymentPath("/demo-layout/api")` остаётся helper для пути **внутри стенда**.
+Он добавляет только D и возвращает путь, не абсолютный URL. Для собственного
+API используйте `appUrl`; для обращения к явно известному соседнему приложению
+подходит `deploymentPath`. Он не определяет mount текущего приложения.
+
+Стандартный MF runtime добавляет D к root-relative manifest entries, включая
+вложенные remotes. Абсолютный entry не изменяется: feature-host может загрузить
+remote обычного стенда, и `appUrl` такого remote останется на обычном стенде.
+Автоматического fallback на обычный стенд нет.
+
+Chef HTML содержит `<meta name="chef-deployment-prefix" content="…">` с D.
+Контекст неизменяемый и общий для страницы; смена окружения требует новой
+страницы. `deploymentPath` без meta выдаёт ошибку. Автоматический `appUrl`
+и `loadRuntimeConfig` от собственной компиляции meta не требуют.
+SSR/worker не входят в этот браузерный контракт.
+
+## Прокси remotes
+
+Dev и `build --proxy-remotes` по умолчанию проксируют ресурсы через
+`<B>/__chef/remotes/<name>/`: только GET/HEAD, без credentials. Через него
+работает `loadRuntimeConfig()`, но `appUrl` для произвольного API выдаёт ошибку.
+Чтобы remote обращался к своему серверу через host, включите отдельный транспорт:
 
 ```ts
-import { deploymentPath } from "@micro-chef/runtime";
-
-const apiBaseUrl = deploymentPath("/demo-layout/api");
-
-export function getMenu() {
-  return fetch(`${apiBaseUrl}/menu`);
-}
+federation: {
+  remotes: [{
+    name: "@demo/layout",
+    entry: "https://apps.example.com/demo-layout/mf-manifest.json",
+    serverProxy: {},
+  }],
+},
 ```
 
-При префиксе `/feature-42` это запрос `/feature-42/demo-layout/api/menu`.
-В корне — `/demo-layout/api/menu`. Query, fragment и завершающий слеш
-сохраняются. Helper принимает только логический путь от `/`, без префикса
-стенда. Относительные пути, абсолютные URL, dot-segments и backslash
-отклоняются. Для внешнего API используйте его абсолютный URL напрямую.
+Assets идут через `<B>/__chef/apps/<name>/assets/`, серверные запросы — через
+`<B>/__chef/apps/<name>/server/`. `appUrl` выбирает серверный маршрут автоматически,
+включая вложенные прокси. Поддерживаются HTTP-методы, тело, query и WebSocket.
+Upstream ограничен каталогом manifest объявленного remote; произвольные адреса
+и выход из этого пути не разрешаются. При CDN используйте `server.publicUrl`.
 
-Аналогично можно подготовить URL для WebSocket, ссылку или путь к public asset.
-Helper возвращает путь, а не полный `ws:`/`wss:` URL. Для роутера подключите
-полученный базовый путь в приложении с учётом места его монтирования.
-Обычные fetch, ссылки, CSS `url(/...)` и сторонние HTTP-клиенты автоматически
-не переписываются. Импортированные сборщиком assets и чанки используют
-стандартный `assetPrefix: "auto"`; собственные overrides требуют настройки
-самим приложением.
+Cookie, Authorization, Proxy-Authorization и ответный Set-Cookie по умолчанию
+удаляются. `serverProxy: { credentials: true }` явно разрешает их передачу
+выбранному upstream. Cookie Path/Domain и Location не переписываются.
+Обычный build без `--proxy-remotes` использует прямой entry; `serverProxy`
+не включает прокси в таком build. Сквозной HMR удалённого приложения не гарантируется.
 
-Генерация OpenAPI для этого механизма не нужна. Контракт существующего
-опционального OpenAPI-плагина не изменён.
+## HTML, HMR и внешний роутер
 
-## Контекст страницы и remotes без HTML
-
-Chef добавляет в HTML служебный meta-тег и подставляет префикс при выдаче:
-
-```html
-<meta name="chef-deployment-prefix" content="/feature-42" />
-```
-
-Пакет runtime читает его при первом использовании и сохраняет неизменяемое
-значение в общем контексте страницы. Отдельно собранные копии runtime в host,
-layout и вложенных remotes используют одно значение; `federation.shared`
-для runtime не требуется. Remote не загружает собственный HTML и не
-перезаписывает контекст host. Для смены окружения нужна новая страница.
-
-Стандартный MF-плагин автоматически дополняет root-relative manifest entries
-перед их регистрацией. Это действует и на вложенные remotes, и на локальные
-маршруты прокси `--proxy-remotes`. Явные абсолютные entries остаются внешними
-адресами без изменения. Автоматического fallback на обычный стенд нет.
-
-В HTML Chef дополняет локальные root-relative `script[src]` и `link[href]`.
-Внешние абсолютные и protocol-relative assets сохраняются. Feature HTML
-выдаётся с `Cache-Control: no-store`; статические файлы на диске не меняются.
+В HTML D+A добавляются только к помеченным Chef скриптам и stylesheet/preload
+ресурсам текущей компиляции при `auto`. Авторские root-relative ссылки,
+внешние assets и CDN автоматически не меняются. Переписанный HTML выдаётся
+с `Cache-Control: no-store`; файлы сборки на диске не изменяются.
 Meta bootstrap не требует inline JavaScript или ослабления CSP.
+При самостоятельной раздаче статики хостинг должен выполнить эти подстановки.
 
-Без meta-тега helper выдаёт ошибку, а не отправляет запрос в корень сайта.
-Вне документа браузера (SSR, worker) этот контракт не применяется.
-При самостоятельной раздаче статики хостинг должен подготовить этот meta-тег
-и публичные URL HTML до запуска приложения. Подстановка только meta недостаточна
-для стартовых скриптов/CSS, если они всё ещё ссылаются на корень обычного стенда.
+Внешний роутер направляет HTML, manifest, JS/CSS, public assets и WebSocket
+upgrade нужному серверу, снимая D+A. Forwarding headers не служат источником
+префиксов. Для dev за обратным прокси задайте публичные host/port HMR через
+`rsbuild.configure` → `dev.client`; Chef согласует внешний и внутренний HMR-путь.
 
-## Контракт внешнего роутера
+`backends.from` остаётся самостоятельным внутренним маршрутом и не дополняется B.
+Например, для `appUrl("/api")` при B=`/shell` задайте `from: "/shell/api"`.
+`backends.to` фиксируется при сборке; для переносимости подходят одинаковые
+service DNS внутри namespace. Backend redirects, cookies и прикладные абсолютные
+URL остаются ответственностью приложения.
 
-Внешний роутер выбирает окружение по префиксу и снимает **только префикс стенда**:
+## Миграция
 
-```text
-/feature-42/demo-layout/api/menu
-  → сервер layout нужного окружения: /demo-layout/api/menu
-  → backend: /menu
-```
-
-Chef обслуживает внутренние пути без `/feature-42`. Префикс из env влияет
-на выдаваемые браузеру URL и bootstrap, а не переносит внутренние маршруты.
-Внешний роутер аналогично направляет HTML, manifest, JS/CSS, public assets
-и WebSocket upgrade. Каждый сервер Chef получает одинаковый публичный
-префикс своего окружения. Forwarding headers не служат источником префикса.
-
-Для dev за обратным прокси настройте публичные host/port HMR через
-`rsbuild.configure` → `dev.client`, как обычно. Chef добавляет deployment-префикс
-к клиентскому HMR-пути и согласует его с внутренним WebSocket-мостом.
-
-`backends.to` по-прежнему фиксируется при сборке. Для переносимости используйте
-одинаковые service DNS внутри namespace каждого окружения. Динамическая замена
-внутренних backend-адресов не входит в этот механизм. Backend redirects,
-Cookie Path/Domain и прикладные абсолютные URL должны учитывать публичный
-адрес окружения; Chef не переписывает их автоматически.
+- Уберите `PUBLIC_APP_PATH` и ручное склеивание адресов собственного API;
+  используйте `appUrl("/…")`.
+- Для strip ingress замените workaround с `output.assetPrefix` на
+  `CHEF_APP_PREFIX` при запуске, верните `assetPrefix: "auto"` и пустой B.
+- С непустым B пользовательские Elysia-маршруты теперь находятся под B.
+  Уберите повторный B из `.get`/`.post`/`.ws`; обновите прежние root API-клиенты.
+  Собственный `prefix` экземпляра Elysia остаётся вложенным в B.
+- Прокси remotes тоже монтируются под B; для API через них нужен `serverProxy`.
+- Уберите `@micro-chef/runtime` из `shared`, включая нативные overrides MF.
+- Для CDN задайте `server.publicUrl` или явно передайте URL в `loadRuntimeConfig`.

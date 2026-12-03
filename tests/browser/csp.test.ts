@@ -232,10 +232,10 @@ for (const command of ["dev", "preview"] as const) {
         expect(build.code, build.err).toBe(0);
       }
       server = start(project.root, [command]);
-      await ready(31955, server, "/custom");
+      await ready(31955, server, "/app/custom");
       browser = await chromium.launch();
       const page = await browser.newPage();
-      await page.goto("http://127.0.0.1:31955/custom");
+      await page.goto("http://127.0.0.1:31955/app/custom");
       await page.waitForFunction(
         () => document.body.dataset.external === "executed",
       );
