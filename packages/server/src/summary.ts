@@ -42,6 +42,9 @@ const titles = {
 };
 
 export function formatCommandSummary(settings: CommandSummary): string {
+  if (process.env.NODE_ENV === "production") {
+    return titles[settings.command].replace(" · ", ": ");
+  }
   const details: (readonly [string, string])[] = [];
   if (settings.application) {
     details.push(["Приложение", settings.application]);

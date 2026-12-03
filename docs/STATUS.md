@@ -1,5 +1,33 @@
 # Состояние Micro Chef
 
+## Runtime-логи: JSON и HTTP access — 2026-12-03
+
+Реализован [контракт](superpowers/specs/2026-12-03-runtime-logging-design.md):
+стандартный Consola logger выдаёт NDJSON с полями ECS при NODE_ENV=production,
+в остальных окружениях сохраняет читаемый вывод и цвета TTY. Формат един для
+CLI/сборки/сервера; help/version остаются текстом. Bun.build сохраняет NODE_ENV
+для запуска: один артефакт переключает формат без пересборки.
+
+Dev/preview/standalone логируют метод, pathname без query, статус, request ID
+и длительность подготовки ответа; health и WebSocket handshake учитываются.
+Errors содержат стандартные свойства Error и цепочку cause, proxy errors —
+контекст запроса. Framework validation/parse errors очищаются от входных
+значений. Тела и заголовки не дампятся; потоки не буферизуются ради логирования.
+Полный logLevel передаётся серверу и сохраняется в артефакте.
+
+Выполнены code-simplifier, финальный craftsmanship review и независимое ревью.
+Регрессии подтвердили утечку ValidationError и изменение scope middleware до
+исправлений; после исправлений тесты проходят. Сохранены AOT/dynamic Elysia,
+авторизация fallback, CSP, streaming, HTTP/WS и отключение логов через silent.
+Прямой console стороннего кода и пользовательские native serve.routes/serve.error
+не перехватываются; эти границы описаны в LOGGING.md.
+
+Финальный `pnpm check`: **28/28 задач (3 из кеша)**, format/lint/build/typecheck,
+**243 unit**, **106 integration/compatibility**, **36 Chromium-сценариев**,
+установка и проверка **8 tarballs**. macOS arm64 / Bun 1.4.5 / pnpm 12.25.1.
+Сохраняются три прежних lint info и предупреждение tsdown о TS 7.0.
+Windows CI не запускался. Посторонний раздел аудита в STATUS и assets/ сохранены.
+
 ## Health checks и завершение запросов — 2026-12-03
 
 Реализован [утверждённый контракт](superpowers/specs/2026-12-03-health-checks-design.md):

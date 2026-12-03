@@ -6,6 +6,7 @@ import { createBackendWebSocketProxy } from "./backend-websocket";
 import { createRemoteServerProxy } from "./remote-server-proxy";
 import {
   createResourceProxyHandler,
+  filterServerLogger,
   formatCommandSummary,
   formatDestination,
   type ProductionOverrides,
@@ -24,7 +25,11 @@ export async function startProduction(
   directory: string,
   overrides: ProductionOverrides = {},
 ) {
-  const logger = overrides.logger ?? createChefLogger({ scope: "Elysia" });
+  const logger = filterServerLogger(
+    overrides.logger ??
+      createChefLogger({ scope: "Elysia", service: metadata.application }),
+    metadata.logLevel ?? (metadata.silent ? "silent" : "info"),
+  );
   const command = overrides.command ?? "start";
 
   validateServerConfig(configuration);
@@ -59,12 +64,13 @@ export async function startProduction(
       command,
       mode: metadata.mode,
       logger,
+      logLevel: metadata.logLevel,
       options: metadata.options ?? {},
     },
     metadata.csp,
     metadata.base,
   );
-  const lifecycle = createServerLifecycle(app, metadata.csp);
+  const lifecycle = createServerLifecycle(app, logger, metadata.csp);
   const assets = await createAssetHandler(
     directory,
     metadata,
@@ -133,12 +139,26 @@ export async function startProduction(
           : remote.entry,
     }));
     logger.info(
-      formatCommandSummary({ ...metadata, remotes, command, details }),
+      process.env.NODE_ENV === "production"
+        ? "Сервер приложения готов"
+        : formatCommandSummary({ ...metadata, remotes, command, details }),
+      {
+        "event.action": "server_started",
+        "server.address": host,
+        "server.port": port,
+        "service.name": metadata.application,
+        "service.environment": process.env.NODE_ENV ?? metadata.mode,
+      },
     );
   }
 
   return {
     close() {
+      if (!metadata.silent) {
+        logger.info("Сервер останавливается", {
+          "event.action": "server_stopping",
+        });
+      }
       const closing = lifecycle.close();
       websockets.close();
       return closing;
@@ -169,8 +189,10 @@ export async function runStandalone(
       try {
         await server.close();
         process.exitCode = code;
-      } catch {
-        logger.error("Ошибка остановки Elysia");
+      } catch (error) {
+        logger.error("Ошибка остановки Elysia", {
+          error: error instanceof Error ? error : undefined,
+        });
         process.exitCode = 1;
       } finally {
         process.off("SIGINT", interrupt);
@@ -191,6 +213,7 @@ export async function runStandalone(
       cause instanceof ChefError
         ? cause.message
         : "Не удалось запустить production-сервер",
+      { error: cause instanceof Error ? cause : undefined },
     );
     process.exitCode = 1;
   }

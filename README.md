@@ -44,6 +44,12 @@ pnpm --filter @micro-chef-example/host dev
 
 ## Логи
 
+`NODE_ENV=production` включает JSON по одной строке на событие (поля ECS):
+запросы, статусы, длительность, request ID, ошибки и stack trace — в stdout/stderr
+контейнера. В development вывод читаемый, с цветами в TTY. Формат выбирается
+при запуске; `--mode` его не переключает. HTTP-логи не включают query, заголовки
+или тела запросов. [Контракт и примеры](docs/LOGGING.md#формат-окружения-и-http).
+
 Текст сообщений Micro Chef, справка и ошибки конфигурации — на русском; метки статуса — INFO, SUCCESS, WARN, ERROR, DEBUG. Единый логгер на Consola используется CLI, Chef-плагинами, Rsbuild и инфраструктурной консолью Rspack:
 
 ```text

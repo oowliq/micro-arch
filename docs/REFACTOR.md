@@ -177,3 +177,13 @@ Credentials API передаются по явно согласованному 
 backends remote исполняет удалённый сервер. Явные локальные handlers/backends
 выше автоматических публичных путей, конфликтующие mounts отклоняются.
 Build сохраняет прежний opt-in. [Дизайн](superpowers/specs/2026-12-03-full-dev-remote-proxy-design.md).
+
+## Runtime-логи
+
+Consola и Logger сохраняются общими для CLI и backend. Core форматирует
+текст/JSON по NODE_ENV и сериализует только стандартные свойства Error;
+HTTP-поля и уровни сервера принадлежат @micro-chef/server, подключение
+наблюдателей — Elysia. User middleware сохраняет прежнюю область действия.
+Bun.build оставляет NODE_ENV для запуска контейнера. Framework validation
+errors очищаются от входных значений; streaming не буферизуется ради логов.
+[Контракт](LOGGING.md#формат-окружения-и-http).

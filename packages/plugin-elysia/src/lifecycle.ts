@@ -1,3 +1,4 @@
+import type { Logger } from "@micro-chef/core";
 import type { Elysia } from "elysia";
 import { websocket } from "elysia/ws";
 import type { ServerWebSocket, WebSocketHandler } from "bun";
@@ -7,8 +8,12 @@ import { createHealthChecks } from "./health";
 // Elysia 1.4.32 bundles older Bun types; the dispatcher uses the same runtime sockets.
 const dispatcher = websocket as unknown as WebSocketHandler<unknown>;
 
-export function createServerLifecycle(app: Elysia, csp?: CspHeader) {
-  const health = createHealthChecks(csp);
+export function createServerLifecycle(
+  app: Elysia,
+  logger: Logger,
+  csp?: CspHeader,
+) {
+  const health = createHealthChecks(csp, logger);
   const sockets = new Set<ServerWebSocket<unknown>>();
   let closing: Promise<void> | undefined;
 

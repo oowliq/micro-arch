@@ -1,6 +1,7 @@
 import { Elysia, type AnyElysia } from "elysia";
 import { ChefError } from "@micro-chef/core";
 import { normalizeServerOptions, type CspHeader } from "@micro-chef/server";
+import { installRequestLogging } from "./logging";
 import { applyCsp } from "./csp";
 import type { ServerConfig, ServerContext } from "./types";
 
@@ -52,6 +53,8 @@ export async function createApplication(
       }
       await app.modules;
     }
+
+    installRequestLogging(app as Elysia, context.logger);
 
     if (csp) {
       applyCsp(app, csp);

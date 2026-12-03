@@ -288,6 +288,8 @@ async function initializeBackend(
         outputDirectory: context.config.output.dir,
         settings: {
           immutableAssets,
+          logLevel:
+            rsbuild.logger.level === "log" ? "info" : rsbuild.logger.level,
           application: summary.application,
           target: summary.target,
           remotes,
@@ -348,6 +350,8 @@ async function initializeBackend(
           command: "dev",
           mode: context.mode,
           logger: context.logger,
+          logLevel:
+            rsbuild.logger.level === "log" ? "info" : rsbuild.logger.level,
           options: context.config.server.options ?? {},
         },
         bridge: server,

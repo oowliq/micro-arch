@@ -25,6 +25,8 @@ export {
 export {
   createChefLogger,
   type Logger,
+  type LogFields,
+  type LoggerOptions,
   type ChefLogger,
 } from "@micro-chef/core";
 export type {

@@ -1,6 +1,6 @@
 import type { Server, ServerWebSocket } from "bun";
 import type { Logger } from "@micro-chef/core";
-import { forwardingHeaders } from "@micro-chef/server";
+import { forwardingHeaders, requestLogFields } from "@micro-chef/server";
 import { WebSocketClient } from "./websocket-client";
 
 type BackendSocket = ServerWebSocket<BackendSocketData>;
@@ -79,8 +79,12 @@ export function createBackendWebSocketProxy(logger: Logger) {
 
       upstream = new WebSocketClient(url, { headers, protocols });
       upstream.binaryType = "arraybuffer";
-    } catch {
-      logger.error("Не удалось подключиться к WebSocket backend");
+    } catch (error) {
+      logger.error("Не удалось подключиться к WebSocket backend", {
+        ...requestLogFields(request),
+        "event.action": "websocket_error",
+        error: error instanceof Error ? error : undefined,
+      });
       return new Response("Backend недоступен", { status: 502 });
     }
 
@@ -105,6 +109,7 @@ export function createBackendWebSocketProxy(logger: Logger) {
           status === 504
             ? "Превышено время подключения к WebSocket backend"
             : "Ошибка соединения с WebSocket backend",
+          { ...requestLogFields(request), "event.action": "websocket_error" },
         );
         finishHandshake(new Response("Backend недоступен", { status }));
         downstream?.close(1011, "Ошибка WebSocket backend");

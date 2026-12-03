@@ -204,15 +204,14 @@ export async function runCli<
       error instanceof ChefError
         ? error.message
         : `Не удалось выполнить команду: ${error instanceof Error ? error.message : String(error)}`,
+      {
+        error:
+          (debug || process.env.NODE_ENV === "production") &&
+          error instanceof Error
+            ? error
+            : undefined,
+      },
     );
-
-    if (debug && error instanceof Error) {
-      logger.error(error.stack ?? "");
-
-      if (error.cause instanceof Error) {
-        logger.error(error.cause.stack ?? error.cause.message);
-      }
-    }
 
     return error instanceof ChefError ? error.exitCode : 1;
   } finally {

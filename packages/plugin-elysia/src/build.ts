@@ -105,6 +105,8 @@ if (import.meta.main) { await runStandalone(() => start()); }
       target: "bun",
       format: "esm",
       env: "disable",
+      // Bun otherwise folds NODE_ENV even with env injection disabled.
+      define: { "process.env.NODE_ENV": "process.env.NODE_ENV" },
       packages: "bundle",
       sourcemap: "none",
       minify: false,

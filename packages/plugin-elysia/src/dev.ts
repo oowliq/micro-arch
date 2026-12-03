@@ -6,6 +6,7 @@ import {
 } from "./deployment";
 import {
   createResourceProxyHandler,
+  filterServerLogger,
   type ResourceProxy,
 } from "@micro-chef/server";
 import { createServer } from "node:http";
@@ -34,6 +35,10 @@ export async function startDevelopment(
   basePath = "",
   resourceProxies: readonly ResourceProxy[] = [],
 ) {
+  context = {
+    ...context,
+    logger: filterServerLogger(context.logger, context.logLevel),
+  };
   const deploymentPrefix = readDeploymentPrefix();
   const appPrefix = readAppPrefix();
   const externalPrefix = `${deploymentPrefix}${appPrefix}`;
@@ -56,7 +61,7 @@ export async function startDevelopment(
     websockets.upgrade,
   );
   const app = await createApplication(configuration, context, csp, basePath);
-  const lifecycle = createServerLifecycle(app, csp);
+  const lifecycle = createServerLifecycle(app, context.logger, csp);
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
       response.statusCode = error ? 500 : 404;

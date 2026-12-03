@@ -1,8 +1,16 @@
 import type { Logger } from "@micro-chef/core";
 import type { BackendProxy } from "./types";
 import type { BackendUpgrade, BackendProxyServer } from "./backend-websocket";
-import { normalizeBackends, forwardingHeaders } from "@micro-chef/server";
-export { normalizeBackends, forwardingHeaders } from "@micro-chef/server";
+import {
+  normalizeBackends,
+  forwardingHeaders,
+  requestLogFields,
+} from "@micro-chef/server";
+export {
+  normalizeBackends,
+  forwardingHeaders,
+  requestLogFields,
+} from "@micro-chef/server";
 
 export function createBackendHandler(
   backends: readonly BackendProxy[] | undefined,
@@ -98,7 +106,7 @@ export function createBackendTransport(
         statusText: response.statusText,
         headers: responseHeaders,
       });
-    } catch {
+    } catch (error) {
       if (request.signal.aborted) {
         return new Response(null, {
           status: 499,
@@ -109,6 +117,11 @@ export function createBackendTransport(
         timeout.signal.aborted
           ? "Превышено время ожидания backend"
           : "Не удалось выполнить запрос к backend",
+        {
+          ...requestLogFields(request),
+          "event.action": "proxy_error",
+          error: error instanceof Error ? error : undefined,
+        },
       );
 
       return new Response(

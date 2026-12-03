@@ -48,10 +48,13 @@ export interface ServerConfiguration extends ServerOptions {
   readonly port: number;
 }
 
+export type ServerLogLevel = "silent" | "error" | "warn" | "info" | "verbose";
+
 export interface ServerContext {
   readonly command: "dev" | "preview" | "start";
   readonly mode: string;
   readonly logger: Logger;
+  readonly logLevel?: ServerLogLevel;
   readonly options: ServerOptionsData;
 }
 
@@ -93,6 +96,7 @@ export interface ServerBuildSettings extends ServerAddress {
   readonly origins: string[];
   readonly headers: Record<string, string>;
   readonly silent: boolean;
+  readonly logLevel?: ServerLogLevel;
 }
 
 export interface ServerBuildInput {

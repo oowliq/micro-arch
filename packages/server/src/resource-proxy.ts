@@ -1,14 +1,13 @@
 import { ChefError, type Logger } from "@micro-chef/core";
 import type { ResourceProxy } from "./types";
+import { requestLogFields } from "./request-logging";
 import { forwardingHeaders } from "./http-headers";
 
 export function createResourceProxyHandler(
   mappings: readonly ResourceProxy[] = [],
   logger: Logger,
 ) {
-  return async (
-    request: Pick<Request, "url" | "method" | "signal">,
-  ): Promise<Response | undefined> => {
+  return async (request: Request): Promise<Response | undefined> => {
     const url = new URL(request.url);
     const remote = mappings.find(({ prefix }) =>
       url.pathname.startsWith(prefix),
@@ -93,7 +92,11 @@ export function createResourceProxyHandler(
         message = error.message;
       }
 
-      logger.error(`${remote.name}: ${message}`);
+      logger.error(`${remote.name}: ${message}`, {
+        ...requestLogFields(request),
+        "event.action": "proxy_error",
+        error: error instanceof Error ? error : undefined,
+      });
 
       return new Response(`${remote.name}: ${message}`, {
         status: timeout.aborted ? 504 : 502,
