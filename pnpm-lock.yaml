@@ -289,6 +289,9 @@ importers:
       '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
+      '@micro-chef/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@micro-chef/server':
         specifier: workspace:*
         version: link:../server
@@ -304,6 +307,9 @@ importers:
       '@micro-chef/plugin-rsbuild':
         specifier: workspace:*
         version: link:../plugin-rsbuild
+      '@micro-chef/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@micro-chef/server':
         specifier: workspace:*
         version: link:../server
@@ -313,6 +319,9 @@ importers:
       '@module-federation/rsbuild-plugin':
         specifier: 2.9.4
         version: 2.9.4(@rsbuild/core@2.3.6(@module-federation/runtime-tools@2.9.4))(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))(typescript@7.0.2)
+      '@module-federation/runtime-core':
+        specifier: 2.9.4
+        version: 2.9.4
 
   packages/plugin-openapi:
     dependencies:
@@ -368,6 +377,9 @@ importers:
       '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
+      '@micro-chef/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@micro-chef/server':
         specifier: workspace:*
         version: link:../server
@@ -383,6 +395,8 @@ importers:
       cli-table3:
         specifier: 0.6.5
         version: 0.6.5
+
+  packages/runtime: {}
 
   packages/server:
     dependencies:

@@ -1,3 +1,4 @@
+import { readDeploymentPrefix } from "./deployment";
 import { createChefLogger, ChefError } from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
 import { createBackendWebSocketProxy } from "./backend-websocket";
@@ -22,6 +23,7 @@ export async function startProduction(
   const command = overrides.command ?? "start";
 
   validateServerConfig(configuration);
+  const deploymentPrefix = readDeploymentPrefix();
 
   const host = overrides.host ?? metadata.host;
   const port = overrides.port ?? metadata.port;
@@ -50,7 +52,11 @@ export async function startProduction(
     },
     metadata.csp,
   );
-  const assets = await createAssetHandler(directory, metadata);
+  const assets = await createAssetHandler(
+    directory,
+    metadata,
+    deploymentPrefix,
+  );
 
   app.all(
     "*",

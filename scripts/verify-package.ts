@@ -41,6 +41,7 @@ try {
 
   for (const name of [
     "core",
+    "runtime",
     "server",
     "plugin-elysia",
     "plugin-rsbuild",
@@ -119,7 +120,7 @@ try {
   await mkdir(join(consumer, "src"));
   await writeFile(
     join(consumer, "src/index.tsx"),
-    'import { createRoot } from "react-dom/client"; createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
+    'import { deploymentPath } from "@micro-chef/runtime"; import { createRoot } from "react-dom/client"; document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -357,7 +358,7 @@ export default defineConfig({
   }
 
   createChefLogger({ scope: "micro-chef / проверка пакетов" }).success(
-    "Проверены 7 архивов: установка, запуск CLI, режим окружения, сборка, chef types, chef openapi и декларации типов.",
+    `Проверено архивов: ${Object.keys(dependencies).length}. Установка, запуск CLI, режим окружения, сборка, chef types, chef openapi и декларации типов.`,
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

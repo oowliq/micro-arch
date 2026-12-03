@@ -1,3 +1,7 @@
+import {
+  normalizeDeploymentPrefix,
+  prefixDeploymentPath,
+} from "@micro-chef/runtime/internal";
 import { configureCsp, validateCspHeaders } from "./csp";
 import { join } from "node:path";
 import { resolveServerProvider, type ServerProvider } from "@micro-chef/server";
@@ -62,7 +66,22 @@ async function initializeBackend(
     ];
   }
 
+  const deploymentPrefix =
+    context.command === "dev"
+      ? normalizeDeploymentPrefix(process.env.CHEF_DEPLOYMENT_PREFIX ?? "")
+      : "";
+
   if (context.command === "dev") {
+    config.dev = {
+      ...config.dev,
+      client: {
+        ...config.dev?.client,
+        path: prefixDeploymentPath(
+          deploymentPrefix,
+          config.dev?.client?.path ?? "/rsbuild-hmr",
+        ),
+      },
+    };
     config.server = { ...config.server, middlewareMode: true };
   }
 
@@ -230,7 +249,9 @@ async function initializeBackend(
           options: context.config.server.options ?? {},
         },
         bridge: server,
-        websocketPath: normalized.dev.client.path ?? "/rsbuild-hmr",
+        websocketPath: (normalized.dev.client.path ?? "/rsbuild-hmr").slice(
+          deploymentPrefix.length,
+        ),
         backends: context.config.backends,
       });
 

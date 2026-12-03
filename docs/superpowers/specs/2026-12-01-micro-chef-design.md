@@ -1,5 +1,9 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-03: runtime-префикс стенда без пересборки, общий
+> deploymentPath для remotes без HTML и автоматическое разрешение entries.
+> См. [контракт](2026-12-03-deployment-prefix-design.md).
+
 > Расширение 2026-12-02: `backends` поддерживает HTTP и WebSocket в dev,
 > preview и standalone. См. [контракт backend-прокси](2026-12-01-backends-design.md).
 

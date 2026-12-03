@@ -16,7 +16,11 @@
       "dependsOn": ["^build"],
       "persistent": true,
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*", "CHEF_TYPES_DISABLED"]
+      "passThroughEnv": [
+        "PUBLIC_*",
+        "CHEF_TYPES_DISABLED",
+        "CHEF_DEPLOYMENT_PREFIX"
+      ]
     },
     "//#integration": {
       "dependsOn": [

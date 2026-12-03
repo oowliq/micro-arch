@@ -1,5 +1,29 @@
 # Состояние Micro Chef
 
+## Runtime-префикс стенда
+
+Добавлены @micro-chef/runtime и deploymentPath, meta bootstrap, серверная
+подготовка HTML и MF runtime plugin для вложенных remotes без HTML. Префикс
+задаётся через CHEF_DEPLOYMENT_PREFIX при запуске; build остаётся переносимым.
+Общий неизменяемый контекст работает между отдельно собранными копиями runtime
+без federation.shared. Внешний роутер снимает префикс, внутренние серверные
+пути сохраняются. OpenAPI-плагин не изменён. [Контракт](DEPLOYMENT.md).
+
+Пройден RED→GREEN для путей, HTML, gzip/deflate/Brotli, общей копии контекста,
+HMR и Chromium host → layout → remote без HTML. Одна сборка проверена в root
+и под двумя префиксами в preview/standalone и с --proxy-remotes; dev проверен
+отдельно. Подтверждены глубокая навигация, CSS/чанки, API-прокси, CSP и HMR
+без перезагрузки через gateway. Отсутствующий bootstrap — явная ошибка.
+Независимое ревью выявило потерю префикса в dev redirect на basePath;
+исправление подтверждено regression-тестом и повторным ревью.
+
+Выполнены code-simplifier, финальный craftsmanship и diff review. Полный
+`pnpm check` прошёл на macOS arm64 / Bun 1.4.5: 28/28 задач (20 из кеша),
+format/lint/build/typecheck, 177 unit-тестов, 84 integration/compatibility,
+26 Chromium-сценариев и установка 8 tarballs с импортом runtime в consumer.
+Сохраняются прежние предупреждение tsdown о TypeScript 7.0 и две lint info.
+Windows CI не запускался. Push не выполнялся.
+
 ## OpenAPI-клиенты через Kubb
 
 Добавлен опциональный пакет `@micro-chef/plugin-openapi`: команда `chef openapi`

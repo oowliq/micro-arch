@@ -16,14 +16,16 @@
     "@micro-chef/plugin-rsbuild": "workspace:*",
     "@micro-chef/server": "workspace:*",
     "@module-federation/dts-plugin": "2.9.4",
-    "@module-federation/rsbuild-plugin": "2.9.4"
+    "@module-federation/rsbuild-plugin": "2.9.4",
+    "@micro-chef/runtime": "workspace:*",
+    "@module-federation/runtime-core": "2.9.4"
   },
   "engines": {
     "bun": ">=1.4.5"
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsdown src/index.ts --config ../../tsdown.config.ts",
+    "build": "tsdown src/index.ts src/runtime.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   }

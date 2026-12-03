@@ -22,9 +22,14 @@ export async function fixture(
   return { root, close: () => rm(root, { recursive: true, force: true }) };
 }
 
-export function start(root: string, args: string[]) {
+export function start(
+  root: string,
+  args: string[],
+  env: Record<string, string> = {},
+) {
   const p = Bun.spawn([process.execPath, "--no-env-file", bin, ...args], {
     cwd: root,
+    env: { ...process.env, ...env },
     stdout: "pipe",
     stderr: "pipe",
   });

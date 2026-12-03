@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { ChefError, definePlugin } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
@@ -71,6 +72,9 @@ export function createFederationPlugin(
           remotes: resolveFederationRemotes(proxiedRemotes ?? options.remotes),
           shared: structuredClone(options.shared ?? {}),
           manifest: true,
+          runtimePlugins: [
+            fileURLToPath(new URL("./runtime.js", import.meta.url)),
+          ],
           dts: typesDisabled
             ? false
             : {

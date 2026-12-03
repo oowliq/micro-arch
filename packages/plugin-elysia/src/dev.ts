@@ -1,3 +1,5 @@
+import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
+import { readDeploymentPrefix, transformDeploymentHtml } from "./deployment";
 import { createServer } from "node:http";
 import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
@@ -20,6 +22,7 @@ export async function startDevelopment(
   configuration?: ServerConfig,
   csp?: CspHeader,
 ) {
+  const deploymentPrefix = readDeploymentPrefix();
   const websockets = createBackendWebSocketProxy(context.logger);
   const proxy = createBackendHandler(
     backends,
@@ -95,7 +98,7 @@ export async function startDevelopment(
       open(ws) {
         const url = new URL(ws.data.request.url);
         const upstream = new WebSocket(
-          `ws://127.0.0.1:${address.port}${url.pathname}${url.search}`,
+          `ws://127.0.0.1:${address.port}${deploymentPrefix}${url.pathname}${url.search}`,
         );
         const connection = { socket: upstream, queue: [] as string[] };
 
@@ -162,11 +165,30 @@ export async function startDevelopment(
           { redirect: "manual", decompress: false },
         );
 
-        return new Response(response.body, {
+        const headers = forwardingHeaders(response.headers);
+        const location = headers.get("Location");
+
+        // Only Rsbuild responses reach this bridge; backend and user redirects retain their contract.
+        if (
+          deploymentPrefix &&
+          response.status >= 300 &&
+          response.status < 400 &&
+          location?.startsWith("/") &&
+          !location.startsWith("//")
+        ) {
+          headers.set(
+            "Location",
+            prefixDeploymentPath(deploymentPrefix, location),
+          );
+        }
+
+        const forwarded = new Response(response.body, {
           status: response.status,
           statusText: response.statusText,
-          headers: forwardingHeaders(response.headers),
+          headers,
         });
+
+        return transformDeploymentHtml(forwarded, deploymentPrefix);
       },
       { parse: "none" },
     );
