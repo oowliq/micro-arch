@@ -3,8 +3,18 @@ import { createChefLogger } from "@micro-chef/core";
 import {
   configureInfrastructureLogging,
   createRsbuildLogger,
+  localizeRsbuildMessage,
 } from "../src/logging";
 import type { Rspack } from "@rsbuild/core";
+
+test("localization preserves summary colors while translating known statuses", () => {
+  expect(localizeRsbuildMessage("\u001b[36mАдрес\u001b[39m")).toBe(
+    "\u001b[36mАдрес\u001b[39m",
+  );
+  expect(localizeRsbuildMessage("\u001b[36mbuild started...\u001b[39m")).toBe(
+    "Сборка началась…",
+  );
+});
 
 test("Rsbuild and Rspack use the same reporter without global console replacement", () => {
   const stdout: string[] = [];

@@ -1,6 +1,6 @@
 import { version } from "../package.json";
 import type { ServerBuildSettings } from "./types";
-import { formatTable, sanitizeLogValue } from "./table";
+import { formatTable, sanitizeLogValue, styleSummaryText } from "./table";
 
 /** Hide authentication and opaque URL parameters, including in literal backend targets. */
 export function formatDestination(value: string): string {
@@ -50,16 +50,16 @@ export function formatCommandSummary(settings: CommandSummary): string {
     details.push(["Приложение", settings.application]);
   }
   details.push(["Режим", settings.mode]);
-  if (settings.target) {
+  if (settings.command === "build" && settings.target) {
     details.push(["Target", settings.target]);
   }
-  details.push(
-    ["Базовый путь", settings.base || "/"],
-    ...(settings.details ?? []),
-  );
+  if (settings.base && settings.base !== "/") {
+    details.push(["Базовый путь", settings.base]);
+  }
+  details.push(...(settings.details ?? []));
 
   const sections = [
-    `◆ Micro Chef · v${version}\n${titles[settings.command]}`,
+    `${styleSummaryText("cyan", `◆ Micro Chef · v${version}`)}\n${styleSummaryText("green", `└─ ${titles[settings.command]}`)}`,
     formatTable(
       [],
       details.map(([label, value]) => [`${label}:`, value]),
@@ -74,14 +74,14 @@ export function formatCommandSummary(settings: CommandSummary): string {
 
   if (backends.length) {
     sections.push(
-      `${routeTitle} · Backend\n${formatTable(
+      `${styleSummaryText("cyan", `── ${routeTitle} · Backend`)}\n${formatTable(
         ["Локальный путь", "Назначение", "Протокол"],
         backends.map(({ from, to }) => [
           `${from.replace(/\/$/, "")}/*`,
           formatDestination(`${to}/*`),
           "HTTP/WS",
         ]),
-      )}\nCookie/Authorization: передаются`,
+      )}`,
     );
   }
 
@@ -102,16 +102,12 @@ export function formatCommandSummary(settings: CommandSummary): string {
         ]);
       }
     }
-    let credentials = "Cookie/Authorization: ресурсы — не передаются";
-    if (proxy.server) {
-      credentials += `; API — ${proxy.server.credentials ? "передаются" : "не передаются"}`;
-    }
     const table = formatTable(
       ["Трафик", "Локальный путь", "Назначение"],
       routes,
     );
     sections.push(
-      `${routeTitle} · ${sanitizeLogValue(proxy.name)}\n${table}\n${credentials}`,
+      `${styleSummaryText("cyan", `── ${routeTitle} · ${proxy.name}`)}\n${table}`,
     );
   }
 
@@ -120,24 +116,13 @@ export function formatCommandSummary(settings: CommandSummary): string {
   );
   if (directRemotes.length) {
     sections.push(
-      `Микрофронты · прямой доступ\n${formatTable(
+      `${styleSummaryText("cyan", "── Микрофронты · прямой доступ")}\n${formatTable(
         ["Имя", "Manifest"],
         directRemotes.map(({ name, entry }) => [
           name,
           formatDestination(entry),
         ]),
       )}`,
-    );
-  }
-  if (!backends.length && !proxies.length) {
-    sections.push(`${routeTitle}: нет`);
-  }
-  if (
-    settings.command === "dev" &&
-    proxies.some((proxy) => proxy.server?.publicPath)
-  ) {
-    sections.push(
-      "Локальные обработчики и backends имеют приоритет над публичными путями remotes.",
     );
   }
   return sections.join("\n\n");

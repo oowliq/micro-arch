@@ -38,8 +38,7 @@ test("summary distinguishes actual resource, API and public dev routes", () => {
   expect(output).toContain("http://localhost:8080/v1/*");
   expect(output).toContain("GET/HEAD");
   expect(output).toContain("HTTP/WS");
-  expect(output).toContain("передаются");
-  expect(output).toContain("не передаются");
+  expect(output).not.toContain("Cookie/Authorization");
   expect(output).not.toContain("/shell/api");
 });
 
@@ -88,7 +87,7 @@ test("narrow output preserves complete long URLs and removes terminal controls",
   expect(formatTable([], [["name", "a\rb\tvalue"]])).not.toContain("\r");
 });
 
-test("production does not advertise dev public mounts and reports disabled API credentials", () => {
+test("preview does not advertise dev public mounts or credential policy", () => {
   const output = formatCommandSummary({
     command: "preview",
     mode: "production",
@@ -107,7 +106,7 @@ test("production does not advertise dev public mounts and reports disabled API c
     ],
   });
   expect(output).not.toContain("/dev-only");
-  expect(output).toContain("API — не передаются");
+  expect(output).not.toContain("Cookie/Authorization");
 });
 
 test("literal backend targets retain trailing slashes in route summaries", () => {

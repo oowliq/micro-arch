@@ -54,19 +54,20 @@ pnpm --filter @micro-chef-example/host dev
 
 ```text
 INFO @admin/catalog › ◆ Micro Chef · v0.1.0
-    DEV · Сервер разработки готов
+    └─ DEV · Сервер разработки готов
 
     Режим:          development
     Адрес сервера:  http://localhost:3000/
     HMR:            включён
 
-    Прокси сервера · Backend
-    Локальный путь  Назначение                Протокол
-    /api/*          http://localhost:8080/*   HTTP/WS
+    ── Прокси сервера · Backend
+     Локальный путь │ Назначение              │ Протокол
+    ────────────────┼─────────────────────────┼──────────
+     /api/*         │ http://localhost:8080/* │ HTTP/WS
 ```
 
-Сводки build/dev/preview показывают режим, адреса, маршруты backend и remote,
-политику Cookie/Authorization и прямые подключения. Preview берёт их из сборки;
+Сводки build/dev/preview показывают режим, адреса, маршруты backend и remote
+и прямые подключения. Preview берёт их из сборки;
 общий успех build появляется после сборки клиента и сервера. Секретные части URL
 скрываются, длинные адреса не обрезаются.
 

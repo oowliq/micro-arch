@@ -1,5 +1,24 @@
 # Состояние Micro Chef
 
+## Оформление стартовых сводок — 2026-12-04
+
+Сводки build/dev/preview/start получили голубые заголовки и пути, зелёные
+параметры запуска, приглушённые подписи и тонкие разделители cli-table3.
+Убраны Cookie/Authorization, пояснение о приоритетах, пустые секции прокси,
+корневой basePath и target вне build. Маршруты и длинные URL сохранены.
+Новых зависимостей нет; обновлены README, LOGGING и дизайн вывода команд.
+
+Core и адаптер Rsbuild сохраняют базовые ANSI-цвета; управляющие команды
+терминала удаляются. Цветовая политика общая, JSON/pipe/CI/NO_COLOR остаются
+без ANSI. Проверен цветной TTY через всю цепочку и отключение через NO_COLOR.
+Выполнены code-simplifier, финальный craftsmanship review и проверка diff.
+
+`pnpm check`: **28/28 задач**, format/lint/build/typecheck, **252 unit**,
+**106 integration/compatibility**, **36 Chromium-сценариев** и package smoke.
+macOS arm64 / Bun 1.4.5 / pnpm 12.25.1. Сохраняются три прежних lint info
+и предупреждение tsdown о TS 7.0. Windows CI не запускался.
+Посторонние изменения в STATUS и assets сохранены.
+
 ## Перехват console общим Logger — 2026-12-04
 
 Реализован [согласованный контракт](superpowers/specs/2026-12-04-console-capture-design.md):

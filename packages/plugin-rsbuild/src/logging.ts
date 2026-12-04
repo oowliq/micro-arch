@@ -70,7 +70,7 @@ export function localizeRsbuildMessage(message: string): string {
       .replace(/^File:/gm, "Файл:");
   }
 
-  return clean
+  const translated = clean
     .replace(
       /^\[rsbuild:preview\] The output directory (.+) does not exist, please build the project before previewing\./,
       "Каталог сборки $1 не существует. Сначала выполните chef build.",
@@ -87,6 +87,8 @@ export function localizeRsbuildMessage(message: string): string {
     .replace(/^Build failed\./, "Сборка завершилась с ошибками.")
     .replace(/^Module build failed/, "Ошибка компиляции модуля")
     .replace(/^Module not found/, "Модуль не найден");
+
+  return translated === clean ? message.trim() : translated;
 }
 
 /** An instance-local adapter: no monkey-patching of global console or Rsbuild's singleton. */

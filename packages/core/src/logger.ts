@@ -42,6 +42,33 @@ const levels: Record<string, { label: string; color: number }> = {
   debug: { label: "DEBUG", color: 90 },
 };
 
+export function supportsLogColor(): boolean {
+  return Boolean(
+    process.stdout.isTTY &&
+    process.stderr.isTTY &&
+    !Object.hasOwn(process.env, "NO_COLOR") &&
+    !process.env.CI,
+  );
+}
+
+function formatColoredMessage(message: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Only basic SGR text styles are allowed through.
+  const textStyles = /(\u001b\[(?:0|1|2|22|3[0-7]|39|9[0-7])m)/g;
+  const terminalControls =
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Also remove incomplete commands around style sequences.
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
+
+  return message
+    .split(textStyles)
+    .map((part, index) => {
+      if (index % 2 === 1) {
+        return part;
+      }
+      return stripVTControlCharacters(part).replace(terminalControls, "");
+    })
+    .join("");
+}
+
 function formatErrorStack(error: Error): string {
   const causes = new Set<Error>();
   const stacks: string[] = [];
@@ -66,14 +93,7 @@ export function createChefLogger(options: LoggerOptions = {}): ChefLogger {
     ((text) => {
       process.stderr.write(text);
     });
-  const color =
-    options.color ??
-    Boolean(
-      process.stdout.isTTY &&
-      process.stderr.isTTY &&
-      !Object.hasOwn(process.env, "NO_COLOR") &&
-      !process.env.CI,
-    );
+  const color = options.color ?? supportsLogColor();
   const service =
     options.service ??
     (options.scope?.startsWith("@") ? options.scope : undefined);
@@ -88,7 +108,8 @@ export function createChefLogger(options: LoggerOptions = {}): ChefLogger {
 
       const fields: LogFields = event.args[1] ?? {};
       const { error, ...attributes } = fields;
-      const message = stripVTControlCharacters(format(event.args[0])).trimEnd();
+      const originalMessage = format(event.args[0]).trimEnd();
+      const message = stripVTControlCharacters(originalMessage).trimEnd();
 
       if (!message) {
         return;
@@ -126,14 +147,16 @@ export function createChefLogger(options: LoggerOptions = {}): ChefLogger {
         ? `\u001b[${level.color};1m${level.label}\u001b[0m`
         : level.label;
       const source = color && scope ? `\u001b[90m${scope}\u001b[0m` : scope;
-      const lines = message.split(/\r?\n/);
+      const lines = (
+        color ? formatColoredMessage(originalMessage) : message
+      ).split(/\r?\n/);
       if (errorStack) {
         lines.push(...errorStack.split(/\r?\n/));
       }
       const text = `${label}${source ? ` ${source}` : ""} › ${lines[0]}${lines
         .slice(1)
         .map((line) => `\n    ${line}`)
-        .join("")}\n`;
+        .join("")}${color ? "\u001b[0m" : ""}\n`;
 
       write(text);
     },

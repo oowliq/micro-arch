@@ -1,6 +1,21 @@
 import { expect, test } from "bun:test";
 import { createChefLogger } from "../src/logger";
 
+test("colored logs preserve text styles but discard terminal commands", () => {
+  const output: string[] = [];
+  const logger = createChefLogger({
+    color: true,
+    stdout: (line) => output.push(line),
+  });
+  logger.info("\u001b[36mАдрес\u001b[39m\u001b[2J\u001b]0;title\u0007");
+  expect(output[0]).toContain("\u001b[36mАдрес\u001b[39m");
+  expect(output[0]).not.toContain("\u001b[2J");
+  expect(output[0]).not.toContain("title");
+  logger.info("\u001b]0;unfinished\u001b[36mАдрес\u001b[39m\u0007");
+  expect(output[1]).not.toContain("\u001b]");
+  expect(output[1]).not.toContain("\u0007");
+});
+
 test("logger separates streams, preserves multiline diagnostics and filters debug", () => {
   const output: string[] = [];
   const errors: string[] = [];
