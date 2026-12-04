@@ -54,16 +54,15 @@ pnpm --filter @micro-chef-example/host dev
 
 ```text
 INFO @admin/catalog › ◆ Micro Chef · v0.1.0
-    └─ DEV · Сервер разработки готов
+    DEV · Сервер разработки готов
 
-    Режим:          development
-    Адрес сервера:  http://localhost:3000/
-    HMR:            включён
+    Приложение: @admin/catalog
+    Режим: development
+    Адрес сервера: http://localhost:3000/
+    HMR: включён
 
-    ── Прокси сервера · Backend
-     Локальный путь │ Назначение              │ Протокол
-    ────────────────┼─────────────────────────┼──────────
-     /api/*         │ http://localhost:8080/* │ HTTP/WS
+    Backend
+    /api/* → http://localhost:8080/*
 ```
 
 Сводки build/dev/preview показывают режим, адреса, маршруты backend и remote

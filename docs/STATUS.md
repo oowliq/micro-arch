@@ -1,5 +1,22 @@
 # Состояние Micro Chef
 
+## Плоские стартовые сводки — 2026-12-04
+
+По уточнению пользователя сводки больше не используют таблицы, колонки,
+декоративные линии и подписи протоколов. Параметры выводятся короткими строками,
+backend — путь → upstream, remote — имя → upstream с локальными путями ниже.
+Upstream каждого remote показывается один раз. Цвет оставлен для адресов сервера,
+backend-путей и имён remotes; подписи приглушены. Полные URL, скрытие секретов,
+production JSON, NO_COLOR и logLevel сохранены.
+
+Выполнены code-simplifier, финальный craftsmanship review и проверка diff.
+Цветной вывод проверен в TTY через Rsbuild → Logger, NO_COLOR — отдельно.
+`pnpm check`: **28/28 задач (24 из кеша)**, format/lint/build/typecheck,
+**252 unit**, **106 integration/compatibility**, **36 Chromium-сценариев**,
+проверка **8 tarballs**. macOS arm64 / Bun 1.4.5 / pnpm 12.25.1.
+Сохраняются три прежних lint info и предупреждение tsdown о TS 7.0.
+Windows CI не запускался. Посторонний раздел аудита в STATUS и assets сохранены.
+
 ## Оформление стартовых сводок — 2026-12-04
 
 Сводки build/dev/preview/start получили голубые заголовки и пути, зелёные

@@ -94,7 +94,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
     expect(requests).toEqual([]);
     expect(built.out).toContain("/app/__chef/remotes/test-remote/*");
     expect(built.out).toContain(`${upstream.url.origin}/test-remote/*`);
-    expect(built.out).toContain("GET/HEAD");
+    expect(built.out).toContain("Ресурсы: /app/__chef/remotes/test-remote/*");
     // Preview must use the build snapshot, not recompute the upstream from config.
     await writeFile(
       join(project.root, "chef.config.ts"),

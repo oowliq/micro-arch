@@ -36,8 +36,10 @@ test("summary distinguishes actual resource, API and public dev routes", () => {
   expect(output).toContain("https://apps.example.com/catalog/*");
   expect(output).toContain("/api/*");
   expect(output).toContain("http://localhost:8080/v1/*");
-  expect(output).toContain("GET/HEAD");
-  expect(output).toContain("HTTP/WS");
+  expect(output).toContain("Ресурсы:");
+  expect(output).toContain("API:");
+  expect(output).toContain("Публичный путь:");
+  expect(output.split("https://apps.example.com/catalog/*")).toHaveLength(2);
   expect(output).not.toContain("Cookie/Authorization");
   expect(output).not.toContain("/shell/api");
 });
