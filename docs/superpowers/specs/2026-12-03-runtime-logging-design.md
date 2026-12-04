@@ -16,7 +16,7 @@ service, logger, message. Error сериализуется через name/messa
 cause; framework validation/parse errors очищаются от входных значений; произвольные свойства Error не раскрываются. Development и отсутствие
 NODE_ENV сохраняют текст, цвета только TTY. Debug — явно. Help/version — текст.
 Формат касается и сборочных сообщений стандартного Logger, чтобы не смешивать
-форматы при явно заданном production. Прямой console стороннего кода не перехватывается.
+форматы при явно заданном production. Расширение 2026-12-04 направляет console.log/info/warn/error/debug в общий Logger; см. [контракт перехвата](2026-12-04-console-capture-design.md).
 
 Access log: метод, pathname без query, статус, request ID, длительность подготовки
 ответа в наносекундах. Успех — INFO, 4xx — WARN, 5xx — ERROR. Заголовки и тела

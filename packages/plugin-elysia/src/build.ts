@@ -90,11 +90,14 @@ export async function buildProduction(
     await writeFile(
       entry,
       `
-${serverConfigFile ? `import configuration from ${JSON.stringify(serverConfigFile)};` : "const configuration = { configure() {} };"}
 import { startProduction, runStandalone } from ${JSON.stringify(fileURLToPath(new URL("./production.js", import.meta.url)))};
 import { dirname } from "node:path";
 const metadata = JSON.parse(${JSON.stringify(JSON.stringify(metadata))});
-export const start = (overrides = {}) => startProduction(configuration, metadata, dirname(dirname(import.meta.path)), overrides);
+const loadConfiguration = async () => {
+  ${serverConfigFile ? `const { default: configuration } = await import(${JSON.stringify(serverConfigFile)});` : "const configuration = { configure() {} };"}
+  return configuration;
+};
+export const start = (overrides = {}) => startProduction(loadConfiguration, metadata, dirname(dirname(import.meta.path)), overrides);
 if (import.meta.main) { await runStandalone(() => start()); }
 `,
     );

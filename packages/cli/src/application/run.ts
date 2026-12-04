@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import {
   ChefError,
   createChefLogger,
+  captureConsole,
   createRegistry,
   createSession,
   loadConfig,
@@ -82,6 +83,7 @@ export async function runCli<
 ): Promise<number> {
   let logger = services.logger ?? createChefLogger();
   let debug = false;
+  let restoreConsole: (() => void) | undefined;
   let signals: ReturnType<typeof installSignals> | undefined;
   const environment = createEnvironment();
 
@@ -123,6 +125,7 @@ export async function runCli<
       mode: globals.mode ?? (command === "dev" ? "development" : "production"),
     };
 
+    restoreConsole = captureConsole(logger);
     signals = installSignals();
     environment.apply(await loadEnvironment(root, context.mode));
     const remoteVariables = await loadRemoteEnvironment({
@@ -177,13 +180,17 @@ export async function runCli<
       return 0;
     }
 
+    restoreConsole();
+    logger =
+      logger.child?.(`@${config.app.scope}/${config.app.name}`) ?? logger;
+    restoreConsole = captureConsole(logger);
+
     const session = createSession({
       ...context,
       app: config.app,
       config,
       signal: signals.signal,
-      logger:
-        logger.child?.(`@${config.app.scope}/${config.app.name}`) ?? logger,
+      logger,
       registry,
     });
 
@@ -215,6 +222,7 @@ export async function runCli<
 
     return error instanceof ChefError ? error.exitCode : 1;
   } finally {
+    restoreConsole?.();
     environment.dispose();
     signals?.dispose();
   }

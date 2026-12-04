@@ -54,7 +54,7 @@ function formatErrorStack(error: Error): string {
   return stripVTControlCharacters(stacks.join("\nПричина: "));
 }
 
-/** One reporter for CLI, plugins and native build-tool adapters. No global interception. */
+/** One reporter for CLI, plugins and native build-tool adapters. Console capture is owned by command lifecycles. */
 export function createChefLogger(options: LoggerOptions = {}): ChefLogger {
   const stdout =
     options.stdout ??

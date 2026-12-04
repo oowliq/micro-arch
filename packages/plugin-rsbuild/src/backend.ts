@@ -6,6 +6,7 @@ import { configureCsp, validateCspHeaders } from "./csp";
 import { join } from "node:path";
 import {
   resolveServerProvider,
+  filterServerLogger,
   formatCommandSummary,
   formatDestination,
   type ServerProvider,
@@ -16,7 +17,7 @@ import {
   registerBuildSummary,
   configureInfrastructureLogging,
 } from "./logging";
-import { ChefError } from "@micro-chef/core";
+import { captureConsole, ChefError } from "@micro-chef/core";
 import type { BuildContext, NativeValidator, RsbuildConfig } from "./config";
 import { prepareConfig } from "./compose-config";
 import { validateOutputDirectory, validateOutputRoot } from "./output";
@@ -140,6 +141,14 @@ async function initializeBackend(
           : "build",
   });
   const normalized = rsbuild.getNormalizedConfig();
+  context.onDispose(
+    captureConsole(
+      filterServerLogger(
+        context.logger,
+        rsbuild.logger.level === "log" ? "info" : rsbuild.logger.level,
+      ),
+    ),
+  );
   const base = normalizeDeploymentPrefix(normalized.server.base);
   for (const proxy of resourceProxies) {
     const publicPath = proxy.server?.publicPath;

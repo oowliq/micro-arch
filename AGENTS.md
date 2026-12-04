@@ -33,7 +33,7 @@ Micro Chef — самостоятельный CLI для микрофронте�
 
 ## Пользовательский вывод
 
-Текст собственных сообщений CLI, errors и help — на русском. Метки статуса не локализуются: INFO, SUCCESS, WARN, ERROR, DEBUG. Используй Logger из Core и createChefLogger (Consola), а не прямой console. Rsbuild получает customLogger, Rspack — infrastructureLogging.console. Не меняй глобальный console. Переводить можно известные служебные шаблоны, нельзя менять строки исходника/пути внутри compiler diagnostics. Debug только явно, цвета только TTY; сохраняй logLevel. Версии @rsbuild/core 2.3.6 и @module-federation/rsbuild-plugin 2.9.4 закреплены по запросу пользователя.
+Текст собственных сообщений CLI, errors и help — на русском. Метки статуса не локализуются: INFO, SUCCESS, WARN, ERROR, DEBUG. Используй Logger из Core и createChefLogger (Consola), а не прямой console. Rsbuild получает customLogger, Rspack — infrastructureLogging.console. Перехват console.log/info/warn/error/debug принадлежит lifecycle CLI/сервера и восстанавливается при завершении; используй общий captureConsole, не добавляй независимые глобальные подмены. Прямые stdout/stderr не перехватываются. Переводить можно известные служебные шаблоны, нельзя менять строки исходника/пути внутри compiler diagnostics. Debug только явно, цвета только TTY; сохраняй logLevel. Версии @rsbuild/core 2.3.6 и @module-federation/rsbuild-plugin 2.9.4 закреплены по запросу пользователя.
 
 ## Поддержка платформ
 

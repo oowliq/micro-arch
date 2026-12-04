@@ -6,3 +6,4 @@ export * from "./plugin";
 export * from "./session";
 export * from "./config-loader";
 export * from "./logger";
+export * from "./console";

@@ -14,7 +14,7 @@ test("preview and standalone emit only JSON runtime logs with access and error c
   const project = await fixture(
     `export default {app:{scope:'test',name:'logs'},federation:false,server:{host:'127.0.0.1',port:19561},backends:[{from:'/api',to:'http://127.0.0.1:1'}]};`,
     undefined,
-    `export default {configure(app){return app.get('/failure',()=>{throw new Error('runtime fixture failure');}).get('/ok',()=>({ok:true}));}};`,
+    `console.log('server module loaded'); export default {configure(app){console.info('server configured'); return app.get('/console',()=>{console.log('console count=%d',2,{ready:true}); console.error(new Error('console failure')); return 'ok';}).get('/failure',()=>{throw new Error('runtime fixture failure');}).get('/ok',()=>({ok:true}));}};`,
   );
   try {
     expect((await start(project.root, ["build"]).result()).code).toBe(0);
@@ -48,7 +48,13 @@ test("preview and standalone emit only JSON runtime logs with access and error c
       let captured: Awaited<ReturnType<typeof stop>>;
       try {
         await ready(19561, running, "/health");
-        for (const path of ["/ok", "/failure", "/api/down", "/missing.js"]) {
+        for (const path of [
+          "/ok",
+          "/console",
+          "/failure",
+          "/api/down",
+          "/missing.js",
+        ]) {
           const response = await fetch(
             `http://127.0.0.1:19561${path}?token=private-sentinel`,
             {
@@ -66,6 +72,30 @@ test("preview and standalone emit only JSON runtime logs with access and error c
       }
       const output = events(captured.out);
       const errors = events(captured.err);
+      expect(output).toContainEqual(
+        expect.objectContaining({
+          message: "server module loaded",
+          "log.level": "info",
+        }),
+      );
+      expect(output).toContainEqual(
+        expect.objectContaining({
+          message: "server configured",
+          "log.level": "info",
+        }),
+      );
+      expect(output).toContainEqual(
+        expect.objectContaining({
+          message: "console count=2 { ready: true }",
+          "log.level": "info",
+        }),
+      );
+      expect(errors).toContainEqual(
+        expect.objectContaining({
+          "error.message": "console failure",
+          "log.level": "error",
+        }),
+      );
       expect(
         output.some((entry) => entry["event.action"] === "server_started"),
       ).toBe(true);
@@ -107,7 +137,7 @@ for (const level of ["silent", "error", "warn"] as const) {
     const project = await fixture(
       `export default {app:{scope:'test',name:'log-level'},federation:false,server:{host:'127.0.0.1',port:19562},rsbuild:{configure(config){config.logLevel='${level}';}}};`,
       undefined,
-      `export default {configure(app){return app.get('/warning',()=>new Response('no',{status:403})).get('/failure',()=>{throw new Error('level fixture');});}};`,
+      `console.info('module info'); export default {configure(app){return app.get('/warning',()=>{console.info('console info'); console.warn('console warning'); console.error('console error'); return new Response('no',{status:403});}).get('/failure',()=>{throw new Error('level fixture');});}};`,
     );
     try {
       expect((await start(project.root, ["build"]).result()).code).toBe(0);
@@ -127,6 +157,12 @@ for (const level of ["silent", "error", "warn"] as const) {
         }
         expect(captured.out).toBe("");
         const errors = events(captured.err);
+        expect(
+          errors.some((entry) => entry.message === "console warning"),
+        ).toBe(level === "warn");
+        expect(errors.some((entry) => entry.message === "console error")).toBe(
+          level !== "silent",
+        );
         expect(errors.some((entry) => entry["log.level"] === "warn")).toBe(
           level === "warn",
         );

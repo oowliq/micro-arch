@@ -1,6 +1,11 @@
 import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
 import { readAppPrefix, readDeploymentPrefix } from "./deployment";
-import { createChefLogger, ChefError } from "@micro-chef/core";
+import {
+  captureConsole,
+  createChefLogger,
+  ChefError,
+  type Logger,
+} from "@micro-chef/core";
 import { createBackendHandler } from "./backends";
 import { createBackendWebSocketProxy } from "./backend-websocket";
 import { createRemoteServerProxy } from "./remote-server-proxy";
@@ -20,7 +25,7 @@ import type { ProductionMetadata, ServerConfig } from "./types";
 export type { ProductionOverrides } from "@micro-chef/server";
 
 export async function startProduction(
-  configuration: ServerConfig,
+  configuration: ServerConfig | (() => Promise<ServerConfig>),
   metadata: ProductionMetadata,
   directory: string,
   overrides: ProductionOverrides = {},
@@ -30,6 +35,41 @@ export async function startProduction(
       createChefLogger({ scope: "Elysia", service: metadata.application }),
     metadata.logLevel ?? (metadata.silent ? "silent" : "info"),
   );
+  const restoreConsole = captureConsole(logger);
+  try {
+    const resolved =
+      typeof configuration === "function"
+        ? await configuration()
+        : configuration;
+    const server = await startProductionServer(
+      resolved,
+      metadata,
+      directory,
+      overrides,
+      logger,
+    );
+    return {
+      async close() {
+        try {
+          await server.close();
+        } finally {
+          restoreConsole();
+        }
+      },
+    };
+  } catch (error) {
+    restoreConsole();
+    throw error;
+  }
+}
+
+async function startProductionServer(
+  configuration: ServerConfig,
+  metadata: ProductionMetadata,
+  directory: string,
+  overrides: ProductionOverrides,
+  logger: Logger,
+) {
   const command = overrides.command ?? "start";
 
   validateServerConfig(configuration);

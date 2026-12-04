@@ -1,5 +1,8 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-04: перехват console.log/info/warn/error/debug во время
+> работы CLI и сервера; [контракт](2026-12-04-console-capture-design.md).
+
 > Расширение 2026-12-03: встроенные health endpoints и ограниченный graceful shutdown.
 > См. [контракт проверок состояния](2026-12-03-health-checks-design.md).
 
