@@ -83,42 +83,21 @@ export function formatCommandSummary(settings: CommandSummary): string {
     const routes = backends.map(({ from, to }) =>
       formatConnection(`${from.replace(/\/$/, "")}/*`, `${to}/*`),
     );
-    sections.push([styleSummaryText("bold", "Backend"), ...routes].join("\n"));
-  }
-
-  for (const proxy of proxies) {
-    const upstream = `${new URL(".", proxy.upstream).href}*`;
-    const routes = [formatDetail("Ресурсы", `${proxy.prefix}*`)];
-    if (proxy.server) {
-      routes.push(
-        formatDetail("API", `${proxy.server.prefix.replace(/\/$/, "")}/*`),
-      );
-      if (settings.command === "dev" && proxy.server.publicPath) {
-        routes.push(
-          formatDetail("Публичный путь", `${proxy.server.publicPath}/*`),
-        );
-      }
-    }
-    sections.push(
-      [
-        formatConnection(proxy.name, upstream),
-        ...routes.map((route) => `  ${route}`),
-      ].join("\n"),
-    );
+    sections.push([styleSummaryText("bold", "Бекенды"), ...routes].join("\n"));
   }
 
   const directRemotes = (settings.remotes ?? []).filter(
     (remote) => !proxies.some((proxy) => proxy.name === remote.name),
   );
-  if (directRemotes.length) {
-    const connections = directRemotes.map(({ name, entry }) =>
-      formatConnection(name, entry),
-    );
+  const frontends = [
+    ...proxies.map(({ name, upstream }) =>
+      formatConnection(name, `${new URL(".", upstream).href}*`),
+    ),
+    ...directRemotes.map(({ name, entry }) => formatConnection(name, entry)),
+  ];
+  if (frontends.length) {
     sections.push(
-      [
-        styleSummaryText("bold", "Микрофронты · прямой доступ"),
-        ...connections,
-      ].join("\n"),
+      [styleSummaryText("bold", "Фронтенды"), ...frontends].join("\n"),
     );
   }
   return sections.join("\n\n");

@@ -3,7 +3,7 @@ import { formatCommandSummary } from "../src/summary";
 import { formatTable } from "../src/table";
 import { version } from "../package.json";
 
-test("summary distinguishes actual resource, API and public dev routes", () => {
+test("summary groups proxied and direct frontends once and hides internal routes", () => {
   const output = formatCommandSummary({
     command: "dev",
     mode: "development",
@@ -14,6 +14,10 @@ test("summary distinguishes actual resource, API and public dev routes", () => {
       {
         name: "@demo/catalog",
         entry: "https://apps.example.com/catalog/mf-manifest.json",
+      },
+      {
+        name: "@demo/widgets",
+        entry: "https://widgets.example.com/mf-manifest.json",
       },
     ],
     resourceProxies: [
@@ -30,15 +34,19 @@ test("summary distinguishes actual resource, API and public dev routes", () => {
     ],
   });
   expect(output).toContain(`Micro Chef · v${version}`);
-  expect(output).toContain("/shell/__chef/apps/demo-catalog/assets/*");
-  expect(output).toContain("/shell/__chef/apps/demo-catalog/server/*");
-  expect(output).toContain("/catalog/*");
+  expect(output).not.toContain("/__chef/");
+  expect(output).toContain("Бекенды");
+  expect(output.split("Фронтенды")).toHaveLength(2);
+  expect(output.split("@demo/catalog")).toHaveLength(2);
+  expect(output).toContain(
+    "@demo/widgets → https://widgets.example.com/mf-manifest.json",
+  );
   expect(output).toContain("https://apps.example.com/catalog/*");
   expect(output).toContain("/api/*");
   expect(output).toContain("http://localhost:8080/v1/*");
-  expect(output).toContain("Ресурсы:");
-  expect(output).toContain("API:");
-  expect(output).toContain("Публичный путь:");
+  expect(output).not.toContain("Ресурсы:");
+  expect(output).not.toContain("API:");
+  expect(output).not.toContain("Публичный путь:");
   expect(output.split("https://apps.example.com/catalog/*")).toHaveLength(2);
   expect(output).not.toContain("Cookie/Authorization");
   expect(output).not.toContain("/shell/api");
@@ -69,7 +77,7 @@ test("summaries redact URL credentials and query values without modifying config
   }
   expect(output).toContain("apps.example.com/catalog/mf-manifest.json");
   expect(output).toContain("api.example.com/v1");
-  expect(output).toContain("прямой доступ");
+  expect(output).toContain("Фронтенды");
   expect(output).toContain("при запуске сборки");
   expect(remote.entry).toBe(upstream);
 });

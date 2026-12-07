@@ -92,9 +92,11 @@ test("build optionally persists remote proxies in preview and relocated standalo
     ]).result();
     expect(built.code, built.err).toBe(0);
     expect(requests).toEqual([]);
-    expect(built.out).toContain("/app/__chef/remotes/test-remote/*");
+    expect(built.out).not.toContain("/app/__chef/remotes/test-remote/*");
     expect(built.out).toContain(`${upstream.url.origin}/test-remote/*`);
-    expect(built.out).toContain("Ресурсы: /app/__chef/remotes/test-remote/*");
+    expect(built.out).toContain(
+      `@test/remote → ${upstream.url.origin}/test-remote/*`,
+    );
     // Preview must use the build snapshot, not recompute the upstream from config.
     await writeFile(
       join(project.root, "chef.config.ts"),
@@ -109,7 +111,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
       await verify();
     } finally {
       const output = await stop(preview);
-      expect(output.out).toContain("/app/__chef/remotes/test-remote/*");
+      expect(output.out).not.toContain("/app/__chef/remotes/test-remote/*");
       expect(output.out).toContain(`${upstream.url.origin}/test-remote/*`);
     }
 
@@ -149,7 +151,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
       const output = await stop(standalone);
       expect(output.out.match(/Micro Chef · v/g)).toHaveLength(1);
       expect(output.out).toContain("START");
-      expect(output.out).toContain("/app/__chef/remotes/test-remote/*");
+      expect(output.out).not.toContain("/app/__chef/remotes/test-remote/*");
       expect(output.out).toContain(`${upstream.url.origin}/test-remote/*`);
     }
   } finally {
@@ -171,7 +173,7 @@ test("ordinary build keeps original entries and proxy build requires an upstream
     await writeFile(join(project.root, ".env"), "CHEF_TYPES_DISABLED=true\n");
     const built = await start(project.root, ["build"]).result();
     expect(built.code, built.err).toBe(0);
-    expect(built.out).toContain("Микрофронты · прямой доступ");
+    expect(built.out).toContain("Фронтенды");
     const preview = start(project.root, ["preview"], {
       CHEF_DEPLOYMENT_PREFIX: "/feature-42",
       CHEF_APP_PREFIX: "/shell",

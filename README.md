@@ -61,8 +61,11 @@ INFO @admin/catalog › ◆ Micro Chef · v0.1.0
     Адрес сервера: http://localhost:3000/
     HMR: включён
 
-    Backend
+    Бекенды
     /api/* → http://localhost:8080/*
+
+    Фронтенды
+    @admin/widgets → https://apps.example.com/widgets/*
 ```
 
 Сводки build/dev/preview показывают режим, адреса, маршруты backend и remote
