@@ -43,7 +43,7 @@ async function runProject(args: string[], plugin: ChefPlugin) {
 }
 
 test("CLI reserves backend command names and aliases even without its default preset", async () => {
-  for (const reserved of ["build", "dev", "preview"]) {
+  for (const reserved of ["build", "dev", "preview", "create"]) {
     for (const alias of [false, true]) {
       let handlerLoaded = false;
       const result = await runProject(["help", "--project"], {

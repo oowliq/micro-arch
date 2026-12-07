@@ -1,5 +1,9 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-07: генератор проектов теперь входит в CLI как встроенная
+> команда `chef create` без конфигурации. Это заменяет исключение генератора
+> из исходного MVP ниже. [Контракт](2026-12-07-create-project-design.md).
+
 > Серверный контракт 2026-12-04: `chef.server.ts` и `defineServer({ setup, routes })`
 > заменяют `chef.server.config.ts`/`configure`. Root setup распространяется на
 > встроенные обработчики; routes монтируются под basePath. Общие/backend headers

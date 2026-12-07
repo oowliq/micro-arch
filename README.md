@@ -42,6 +42,11 @@ pnpm --filter @micro-chef-example/host dev
 
 Команда CLI — `chef`, конфигурация — `chef.config.ts`, необязательный загрузчик окружения — `chef.env.ts`. Публичный API импортируется из `@micro-chef/cli`; пакеты используют scope `@micro-chef`, типы — префикс `Chef`, переменные окружения CLI — `CHEF_`. Старые имена не поддерживаются.
 
+`chef create my-app` создаёт проект из общего GitLab-репозитория HBS-шаблонов
+без существующего конфига и запускает `pnpm install`. Доступ — через `GL_TOKEN`,
+адрес — `--repository` или `CHEF_TEMPLATES_REPOSITORY` (встроенный дефолт пока
+пустой). [Формат шаблонов и параметры](docs/CREATE.md).
+
 ## Логи
 
 `NODE_ENV=production` включает JSON по одной строке на событие (поля ECS):

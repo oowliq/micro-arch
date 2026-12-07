@@ -1,0 +1,96 @@
+import { ChefError } from "@micro-chef/core";
+import {
+  maximumArchiveBytes,
+  unpackTemplates,
+  type ArchiveFile,
+} from "./archive";
+
+function archiveUrl(repository: string, ref: string | undefined): URL {
+  try {
+    const url = new URL(repository);
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (
+      (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    ) {
+      throw new Error();
+    }
+    const project = decodeURIComponent(url.pathname)
+      .replace(/^\//, "")
+      .replace(/\/$/, "")
+      .replace(/\.git$/, "");
+    const segments = project.split("/");
+    if (
+      segments.length < 2 ||
+      segments.some((segment) => !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(segment))
+    ) {
+      throw new Error();
+    }
+    const endpoint = new URL(
+      `/api/v4/projects/${encodeURIComponent(project)}/repository/archive.tar.gz`,
+      url.origin,
+    );
+    if (ref !== undefined) {
+      if (!ref.trim()) {
+        throw new Error();
+      }
+      endpoint.searchParams.set("sha", ref);
+    }
+    return endpoint;
+  } catch {
+    throw new ChefError(
+      "Укажите HTTPS URL проекта GitLab без credentials, query или fragment; --ref не должен быть пустым",
+    );
+  }
+}
+
+export async function downloadTemplates(
+  repository: string,
+  ref: string | undefined,
+  token: string,
+  signal: AbortSignal,
+): Promise<ArchiveFile[]> {
+  const endpoint = archiveUrl(repository, ref);
+  if (!token.trim() || /[\r\n]/.test(token)) {
+    throw new ChefError("Для доступа к шаблонам задайте GL_TOKEN в окружении");
+  }
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
+  try {
+    const response = await fetch(endpoint, {
+      headers: { "PRIVATE-TOKEN": token },
+      redirect: "manual",
+      signal: requestSignal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ChefError(
+        `GitLab не отдал архив шаблонов (HTTP ${response.status}). Проверьте адрес, ref и доступ GL_TOKEN к проекту`,
+      );
+    }
+    if (!response.body) {
+      throw new ChefError("GitLab вернул пустой архив шаблонов");
+    }
+    const chunks: Uint8Array[] = [];
+    let bytes = 0;
+    for await (const chunk of response.body) {
+      bytes += chunk.byteLength;
+      if (bytes > maximumArchiveBytes) {
+        throw new ChefError("Архив шаблонов превышает 50 МиБ");
+      }
+      chunks.push(chunk);
+    }
+    return await unpackTemplates(Buffer.concat(chunks), signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof ChefError) {
+      throw error;
+    }
+    // Transport errors can include request details; never attach them to debug output.
+    throw new ChefError(
+      "Не удалось скачать шаблоны через GitLab API. Проверьте соединение и доступность сервера (таймаут 60 секунд)",
+    );
+  }
+}

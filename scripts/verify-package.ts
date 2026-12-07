@@ -96,6 +96,12 @@ try {
   assert(help.includes("preview"));
   assert(help.includes("Micro Chef"));
   assert(help.includes("chef ["));
+  const createHelp = await command(
+    [installedBin, "create", "--help"],
+    consumer,
+  );
+  assert(createHelp.includes("--repository"));
+  assert(createHelp.includes("--skip-install"));
 
   if (process.platform === "win32") {
     const powershellHelp = await command(

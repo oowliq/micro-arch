@@ -48,6 +48,16 @@ export function bootstrap(argv: readonly string[]) {
     const { operands, unknown } = parser.parseOptions([...argv]);
     const remaining = [...operands, ...unknown];
 
+    if (remaining[0] === "create") {
+      for (const name of ["config", "mode", "target", "project"]) {
+        if (parser.getOptionValueSource(name) === "cli") {
+          throw new ChefError(
+            `Параметр --${name} не используется командой create`,
+          );
+        }
+      }
+    }
+
     return {
       globals: parser.opts<GlobalOptions>(),
       command: remaining[0],

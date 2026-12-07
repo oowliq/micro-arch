@@ -22,6 +22,9 @@ function createHelpProgram(): Command {
     .addHelpText(
       "after",
       "\nКоманды плагинов: chef help --project (исполняет конфигурацию проекта).\nПосле изменения конфигурации перезапустите Chef.",
+    )
+    .addCommand(
+      new Command("create").description("Создать проект из шаблона GitLab"),
     );
 }
 

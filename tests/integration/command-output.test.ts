@@ -8,7 +8,7 @@ test("build, dev and preview report effective routes with one versioned header",
   const project = await fixture(`export default {
     app: {scope: 'test', name: 'output'}, federation: false,
     basePath: '/shell', server: {host: '127.0.0.1', port: 19541},
-    backends: [{from: '/api', to: 'http://user:password@backend.example.com/v1?token=private'}]
+    backends: [{from: '/api', to: 'http://user:password@backend.example.com/v1?token=fixture-private-token'}]
   };`);
   try {
     const build = await start(project.root, [
@@ -23,7 +23,7 @@ test("build, dev and preview report effective routes with one versioned header",
     expect(build.out).toContain("при запуске сборки");
     expect(build.out).toContain("Клиент и сервер собраны");
     expect(build.out).not.toContain("password");
-    expect(build.out).not.toContain("private");
+    expect(build.out).not.toContain("fixture-private-token");
 
     const dev = start(project.root, ["dev"]);
     let devOutput = "";

@@ -17,6 +17,7 @@ import { globalHelp, projectHelp, commandHelp } from "./help";
 import { installSignals } from "./signals";
 import { createEnvironment, loadEnvironment } from "./environment";
 import { loadRemoteEnvironment } from "./remote-environment";
+import { createHelp, parseCreateOptions } from "../create/options";
 import type {
   ChefConfigContext,
   ChefConfigTransformContext,
@@ -24,6 +25,7 @@ import type {
 
 const buildCommandOwner = "chef:rsbuild";
 const reservedCommandOwners = new Map([
+  ["create", "chef:cli"],
   ["build", buildCommandOwner],
   ["dev", buildCommandOwner],
   ["preview", buildCommandOwner],
@@ -110,6 +112,19 @@ export async function runCli<
     }
 
     const root = resolve(globals.root ?? process.cwd());
+
+    if (command === "create") {
+      if (globals.help) {
+        writeOutput(createHelp());
+        return 0;
+      }
+      const options = parseCreateOptions(args);
+      restoreConsole = captureConsole(logger);
+      signals = installSignals();
+      const { runCreate } = await import("../create/run");
+      await runCreate(options, { root, logger, signal: signals.signal });
+      return signals.code ?? 0;
+    }
 
     if (command === "help" && !globals.project) {
       writeOutput(globalHelp);
