@@ -164,7 +164,7 @@ test("remote WebSocket proxy preserves upgrade while filtering upstream credenti
   try {
     for (const credentials of [false, true]) {
       const server = await startProduction(
-        { configure() {} },
+        { routes() {} },
         {
           base: "/",
           host: "127.0.0.1",

@@ -1,5 +1,12 @@
 # Переработка инфраструктуры Micro Chef
 
+Серверный контракт 2026-12-04: `chef.server.ts` экспортирует
+`defineServer({ setup?, routes? })`. Setup получает фактический корневой Elysia
+до встроенных обработчиков; routes — приложение под basePath. Общие и backend
+заголовки поддерживают null-удаление и наследование по каждому полю.
+Предыдущие `chef.server.config.ts`/`configure` отклоняются с миграционной
+диагностикой. [Дизайн](superpowers/specs/2026-12-04-server-module-design.md).
+
 Дополнительный пакет `@micro-chef/plugin-openapi` реализует `chef openapi` и
 beforeCommand для dev/build через программный API Kubb. Он не расширяет Core,
 ChefConfig или Rsbuild: schema/outputDir передаются фабрике, backends читаются
@@ -13,7 +20,7 @@ CLI владеет композицией и схемами. Стандартн�
 backend URL и host/port сохраняются в production-артефакте при build.
 Контракт — [CONFIGURATION.md](CONFIGURATION.md).
 
-Серверные обработчики перенесены в необязательный chef.server.config.ts,
+Серверные обработчики перенесены в необязательный chef.server.ts,
 общий для dev и production. Основной конфиг поставляет JSON server.options;
 серверная сборка больше не использует AST-проекцию и ts-morph. Публичный helper
 имеет отдельный entrypoint @micro-chef/cli/server. Подробности — [SERVER.md](SERVER.md).
@@ -59,7 +66,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 - `backend.ts` — native validation и lifecycle сборщика/серверов.
 - `commands/dev.ts` — запуск dev backend и ожидание abort/ошибки; прежний одноразовый диспетчер `serve.ts` удалён.
 - `packages/plugin-module-federation/src/plugin.ts` — ленивое подключение MF2.
-- `packages/plugin-elysia/src/config-loader.ts` — поиск и загрузка chef.server.config.ts; `build.ts` собирает модуль вместе со снимком данных без AST-проекции.
+- `packages/plugin-elysia/src/server-module.ts` — поиск и загрузка chef.server.ts; `build.ts` собирает модуль вместе со снимком данных без AST-проекции.
 
 ## Итоги проверки
 
@@ -75,7 +82,7 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Elysia
 
-Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. Контракт chef.server.config.ts принадлежит серверному пакету, полная Zod-схема ChefConfig — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а явный preset заменяет неявный стандартный пресет. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
+Добавлен пятый пакет `@micro-chef/plugin-elysia`: серверный контракт, Elysia lifecycle, dev-мост, выделение server-конфига и production bundle. Контракт chef.server.ts принадлежит серверному пакету, полная Zod-схема ChefConfig — CLI. Rsbuild остаётся владельцем build/dev/preview команд и использует нейтральный ServerProvider из @micro-chef/server. createElysiaPlugin() регистрирует его через setup; стандартный пресет включает Elysia, а явный preset заменяет неявный стандартный пресет. Preview делегируется провайдеру без создания сборщика. Подробности и ограничения — [SERVER.md](SERVER.md), принятый дизайн — [Elysia](superpowers/specs/2026-12-01-elysia-design.md).
 
 ## Встроенный React
 

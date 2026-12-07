@@ -19,7 +19,7 @@ function formatIssue(
     path.at(-1) === "server" &&
     issue.keys.includes("configure")
   ) {
-    return `  ${path.map(String).join(".")}.configure: перенесите обработчики в chef.server.config.ts`;
+    return `  ${path.map(String).join(".")}.configure: перенесите обработчики в chef.server.ts`;
   }
 
   if (issue.code === "invalid_union") {

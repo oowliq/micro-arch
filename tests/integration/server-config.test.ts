@@ -25,11 +25,11 @@ test("server module uses transformed data in dev and a standalone build without 
       "export const message = 'closure';",
     );
     await writeFile(
-      join(project.root, "chef.server.config.ts"),
+      join(project.root, "chef.server.ts"),
       `
       import {message} from './message';
       await Bun.write('server-imported','yes');
-      export default {configure(app,context) {
+      export default { routes(app,context) {
         if (!Object.isFrozen(context.options)) { throw new Error('server options must be immutable'); }
         return app.get('/api/value',()=>message+':'+context.options.label);
       }};
@@ -62,7 +62,7 @@ test("server module uses transformed data in dev and a standalone build without 
       false,
     );
     await writeFile(
-      join(project.root, "chef.server.config.ts"),
+      join(project.root, "chef.server.ts"),
       "throw new Error('current server module must not load');",
     );
     const preview = start(project.root, [
@@ -84,7 +84,7 @@ test("server module uses transformed data in dev and a standalone build without 
     const relocated = join(project.root, "relocated");
     await cp(join(project.root, "dist"), relocated, { recursive: true });
     await rm(join(project.root, "config"), { recursive: true });
-    await rm(join(project.root, "chef.server.config.ts"));
+    await rm(join(project.root, "chef.server.ts"));
     await rm(join(project.root, "message.ts"));
     const child = Bun.spawn(
       [process.execPath, "--no-env-file", join(relocated, "server/index.js")],
@@ -123,18 +123,18 @@ test("project help ignores a broken server module but dev rejects its invalid ex
   );
   try {
     await writeFile(
-      join(project.root, "chef.server.config.ts"),
+      join(project.root, "chef.server.ts"),
       "throw new Error('server import sentinel'); export default {};",
     );
     const help = await start(project.root, ["dev", "--help"]).result();
     expect(help.code, help.err).toBe(0);
     await writeFile(
-      join(project.root, "chef.server.config.ts"),
+      join(project.root, "chef.server.ts"),
       "export default {configure:42};",
     );
     const dev = await start(project.root, ["dev"]).result();
     expect(dev.code).not.toBe(0);
-    expect(dev.err).toContain("chef.server.config.ts");
+    expect(dev.err).toContain("chef.server.ts");
   } finally {
     await project.close();
   }
@@ -168,6 +168,24 @@ test("direct server builds reject options that would lose data in the snapshot",
   }
 });
 
+test("server build rejects removal of managed CSP before creating an artifact", async () => {
+  const project = await fixture("export default {};");
+  try {
+    await mkdir(join(project.root, "dist"));
+    await expect(
+      buildProduction(project.root, join(project.root, "dist"), {
+        ...productionSettings,
+        csp: { name: "Content-Security-Policy", value: "default-src 'none'" },
+        responseHeaders: {
+          "Content-Security-Policy": { value: null, inherit: false },
+        },
+      }),
+    ).rejects.toThrow("security.csp");
+  } finally {
+    await project.close();
+  }
+});
+
 test("an existing module exporting undefined is invalid in production", async () => {
   const project = await fixture(
     "export default {};",
@@ -186,7 +204,7 @@ test("an existing module exporting undefined is invalid in production", async ()
         const server = await artifact.start();
         await server.close();
       })(),
-    ).rejects.toThrow("chef.server.config.ts");
+    ).rejects.toThrow("chef.server.ts");
   } finally {
     await project.close();
   }
@@ -206,10 +224,10 @@ test("server bundles reject direct and symlink imports of the active main config
         await symlink(mainConfig, join(project.root, "alias.ts"), "file");
       }
       await writeFile(
-        join(project.root, "chef.server.config.ts"),
+        join(project.root, "chef.server.ts"),
         `
         import {label} from '${alias ? "./alias" : "./config/custom"}';
-        export default {configure(app){return app.get('/test',()=>label);}};
+        export default { routes(app){return app.get('/test',()=>label);}};
       `,
       );
       const directory = join(project.root, "dist");

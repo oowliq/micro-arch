@@ -9,8 +9,7 @@ const config = `export default {
  server: { host: '127.0.0.1', port: 31986 }
 };`;
 const serverConfig = `import { message } from './message';
-export default {
- configure(app) { return app.get('/api/message', () => message + ':' + (process.env.CHEF_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
+export default { routes(app) { return app.get('/api/message', () => message + ':' + (process.env.CHEF_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
 };`;
 
 test("Elysia configure serves API alongside frontend in dev and preview", async () => {
@@ -84,7 +83,7 @@ test("env files supply config and request handlers in dev and preview without em
   `,
     "document.body.textContent=import.meta.env.PUBLIC_ENV_MESSAGE;console.log(import.meta.env.CHEF_ENV_SERVER_TOKEN);",
     `const token = process.env.CHEF_ENV_SERVER_TOKEN;
-    export default {configure(app) { app.get('/api/env', () => token + ':' + process.env.CHEF_ENV_SERVER_TOKEN); }};`,
+    export default { routes(app) { app.get('/api/env', () => token + ':' + process.env.CHEF_ENV_SERVER_TOKEN); }};`,
   );
 
   try {
@@ -165,7 +164,7 @@ test("production artifact runs after relocation without project files and reads 
     });
     await rm(join(project.root, "chef.config.ts"));
     await rm(join(project.root, "message.ts"));
-    await rm(join(project.root, "chef.server.config.ts"));
+    await rm(join(project.root, "chef.server.ts"));
     await rm(join(project.root, "public"), { recursive: true });
     const child = Bun.spawn(
       [
@@ -229,7 +228,7 @@ test("production does not import the build config and preserves the server modul
  rsbuild:{configure(config){ return mergeRsbuildConfig(config,buildConfig); }}
  }; return config; };`,
     undefined,
-    `const value = 'preserved'; export default {async configure(app) { app.get('/api/value', () => value); }};`,
+    `const value = 'preserved'; export default {async routes(app) { app.get('/api/value', () => value); }};`,
   );
 
   try {
@@ -395,7 +394,7 @@ test("remote env feeds dev and preview while only public values enter client ass
   `,
     "document.body.textContent=import.meta.env.PUBLIC_REMOTE_VALUE;console.log(process.env.CHEF_REMOTE_SECRET);",
     `const secret = process.env.CHEF_REMOTE_SECRET;
-    export default {configure(app) { app.get('/api/env', () => secret + ':' + process.env.CHEF_REMOTE_SECRET); }};`,
+    export default { routes(app) { app.get('/api/env', () => secret + ':' + process.env.CHEF_REMOTE_SECRET); }};`,
   );
 
   try {

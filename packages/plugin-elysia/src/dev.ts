@@ -15,13 +15,14 @@ import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
+import { createResponseHeaderPolicy } from "./response-headers";
 import { createBackendWebSocketProxy } from "./backend-websocket";
 import { createRemoteServerProxy } from "./remote-server-proxy";
 import type {
   BackendProxy,
   ServerConfiguration,
   ServerContext,
-  ServerConfig,
+  ServerModule,
 } from "./types";
 
 export async function startDevelopment(
@@ -30,7 +31,7 @@ export async function startDevelopment(
   bridge: DevelopmentBridge,
   websocketPath: string,
   backends?: readonly BackendProxy[],
-  configuration?: ServerConfig,
+  configuration?: ServerModule,
   csp?: CspHeader,
   basePath = "",
   resourceProxies: readonly ResourceProxy[] = [],
@@ -42,6 +43,7 @@ export async function startDevelopment(
   const deploymentPrefix = readDeploymentPrefix();
   const appPrefix = readAppPrefix();
   const externalPrefix = `${deploymentPrefix}${appPrefix}`;
+  const responseHeaders = createResponseHeaderPolicy(options.headers, backends);
   const resources = createResourceProxyHandler(resourceProxies, context.logger);
   const websockets = createBackendWebSocketProxy(context.logger);
   const remoteServers = createRemoteServerProxy(
@@ -59,9 +61,22 @@ export async function startDevelopment(
     backends,
     context.logger,
     websockets.upgrade,
+    true,
+    responseHeaders,
   );
-  const app = await createApplication(configuration, context, csp, basePath);
-  const lifecycle = createServerLifecycle(app, context.logger, csp);
+  const app = await createApplication(
+    configuration,
+    context,
+    csp,
+    basePath,
+    responseHeaders,
+  );
+  const lifecycle = createServerLifecycle(
+    app,
+    context.logger,
+    csp,
+    responseHeaders,
+  );
   const internal = createServer((request, response) => {
     bridge.middlewares(request, response, (error) => {
       response.statusCode = error ? 500 : 404;
@@ -204,9 +219,16 @@ export async function startDevelopment(
         }
 
         const url = new URL(request.url);
+        const upstreamRequest = new Request(
+          `${origin}${url.pathname}${url.search}`,
+          request,
+        );
         const response = await fetch(
-          new Request(`${origin}${url.pathname}${url.search}`, request),
-          { redirect: "manual", decompress: false },
+          responseHeaders.prepareFrontendRequest(upstreamRequest),
+          {
+            redirect: "manual",
+            decompress: false,
+          },
         );
 
         const headers = forwardingHeaders(response.headers);

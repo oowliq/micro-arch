@@ -1,7 +1,7 @@
 export {
-  defineServerConfig,
-  type ServerConfig,
+  defineServer,
+  type ServerModule,
   type ServerContext,
   type ServerOptionsData,
   type ServerValue,
-} from "@micro-chef/plugin-elysia/config";
+} from "@micro-chef/plugin-elysia/server";

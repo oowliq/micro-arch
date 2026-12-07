@@ -22,8 +22,8 @@ export function createElysiaPlugin(): ChefPlugin {
       base,
       resourceProxies,
     }) {
-      const { loadServerConfig } = await import("./config-loader");
-      const configuration = await loadServerConfig(root);
+      const { loadServerModule } = await import("./server-module");
+      const configuration = await loadServerModule(root);
       const { startDevelopment } = await import("./dev");
       const running = await startDevelopment(
         server,

@@ -1,5 +1,60 @@
 # Состояние Micro Chef
 
+## Runtime-модуль chef.server.ts и удаление заголовков — 2026-12-04
+
+Согласованный контракт реализован: `defineServer({ setup?, routes? })` из
+`@micro-chef/cli/server`, тип `ServerModule`. Setup настраивает фактический
+корневой Elysia до frontend/backend fallbacks; routes монтируются под basePath.
+Локальные route-hooks изолированы одинаково с пустым и непустым basePath;
+onRequest и явно global/scoped hooks сохраняют нативную семантику Elysia.
+Health остаётся вне пользовательских middleware. Старые filename и configure
+отклоняются с диагностикой миграции. Примеры, fixtures и tarball smoke обновлены.
+
+Общие `value` и `backends[].headers` поддерживают null. Удаление наследуется,
+переопределяется backend и сохраняется в build snapshot. Удалённые frontend
+ETag/Last-Modified исключаются из conditional GET/HEAD и If-Range до обработки
+в dev/production. Можно убрать встроенные Cache-Control, nosniff и исходящий
+X-Request-ID, сохранив внутреннюю корреляцию логов. Конфликты транспортных
+заголовков и управляемого CSP отклоняются явно; CSP проверяется также при build.
+Нестандартные политики ресурсов задаются штатными hooks в setup, отдельного
+DSL для шрифтов/ассетов нет. [Контракт и примеры](SERVER.md).
+
+Выполнены typescript-craftsmanship, отдельный code-simplifier, независимое ревью
+и финальный просмотр diff. Замечания ревью по If-Range, build-конфликту CSP и
+невалидным экспортам воспроизведены и исправлены с регрессиями.
+`pnpm check`: **28/28 задач (6 из кеша)**, format/lint/build/typecheck,
+**282 unit**, **116 integration/compatibility**, **36 Chromium-сценариев**,
+проверка **8 tarballs**. macOS arm64 / Bun 1.4.5 / pnpm 12.25.1.
+Сохраняются три прежних lint info и предупреждение tsdown о TS 7.0.
+Windows CI не запускался. Посторонние изменения сохранены.
+
+## Общие и backend-заголовки — 2026-12-04
+
+Добавлены `server.headers` с обязательными `{ value, inherit }` для каждого
+заголовка и строковые `backends[].headers`. Общие заголовки действуют на
+ответы сервера; backend наследует только `inherit: true`, переопределяет
+значения без учёта регистра и добавляет свои. Выбор зависит от фактически
+выполненного обработчика, а не только от URL. Настройки работают на всех
+HTTP-статусах в dev, preview и standalone и сохраняются в build snapshot.
+Словарь общих заголовков заменяется целиком при композиции пресетов.
+
+Схемы и типы принадлежат server, применение — общему response boundary Elysia;
+Core не изменён. Проверяются HTTP-имена, значения и дубликаты без утечки значений.
+Сохранены streaming, cookies, WebSocket и управляемые CSP/X-Request-ID.
+`Vary` объединяется, no-store не ослабляется; метаданные frontend-представления
+остаются согласованными с условными запросами и сжатием. Dev обходит 304 при
+общем no-store только для GET/HEAD, сохраняя условия записи POST/PUT.
+Контракт и примеры — [SERVER.md](SERVER.md#заголовки-ответов),
+[дизайн](superpowers/specs/2026-12-04-response-headers-design.md).
+
+Выполнены code-simplifier, финальный craftsmanship/diff review и независимое
+ревью; замечания о no-store, Vary/валидаторах и request ID исправлены и покрыты
+регрессиями. `pnpm check`: **28/28 задач (14 из кеша)**, format/lint/build/typecheck,
+**271 unit**, **111 integration/compatibility**, **36 Chromium-сценариев**,
+проверка **8 tarballs**. macOS arm64 / Bun 1.4.5 / pnpm 12.25.1.
+Сохраняются три прежних lint info и предупреждение tsdown о TS 7.0.
+Windows CI не запускался. Посторонние изменения сохранены.
+
 ## Плоские стартовые сводки — 2026-12-04
 
 По уточнению пользователя сводки больше не используют таблицы, колонки,

@@ -30,8 +30,8 @@ test("Elysia loads the server module before starting compiler middleware", async
   const root = await mkdtemp(join(tmpdir(), "chef-dev-config-"));
   try {
     await writeFile(
-      join(root, "chef.server.config.ts"),
-      "export default {configure(app,context){throw new Error('module:'+context.options.label);}};",
+      join(root, "chef.server.ts"),
+      "export default {routes(app,context){throw new Error('module:'+context.options.label);}};",
     );
     const registry = createRegistry();
     const plugin = createElysiaPlugin();
@@ -51,7 +51,7 @@ test("Elysia loads the server module before starting compiler middleware", async
         bridge: {
           middlewares() {},
           connectWebSocket() {
-            throw new Error("configure was ignored");
+            throw new Error("routes was ignored");
           },
           async afterListen() {},
         },

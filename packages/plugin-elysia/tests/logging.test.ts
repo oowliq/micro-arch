@@ -22,14 +22,18 @@ for (const aot of [false, true]) {
       };
       const app = await createApplication(
         {
-          configure(initial) {
+          setup(initial) {
             initial.config.aot = aot;
-            return (replacement ? new Elysia({ aot }) : initial)
-              .onRequest(({ request }) => {
+            return (replacement ? new Elysia({ aot }) : initial).onRequest(
+              ({ request }) => {
                 if (new URL(request.url).pathname.endsWith("/early")) {
                   return new Response("blocked", { status: 401 });
                 }
-              })
+              },
+            );
+          },
+          routes(app) {
+            return app
               .get("/static", "hello")
               .get("/redirect", () =>
                 Response.redirect("http://localhost/target", 302),
@@ -115,7 +119,7 @@ for (const aot of [false, true]) {
 test("logging preserves root middleware on Chef fallback routes", async () => {
   const app = await createApplication(
     {
-      configure(app) {
+      setup(app) {
         return app
           .onBeforeHandle(() => new Response("blocked", { status: 401 }))
           .get("/private", () => "secret");
@@ -150,7 +154,7 @@ test("validation errors never log input values in JSON messages or stacks", asyn
     });
     const app = await createApplication(
       {
-        configure(app) {
+        setup(app) {
           return app.post("/login", () => "ok", {
             body: t.Object({ password: t.String(), age: t.Number() }),
           });

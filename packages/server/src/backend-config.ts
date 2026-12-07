@@ -1,6 +1,7 @@
 import { ChefError } from "@micro-chef/core";
 import { z } from "zod";
 import type { BackendProxy } from "./types";
+import { responseHeadersSchema } from "./response-headers";
 
 const prefixError =
   "укажите абсолютный путь без query, fragment, шаблонов или переходов ..";
@@ -15,6 +16,7 @@ const backendProxySchema = z.strictObject(
       )
       .transform((value) => value.replace(/\/+$/, "") || "/"),
     to: z.string({ error: "ожидалась строка" }),
+    headers: responseHeadersSchema.optional(),
     attributes: z
       .record(z.string(), z.string({ error: "ожидалась строка" }), {
         error: "ожидался объект строковых атрибутов",
@@ -24,7 +26,7 @@ const backendProxySchema = z.strictObject(
   {
     error: (issue) =>
       issue.code === "unrecognized_keys"
-        ? "допускаются только поля from, to и attributes"
+        ? "допускаются только поля from, to, headers и attributes"
         : "ожидался объект с from и to",
   },
 );

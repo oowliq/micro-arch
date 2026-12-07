@@ -1,11 +1,13 @@
 import type { RuntimeConfigSettings } from "./runtime-config";
 import type { CspHeader } from "./csp";
+import type { ServerHeaders } from "./response-headers";
 import type { IncomingMessage, ServerResponse, Server } from "node:http";
 import type { Logger } from "@micro-chef/core";
 
 export interface BackendProxy {
   readonly from: string;
   readonly to: string;
+  readonly headers?: Readonly<Record<string, string | null>>;
   readonly attributes?: Readonly<Record<string, string>>;
 }
 
@@ -37,6 +39,7 @@ export type ServerValue =
 export type ServerOptionsData = Readonly<Record<string, ServerValue>>;
 
 export interface ServerOptions {
+  readonly headers?: ServerHeaders;
   readonly publicUrl?: string;
   readonly host?: string;
   readonly port?: number;
@@ -81,6 +84,7 @@ export interface RemoteConnection {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  readonly responseHeaders?: ServerHeaders;
   /** Files whose URLs are content-addressed, as confirmed by the compiler. */
   readonly immutableAssets?: readonly string[];
   readonly application?: string;

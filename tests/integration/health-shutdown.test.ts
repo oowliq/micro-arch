@@ -13,7 +13,7 @@ test.skipIf(process.platform === "win32")(
     server: { host: '127.0.0.1', port: ${port} }
   };`,
       undefined,
-      `export default { configure(app) {
+      `export default { routes(app) {
     let entered = false;
     return app.get('/entered', () => entered ? 'yes' : new Response('no', {status:503}))
       .get('/slow', async () => { entered = true; await Bun.sleep(20000); return 'late'; });

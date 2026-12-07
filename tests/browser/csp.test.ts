@@ -214,7 +214,7 @@ for (const command of ["dev", "preview"] as const) {
       server: { host: "127.0.0.1", port: 31955 }, basePath: "/app", security: { csp: true }
     };`,
       undefined,
-      `export default { configure(app) { return app.get('/custom', () => new Response(
+      `export default { routes(app) { return app.get('/custom', () => new Response(
       '<!doctype html><html><body><script>document.body.dataset.inline = "executed"</script><script src="/app/runtime.js"></script></body></html>',
       {headers:{'content-type':'text/html'}}
     )); } };`,

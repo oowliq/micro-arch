@@ -12,7 +12,7 @@ test("CSP build snapshot survives preview config changes and standalone relocati
   const project = await fixture(
     config,
     undefined,
-    `export default { configure(app) { return app.get("/custom", () => new Response("<h1>Custom</h1>", {headers:{"content-type":"text/html"}})); } };`,
+    `export default { routes(app) { return app.get("/custom", () => new Response("<h1>Custom</h1>", {headers:{"content-type":"text/html"}})); } };`,
   );
   try {
     const build = await start(project.root, ["build"]).result();
@@ -48,7 +48,7 @@ test("CSP build snapshot survives preview config changes and standalone relocati
     });
     await rm(join(project.root, "src"), { recursive: true });
     await rm(join(project.root, "chef.config.ts"));
-    await rm(join(project.root, "chef.server.config.ts"));
+    await rm(join(project.root, "chef.server.ts"));
     const child = Bun.spawn(
       [
         process.execPath,
@@ -195,7 +195,7 @@ for (const command of ["dev", "preview"] as const) {
         backends: [{from:"/proxy",to:"http://127.0.0.1:${upstream.port}"}]
       };`,
         undefined,
-        `export default { configure(app) { return app
+        `export default { routes(app) { return app
         .onRequest(({request}) => { if(new URL(request.url).pathname === '/app/early') return new Response('early', {status:401}); })
         .onError(({error}) => { if(error.message === 'custom') return new Response('<h1>Failure</h1>', {status:503,headers:{'content-type':'text/html'}}); })
         .get('/custom', () => new Response('<h1>Custom</h1>', {headers:{'content-type':'text/html'}}))

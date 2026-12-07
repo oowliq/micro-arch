@@ -4,6 +4,8 @@ import {
   runtimeConfigSchema,
   serverOptionsSchema,
   cspSchema,
+  serverHeadersSchema,
+  responseHeadersSchema,
 } from "@micro-chef/server";
 import type { ChefPlugin } from "@micro-chef/core";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
@@ -246,6 +248,7 @@ export const chefConfigSchema = z.strictObject({
       host: nonEmptyString.default("localhost"),
       publicUrl: publicUrlSchema.optional(),
       options: serverOptionsSchema.optional(),
+      headers: serverHeadersSchema.optional(),
     })
     .prefault({}),
   output: z
@@ -281,6 +284,7 @@ export const chefConfigValuesSchema = z.strictObject({
       z.strictObject({
         from: z.string(),
         to: z.string(),
+        headers: responseHeadersSchema.optional(),
         attributes: attributesSchema.optional(),
       }),
     )
@@ -291,6 +295,7 @@ export const chefConfigValuesSchema = z.strictObject({
       host: z.string().optional(),
       publicUrl: z.string().optional(),
       options: serverOptionsSchema.optional(),
+      headers: serverHeadersSchema.optional(),
     })
     .optional(),
   output: z

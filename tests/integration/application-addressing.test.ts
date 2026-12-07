@@ -9,7 +9,7 @@ test("one root build serves managed HTML assets behind application and deploymen
   const project = await fixture(
     `export default { app:{scope:"demo",name:"address"}, federation:false, server:{host:"127.0.0.1",port:32530}, rsbuild:{configure(config){config.html={tags:[{tag:"script",attrs:{src:"/unrelated.js"},publicPath:false}]}}}} `,
     `import { appUrl } from ${runtime}; document.body.textContent=appUrl('/backend-env');`,
-    `export default { configure(app){ app.get('/backend-env',()=> 'own server'); } };`,
+    `export default { routes(app){ app.get('/backend-env',()=> 'own server'); } };`,
   );
   let running: ReturnType<typeof start> | undefined;
   try {

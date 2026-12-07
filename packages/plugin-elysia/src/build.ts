@@ -14,9 +14,10 @@ import {
   normalizeServerOptions,
   normalizeRuntimeConfig,
 } from "@micro-chef/server";
-import { findServerConfig } from "./config-loader";
+import { findServerModule } from "./server-module";
 import type { ProductionMetadata } from "./types";
 import { prepareStaticAssets } from "./static-assets";
+import { createResponseHeaderPolicy } from "./response-headers";
 
 export async function buildProduction(
   root: string,
@@ -24,7 +25,11 @@ export async function buildProduction(
   settings: Omit<ProductionMetadata, "files">,
   projectConfigFile = resolve(root, "chef.config.ts"),
 ) {
-  const serverConfigFile = await findServerConfig(root);
+  createResponseHeaderPolicy(
+    settings.responseHeaders,
+    settings.backends,
+  ).validateCsp(settings.csp);
+  const serverConfigFile = await findServerModule(root);
   const projectConfigPath = await realpath(projectConfigFile).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") {
@@ -94,7 +99,7 @@ import { startProduction, runStandalone } from ${JSON.stringify(fileURLToPath(ne
 import { dirname } from "node:path";
 const metadata = JSON.parse(${JSON.stringify(JSON.stringify(metadata))});
 const loadConfiguration = async () => {
-  ${serverConfigFile ? `const { default: configuration } = await import(${JSON.stringify(serverConfigFile)});` : "const configuration = { configure() {} };"}
+  ${serverConfigFile ? `const { default: configuration } = await import(${JSON.stringify(serverConfigFile)});` : "const configuration = {};"}
   return configuration;
 };
 export const start = (overrides = {}) => startProduction(loadConfiguration, metadata, dirname(dirname(import.meta.path)), overrides);
@@ -121,7 +126,7 @@ if (import.meta.main) { await runStandalone(() => start()); }
             build.onLoad({ filter: /.*/ }, async (args) => {
               if ((await realpath(args.path)) === projectConfigPath) {
                 throw new ChefError(
-                  "chef.server.config.ts не должен импортировать основной конфиг проекта",
+                  "chef.server.ts не должен импортировать основной конфиг проекта",
                 );
               }
               if (
@@ -130,7 +135,7 @@ if (import.meta.main) { await runStandalone(() => start()); }
                 )
               ) {
                 throw new ChefError(
-                  "Серверная конфигурация зависит от сборщика. chef.server.config.ts не должен импортировать chef.config.ts или сборочные плагины.",
+                  "Серверная конфигурация зависит от сборщика. chef.server.ts не должен импортировать chef.config.ts или сборочные плагины.",
                 );
               }
             });

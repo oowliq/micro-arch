@@ -1,15 +1,20 @@
 import { expect, test } from "bun:test";
 import type { Elysia } from "elysia";
-import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
+import type {
+  DevelopmentBridge,
+  CspHeader,
+  ServerHeaders,
+} from "@micro-chef/server";
 import { startDevelopment } from "../src/dev";
 
 async function startBridge(
   middlewares: DevelopmentBridge["middlewares"],
   csp?: CspHeader,
+  headers?: ServerHeaders,
 ) {
   let application: Elysia | undefined;
   const server = await startDevelopment(
-    { host: "127.0.0.1", port: 0 },
+    { host: "127.0.0.1", port: 0, headers },
     {
       command: "dev",
       mode: "development",
@@ -20,7 +25,7 @@ async function startBridge(
     "/hmr",
     [],
     {
-      configure(app) {
+      setup(app) {
         application = app;
       },
     },
@@ -37,6 +42,62 @@ async function startBridge(
 }
 
 const original = new TextEncoder().encode("opaque representation");
+
+test("dev ignores conditional ranges whose validator was explicitly removed", async () => {
+  for (const removed of ["ETag", "Last-Modified"]) {
+    const server = await startBridge(
+      (request, response) => {
+        response.writeHead(request.headers.range ? 206 : 200);
+        response.end("content");
+      },
+      undefined,
+      { [removed]: { value: null, inherit: false } },
+    );
+    try {
+      for (const condition of ['"version"', "Wed, 01 Jan 2020 00:00:00 GMT"]) {
+        const response = await fetch(server.origin, {
+          headers: { Range: "bytes=0-2", "If-Range": condition },
+        });
+        const deleted =
+          (condition.startsWith('"') ? "ETag" : "Last-Modified") === removed;
+        expect(response.status).toBe(deleted ? 200 : 206);
+        await response.arrayBuffer();
+      }
+    } finally {
+      await server.close();
+    }
+  }
+});
+
+test("no-store removes frontend cache validators only for GET and HEAD, preserving write preconditions", async () => {
+  const server = await startBridge(
+    (request, response) => {
+      const condition = request.headers["if-none-match"];
+      response.writeHead(condition ? 412 : 200, {
+        "X-Received-Condition": condition ?? "absent",
+      });
+      response.end();
+    },
+    undefined,
+    { "Cache-Control": { value: "no-store", inherit: false } },
+  );
+  try {
+    for (const method of ["GET", "HEAD", "POST", "PUT"]) {
+      const response = await fetch(server.origin, {
+        method,
+        headers: { "If-None-Match": "*" },
+      });
+      const write = method === "POST" || method === "PUT";
+      expect(response.status).toBe(write ? 412 : 200);
+      expect(response.headers.get("x-received-condition")).toBe(
+        write ? "*" : "absent",
+      );
+      await response.arrayBuffer();
+    }
+  } finally {
+    await server.close();
+  }
+});
 const representations = [
   { encoding: "gzip", bytes: Bun.gzipSync(original) },
   { encoding: "zstd", bytes: Bun.zstdCompressSync(original) },

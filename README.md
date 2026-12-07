@@ -416,7 +416,7 @@ export default defineConfig({
 
 ## Сервер
 
-Стандартный пресет подключает Chef-плагин Elysia; другой сервер определяется составом `plugins` в пресетах и проекте. Пользовательские обработчики Elysia задаются в необязательном `chef.server.config.ts` через `defineServerConfig` из `@micro-chef/cli/server`; данные для них — в `server.options` основного конфига. `chef dev` обслуживает фронт с HMR; `chef build` выпускает frontend и `dist/server/index.js`; `chef preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
+Стандартный пресет подключает Chef-плагин Elysia; другой сервер определяется составом `plugins` в пресетах и проекте. Пользовательские обработчики Elysia задаются в необязательном `chef.server.ts` через `defineServer` из `@micro-chef/cli/server`; данные для них — в `server.options` основного конфига. `chef dev` обслуживает фронт с HMR; `chef build` выпускает frontend и `dist/server/index.js`; `chef preview` запускает готовый результат. Production: `bun --no-env-file dist/server/index.js`. [Конфигурация и поставка сервера](docs/SERVER.md).
 
 ## Архитектура и ограничения
 

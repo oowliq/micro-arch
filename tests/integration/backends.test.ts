@@ -50,7 +50,7 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
     server:{host:'127.0.0.1',port:31992}
   });`,
     undefined,
-    `export default {configure(app){return app.get('/api/local',()=> 'local route');}};`,
+    `export default { routes(app){return app.get('/api/local',()=> 'local route');}};`,
   );
   const verify = async (prefix: string) => {
     const socket = new WebSocket(

@@ -1,5 +1,6 @@
 import type { Logger } from "@micro-chef/core";
 import type { BackendProxy } from "./types";
+import type { ResponseHeaderPolicy } from "./response-headers";
 import type { BackendUpgrade, BackendProxyServer } from "./backend-websocket";
 import {
   normalizeBackends,
@@ -17,12 +18,14 @@ export function createBackendHandler(
   logger: Logger,
   upgrade?: BackendUpgrade,
   forwardCredentials = true,
+  responseHeaders?: ResponseHeaderPolicy,
 ) {
   return createBackendTransport(
     normalizeBackends(backends),
     logger,
     upgrade,
     forwardCredentials,
+    responseHeaders,
   );
 }
 
@@ -32,6 +35,7 @@ export function createBackendTransport(
   logger: Logger,
   upgrade?: BackendUpgrade,
   forwardCredentials = true,
+  responseHeaders?: ResponseHeaderPolicy,
 ) {
   const mappings = [...backends].sort(
     (left, right) => right.from.length - left.from.length,
@@ -53,6 +57,8 @@ export function createBackendTransport(
     if (!backend) {
       return undefined;
     }
+
+    responseHeaders?.selectBackend(request, backend);
 
     const suffix =
       backend.from === "/"

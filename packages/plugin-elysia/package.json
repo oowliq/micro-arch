@@ -19,9 +19,9 @@
       "types": "./dist/production.d.ts",
       "import": "./dist/production.js"
     },
-    "./config": {
-      "types": "./dist/config.d.ts",
-      "import": "./dist/config.js"
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
     }
   },
   "files": [
@@ -38,7 +38,7 @@
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsdown src/index.ts src/dev.ts src/build.ts src/production.ts src/config.ts --config ../../tsdown.config.ts",
+    "build": "tsdown src/index.ts src/dev.ts src/build.ts src/production.ts src/server.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   }

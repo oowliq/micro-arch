@@ -1,5 +1,11 @@
 # Micro Chef: архитектура MVP
 
+> Серверный контракт 2026-12-04: `chef.server.ts` и `defineServer({ setup, routes })`
+> заменяют `chef.server.config.ts`/`configure`. Root setup распространяется на
+> встроенные обработчики; routes монтируются под basePath. Общие/backend headers
+> поддерживают наследование и удаление через null.
+> [Приоритетный контракт](2026-12-04-server-module-design.md).
+
 > Расширение 2026-12-04: перехват console.log/info/warn/error/debug во время
 > работы CLI и сервера; [контракт](2026-12-04-console-capture-design.md).
 

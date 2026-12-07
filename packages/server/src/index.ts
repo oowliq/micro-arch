@@ -1,5 +1,10 @@
 export type * from "./types";
 export {
+  serverHeadersSchema,
+  responseHeadersSchema,
+  type ServerHeaders,
+} from "./response-headers";
+export {
   formatCommandSummary,
   formatDestination,
   type CommandSummary,

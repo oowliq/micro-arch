@@ -10,7 +10,7 @@ for (const debug of [false, true]) {
       };`,
       undefined,
       `import handler from './nonexistent-handler';
-export default {configure(app) {return app.get('/api', handler);}};`,
+export default { routes(app) {return app.get('/api', handler);}};`,
     );
     try {
       const result = await start(project.root, [
@@ -23,7 +23,7 @@ export default {configure(app) {return app.get('/api', handler);}};`,
         "Не удалось собрать production-сервер Elysia",
       );
       expect(result.err).toContain("./nonexistent-handler");
-      expect(result.err).toContain("chef.server.config.ts:1:");
+      expect(result.err).toContain("chef.server.ts:1:");
       expect(result.err).toContain(
         "import handler from './nonexistent-handler';",
       );
@@ -43,7 +43,7 @@ test("server build preserves native syntax diagnostics", async () => {
   try {
     const result = await start(project.root, ["build"]).result();
     expect(result.code).toBe(1);
-    expect(result.err).toContain("chef.server.config.ts:1:");
+    expect(result.err).toContain("chef.server.ts:1:");
     expect(result.err).toContain("export default {configure( {;");
     expect(result.err).toContain("Expected");
   } finally {

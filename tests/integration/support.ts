@@ -16,7 +16,7 @@ export async function fixture(
   await writeFile(join(root, "chef.config.ts"), config);
 
   if (serverConfig !== undefined) {
-    await writeFile(join(root, "chef.server.config.ts"), serverConfig);
+    await writeFile(join(root, "chef.server.ts"), serverConfig);
   }
 
   return { root, close: () => rm(root, { recursive: true, force: true }) };

@@ -7,6 +7,7 @@ import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { ProductionMetadata } from "./types";
 import { assetEtag, compressAsset, type AssetEncoding } from "./static-assets";
 import { appendVary, assetResponse, selectEncoding } from "./static-http";
+import { createResponseHeaderPolicy } from "./response-headers";
 
 /** Only frontend files recorded by the build may be served; server code is never public. */
 export async function createAssetHandler(
@@ -20,6 +21,10 @@ export async function createAssetHandler(
   const immutable = new Set(metadata.immutableAssets);
   const base = metadata.base.replace(/\/+$/, "");
   const prefix = `${base}/`;
+  const responseHeaders = createResponseHeaderPolicy(metadata.responseHeaders);
+  const cacheControl = Object.entries(metadata.responseHeaders ?? {}).find(
+    ([name]) => name.toLowerCase() === "cache-control",
+  )?.[1].value;
 
   async function readAsset(name: string) {
     const path = resolve(root, name);
@@ -156,6 +161,13 @@ export async function createAssetHandler(
     }
 
     const headers = new Headers(metadata.headers);
+    // Cache policy must be known before choosing a conditional 304 or a file representation.
+    if (
+      cacheControl != null &&
+      !/\bno-store\b/i.test(headers.get("Cache-Control") ?? "")
+    ) {
+      headers.set("Cache-Control", cacheControl);
+    }
     headers.set("X-Content-Type-Options", "nosniff");
     const origin = request.headers.get("origin");
 
@@ -282,6 +294,15 @@ export async function createAssetHandler(
     } else {
       headers.delete("Content-Encoding");
     }
-    return assetResponse(request, body, headers);
+    const cacheable =
+      !preparedAsset &&
+      !/\bno-store\b/i.test(headers.get("Cache-Control") ?? "");
+    responseHeaders.applyFrontend(headers);
+    return assetResponse(
+      responseHeaders.prepareFrontendRequest(request),
+      body,
+      headers,
+      cacheable,
+    );
   };
 }

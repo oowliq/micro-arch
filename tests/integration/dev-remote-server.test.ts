@@ -41,7 +41,7 @@ test("declared dev remotes proxy public API paths with credentials and respect e
   const project = await fixture(
     `export default {app:{scope:'demo',name:'host'},basePath:'/host',server:{host:'127.0.0.1',port:32540},federation:{devOrigin:${JSON.stringify(upstream.url.origin)},remotes:['@demo/layout',{name:'@demo/isolated',entry:'/isolated/mf-manifest.json',serverProxy:{credentials:false}}]},backends:[{from:'/demo-layout/override',to:${JSON.stringify(`${upstream.url.origin}/explicit`)}}]};`,
     undefined,
-    `export default {configure(app){return app.get('/own',()=> 'local');}};`,
+    `export default { routes(app){return app.get('/own',()=> 'local');}};`,
   );
   let running: ReturnType<typeof start> | undefined;
   try {
@@ -147,7 +147,7 @@ test("local handlers override remote public paths with URL characters", async ()
   const project = await fixture(
     `export default {app:{scope:'demo',name:'host'},server:{host:'127.0.0.1',port:32542},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(`${upstream.url.origin}/demo+layout/mf-manifest.json`)}}]}};`,
     undefined,
-    `export default {configure(app){return app.get('/demo+layout/api/local',()=> 'local');}};`,
+    `export default { routes(app){return app.get('/demo+layout/api/local',()=> 'local');}};`,
   );
   const running = start(project.root, ["dev"], { CHEF_TYPES_DISABLED: "true" });
   try {

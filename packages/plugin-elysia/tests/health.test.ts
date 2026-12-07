@@ -5,7 +5,7 @@ import type {
   CspHeader,
   ServerHandle,
 } from "@micro-chef/server";
-import type { ServerConfig } from "../src/types";
+import type { ServerModule } from "../src/types";
 import { startDevelopment } from "../src/dev";
 import { startProduction } from "../src/production";
 
@@ -19,7 +19,7 @@ const paths = [
 
 async function startServer(
   mode: "dev" | "production",
-  configure: ServerConfig["configure"],
+  setup: ServerModule["setup"],
   base = "",
   afterListen: DevelopmentBridge["afterListen"] = async () => {},
   csp?: CspHeader,
@@ -47,13 +47,13 @@ async function startServer(
       },
       "/hmr",
       [],
-      { configure },
+      { setup },
       csp,
       base,
     );
   } else {
     server = await startProduction(
-      { configure },
+      { setup },
       {
         ...address,
         base,

@@ -15,7 +15,7 @@ CORS remote разрешает только origin host. React и React DOM яв
 
 ## Elysia
 
-Host регистрирует `/api/health` через `configure` в `chef.server.config.ts`. Маршрут работает в dev и production preview. После build можно запустить `bun --no-env-file dist/server/index.js` из каталога host/remote; переносится весь dist. См. [сервер](../docs/SERVER.md).
+Host регистрирует `/api/health` через `routes` в `chef.server.ts`. Маршрут работает в dev и production preview. После build можно запустить `bun --no-env-file dist/server/index.js` из каталога host/remote; переносится весь dist. См. [сервер](../docs/SERVER.md).
 
 ## React
 

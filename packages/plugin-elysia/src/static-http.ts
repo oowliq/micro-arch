@@ -1,12 +1,22 @@
 import type { AssetEncoding } from "./static-assets";
 
-export function appendVary(headers: Headers, name: string): void {
+export function appendVary(headers: Headers, value: string): void {
   const fields = (headers.get("Vary") ?? "")
     .toLowerCase()
     .split(",")
     .map((field) => field.trim());
-  if (!fields.includes("*") && !fields.includes(name.toLowerCase())) {
-    headers.append("Vary", name);
+  if (fields.includes("*")) {
+    return;
+  }
+  for (const name of value.split(",").map((field) => field.trim())) {
+    if (name === "*") {
+      headers.set("Vary", "*");
+      return;
+    }
+    if (name && !fields.includes(name.toLowerCase())) {
+      headers.append("Vary", name);
+      fields.push(name.toLowerCase());
+    }
   }
 }
 
@@ -116,11 +126,13 @@ export function assetResponse(
   request: Request,
   body: Blob,
   headers: Headers,
+  allowNotModified = true,
 ): Response {
   headers.set("Content-Length", String(body.size));
   headers.set("Accept-Ranges", "bytes");
 
   if (
+    allowNotModified &&
     !/\bno-store\b/i.test(headers.get("Cache-Control") ?? "") &&
     isNotModified(request, headers)
   ) {

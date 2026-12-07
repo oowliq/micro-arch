@@ -18,14 +18,15 @@ import {
 } from "@micro-chef/server";
 import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
+import { createResponseHeaderPolicy } from "./response-headers";
 import { createAssetHandler } from "./static";
-import { validateServerConfig } from "./config-loader";
-import type { ProductionMetadata, ServerConfig } from "./types";
+import { validateServerModule } from "./server-module";
+import type { ProductionMetadata, ServerModule } from "./types";
 
 export type { ProductionOverrides } from "@micro-chef/server";
 
 export async function startProduction(
-  configuration: ServerConfig | (() => Promise<ServerConfig>),
+  configuration: ServerModule | (() => Promise<ServerModule>),
   metadata: ProductionMetadata,
   directory: string,
   overrides: ProductionOverrides = {},
@@ -64,7 +65,7 @@ export async function startProduction(
 }
 
 async function startProductionServer(
-  configuration: ServerConfig,
+  configuration: ServerModule,
   metadata: ProductionMetadata,
   directory: string,
   overrides: ProductionOverrides,
@@ -72,7 +73,7 @@ async function startProductionServer(
 ) {
   const command = overrides.command ?? "start";
 
-  validateServerConfig(configuration);
+  validateServerModule(configuration);
   const deploymentPrefix = readDeploymentPrefix();
   const appPrefix = readAppPrefix();
 
@@ -84,6 +85,10 @@ async function startProductionServer(
   }
 
   const websockets = createBackendWebSocketProxy(logger);
+  const responseHeaders = createResponseHeaderPolicy(
+    metadata.responseHeaders,
+    metadata.backends,
+  );
   const remoteServers = createRemoteServerProxy(
     metadata.resourceProxies,
     logger,
@@ -93,6 +98,8 @@ async function startProductionServer(
     metadata.backends,
     logger,
     websockets.upgrade,
+    true,
+    responseHeaders,
   );
   const resources = createResourceProxyHandler(
     metadata.resourceProxies,
@@ -109,8 +116,14 @@ async function startProductionServer(
     },
     metadata.csp,
     metadata.base,
+    responseHeaders,
   );
-  const lifecycle = createServerLifecycle(app, logger, metadata.csp);
+  const lifecycle = createServerLifecycle(
+    app,
+    logger,
+    metadata.csp,
+    responseHeaders,
+  );
   const assets = await createAssetHandler(
     directory,
     metadata,
@@ -131,7 +144,10 @@ async function startProductionServer(
       }
 
       const proxied = await proxy(request, server);
-      return proxied !== undefined ? (proxied ?? undefined) : assets(request);
+      if (proxied !== undefined) {
+        return proxied ?? undefined;
+      }
+      return assets(request);
     },
     {
       parse: "none",

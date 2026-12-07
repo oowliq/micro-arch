@@ -9,7 +9,11 @@ const logger = { info() {}, warn() {}, error() {} };
 async function startProxy(backends: BackendProxy[], errors: string[] = []) {
   let application: Elysia | undefined;
   const server = await startDevelopment(
-    { host: "127.0.0.1", port: 0 },
+    {
+      host: "127.0.0.1",
+      port: 0,
+      headers: { "X-Common": { value: "common", inherit: true } },
+    },
     {
       command: "dev",
       mode: "development",
@@ -31,7 +35,7 @@ async function startProxy(backends: BackendProxy[], errors: string[] = []) {
     "/hmr",
     backends,
     {
-      configure(app) {
+      setup(app) {
         application = app;
         return app.ws("/api/local", {
           open(ws) {

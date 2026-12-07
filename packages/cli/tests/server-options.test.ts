@@ -40,8 +40,8 @@ test("server options preserve JSON data and reject values lost in serialization"
   }
 });
 
-test("inline server callbacks report the migration to chef.server.config.ts", () => {
+test("inline server callbacks report the migration to chef.server.ts", () => {
   expect(() => validateConfig({ app, server: { configure() {} } })).toThrow(
-    /chef.server.config.ts/,
+    /chef.server.ts/,
   );
 });

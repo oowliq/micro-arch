@@ -15,13 +15,13 @@ export default defineConfig({
 });
 ```
 
-Дополнительные обработчики находятся в необязательном `chef.server.config.ts`:
+Дополнительные обработчики находятся в необязательном `chef.server.ts`:
 
 ```ts
-import { defineServerConfig } from "@micro-chef/cli/server";
+import { defineServer } from "@micro-chef/cli/server";
 
-export default defineServerConfig({
-  configure(app, context) {
+export default defineServer({
+  routes(app, context) {
     return app.get("/api/health", () => ({
       status: "ok",
       service: context.options.serviceName,
@@ -34,15 +34,49 @@ export default defineServerConfig({
 в другой директории. Без файла работают встроенные proxy, static и dev/HMR.
 Изменение серверного модуля требует перезапуска dev-команды.
 
-`configure` получает Elysia и контекст `{ command, mode, logger, options }`.
+`setup` и `routes` получают Elysia и контекст `{ command, mode, logger, options }`.
 Допускается async-функция, возврат расширенного приложения либо изменение
 переданного экземпляра без возврата. `listen`/`stop` выполняет Chef.
+
+`setup` вызывается на корневом сервере до регистрации пользовательских маршрутов
+и встроенных обработчиков. Здесь подключаются общие плагины, middleware и
+параметры `serve`. Корень не заменяется при заданном `basePath`. Например,
+заголовки только для шрифтов можно добавить штатным lifecycle Elysia:
+
+```ts
+export default defineServer({
+  setup(server) {
+    return server.onAfterHandle(({ request, set }) => {
+      if (new URL(request.url).pathname.endsWith(".woff2")) {
+        set.headers["Timing-Allow-Origin"] = "https://portal.example.com";
+      }
+    });
+  },
+  routes(app) {
+    return app.get("/api/version", () => ({ version: "1" }));
+  },
+});
+```
+
+`routes` работает с отдельным приложением: его локальные `onBeforeHandle`,
+`onAfterHandle` и другие route-hooks применяются к его маршрутам, одинаково
+при пустом и непустом `basePath`. Сохраняются правила Elysia: `onRequest`
+глобален даже внутри plugin, а явно scoped/global hooks могут выходить за
+локальную область. Общие hooks размещайте в `setup`, авторизацию локального
+API — в `onBeforeHandle` внутри `routes`. Root-маршруты из `setup` не получают
+`basePath`; `prefix` корня запрещён, используйте `group`. Health-пробы работают
+отдельно и обходят пользовательские middleware/авторизацию.
+
+`onAfterHandle` выполняется на своём этапе lifecycle; ранний ответ из
+`onRequest` не проходит все последующие hooks. Для заголовка на всех статусах,
+включая ранние ответы и health, используйте декларативный `server.headers`.
 
 Пользовательские маршруты монтируются под `basePath` вместе со статикой:
 `.get("/api/health", ...)` при `basePath: "/app"` доступен как `/app/api/health`.
 Это относится и к WebSocket. Собственный `prefix` возвращённого экземпляра
-Elysia становится вложенным в `basePath`; настройки сервера и lifecycle hooks
-сохраняются. Runtime config встраивается в JS при запуске, отдельного endpoint нет.
+Elysia из `routes` становится вложенным в `basePath`; lifecycle hooks
+сохраняются. Параметры сервера задавайте в `setup`. Runtime config встраивается
+в JS при запуске, отдельного endpoint нет.
 Фронт использует `appUrl("/api/health")` из `@micro-chef/runtime`.
 При strip ingress оставьте `basePath` пустым и задайте `CHEF_APP_PREFIX` при
 запуске. [Адресация, feature deploy и миграция](DEPLOYMENT.md).
@@ -53,9 +87,94 @@ NaN/Infinity, -0, Symbol, ключи `__proto__` и циклы отклоняю�
 runtime-секреты читайте из process.env внутри серверного модуля.
 
 Старый inline `server.configure` в chef.config.ts удалён. Перенесите его тело
-в `configure` отдельного файла, а захваченные build-time значения — в
+в `routes` отдельного файла (общие middleware — в `setup`), а захваченные build-time значения — в
 `server.options`. Для типизации используйте `@micro-chef/cli/server`;
 основной `@micro-chef/cli` предназначен для build-конфигурации.
+Файл `chef.server.config.ts` больше не поддерживается: переименуйте его в
+`chef.server.ts`, helper — в `defineServer`, `configure` разделите на `setup`
+и `routes`. Старое имя вызывает ошибку даже при наличии нового файла.
+
+## Заголовки ответов
+
+`server.headers` задаёт общие HTTP-заголовки. У каждого заголовка обязательны
+`value` (строка или `null`) и `inherit` (наследуется ли ответами объявленных backend).
+В `backends[].headers` можно переопределить наследуемые значения или добавить свои:
+
+```ts
+export default defineConfig({
+  app: { scope: "admin", name: "host" },
+  server: {
+    headers: {
+      "Timing-Allow-Origin": {
+        value: "https://portal.example.com",
+        inherit: true,
+      },
+      "X-Frontend": { value: "host", inherit: false },
+    },
+  },
+  backends: [
+    {
+      from: "/api",
+      to: "https://api.example.com",
+      headers: {
+        "Timing-Allow-Origin": "https://client.example.com",
+        "X-Backend": "api",
+      },
+    },
+  ],
+});
+```
+
+Frontend и пользовательские маршруты получат оба общих заголовка. Ответы
+`/api` получат своё значение `Timing-Allow-Origin` и `X-Backend`, без общего
+`X-Frontend`. `inherit: false` не удаляет одноимённый заголовок, который уже
+вернул upstream; backend также может явно задать его в собственном `headers`.
+Имена сравниваются без учёта регистра. Порядок приоритета: готовый ответ →
+выбранные общие заголовки → заголовки backend. Дубликаты имён внутри одного
+словаря, неверные HTTP-имена и значения с переводами строк отклоняются.
+
+Настройки действуют в dev, preview и standalone на всех HTTP-статусах,
+включая 4xx/5xx и ошибки соединения 502/504. Это заголовки **ответа клиенту**;
+заголовки запроса к upstream они не меняют. Пользовательский маршрут под
+префиксом backend сохраняет общий набор, если прокси не выполнялся.
+Health и автоматические прокси remotes получают общий набор; `inherit`
+относится именно к элементам `backends`. Успешный WebSocket upgrade не меняется.
+Cookies, статусы и потоковые тела сохраняются.
+
+`null` — операция удаления: общий `{ value: null, inherit: true }` удаляет
+заголовок и у backend, а backend может восстановить его строковым значением.
+В `backends[].headers` удаление записывается как `"X-Upstream": null`.
+Это работает и для встроенных defaults: `Cache-Control`, `ETag`,
+`Last-Modified`, `X-Content-Type-Options`. Удалённые валидаторы не используются
+для выбора условного ответа `304` ни в dev, ни в production.
+
+Управляемый `security.csp` добавляется после этих заголовков и не отключается
+backend-переопределением; конфликт его удаления с включённым `security.csp`
+вызывает ошибку. Для отключения используйте `security.csp: false`.
+Существующий `Cache-Control: no-store` не заменяется строковой настройкой,
+включая health и подготовленные при запуске runtime JS/HTML. Общий Cache-Control
+учитывается при выборе условного GET/HEAD-ответа frontend. Явный `null` удаляет
+и `no-store`; такую настройку задавайте осознанно для runtime-зависимых ресурсов.
+`X-Request-ID: null` скрывает ID из ответа, сохраняя внутренний ID access log
+и запроса к upstream. Фиксированный строковый ID отклоняется.
+`Vary` объединяется с полями готового ответа, включая `Accept-Encoding`;
+wildcard `*` сохраняется, `Vary: null` отклоняется. Транспортные заголовки
+(`Content-Type`, `Content-Length`, `Content-Encoding`, `Content-Range`,
+`Accept-Ranges`, hop-by-hop поля) нельзя менять через эти словари: параметры
+представления нужно менять вместе с самим ответом через `chef.server.ts`.
+Строковая подмена общих `ETag`/`Last-Modified` тоже отклоняется, удаление
+поддерживается. Неприменимые настройки вызывают ошибку, а не игнорируются.
+Удаление валидатора из ответа backend не меняет обработку условий самим upstream.
+
+Нативные заголовки из
+`rsbuild.configure` сохраняют прежнюю область действия; новые настройки имеют
+приоритет над ними. Для AOT и native Bun routes действуют те же ограничения
+границы ответов, что для CSP ниже.
+
+В пресетах `server.headers` заменяется целиком; `{}` очищает унаследованный
+словарь. Это отдельно от `inherit`, управляющего ответами backend. Массив
+`backends` также заменяется целиком. Production сохраняет оба набора в
+сборочном снимке: после изменения нужно повторить `chef build`.
 
 ## Content Security Policy
 
@@ -66,7 +185,8 @@ Elysia в dev, preview и standalone: пользовательских марш�
 тела сохраняются. Настройки и примеры — в
 [CONFIGURATION.md](CONFIGURATION.md#content-security-policy).
 
-Обработка готового Response изолирована в `src/csp.ts` серверного плагина.
+Обработка готового Response общая для CSP и произвольных заголовков в
+`src/response.ts` серверного плагина.
 Она использует внутренний `Elysia.wrap` закреплённой версии 1.4.32:
 поздние публичные hooks и defaults не охватывают все static/early/error
 ответы. При обновлении Elysia обязательны проверки HTTP и WebSocket/HMR.
@@ -192,7 +312,7 @@ export default defineConfig({
 
 `ServerHandle.close()` освобождает серверные ресурсы; необязательный `onError(listener)` возвращает функцию отписки для ошибок после запуска. При неуспешном startup провайдер сам освобождает частично созданные ресурсы. При успешном startup командный lifecycle закрывает провайдер перед компилятором и снимает подписки. Провайдер не владеет сигналами процесса и не вызывает `process.exit` в dev/preview. Тяжёлые импорты располагаются внутри методов, а не в setup или верхнем уровне локального модуля.
 
-`chef.server.config.ts` — источник пользовательских Elysia-обработчиков в dev и production. `createElysiaPlugin()` не принимает callback отдельным аргументом. Общий ServerProvider получает root и данные options, а загрузкой runtime-модуля владеет серверный backend. Core и Rsbuild не импортируют Elysia-типы.
+`chef.server.ts` — источник пользовательских Elysia-обработчиков в dev и production. `createElysiaPlugin()` не принимает callback отдельным аргументом. Общий ServerProvider получает root и данные options, а загрузкой runtime-модуля владеет серверный backend. Core и Rsbuild не импортируют Elysia-типы.
 
 `preset`, `extends`, `configTransformers` и `plugins` исключаются из resolved config команд; экземпляры плагинов не замораживаются. Standalone получает снимок серверных данных и отдельный серверный модуль; исходные пресеты не импортируются. Формат `dist/server/index.js`, описанный далее, принадлежит Elysia; сторонний провайдер отвечает за свой формат поставки.
 
@@ -214,7 +334,7 @@ bun --no-env-file dist/server/index.js
 
 ## Конфигурация при сборке и запуске
 
-Серверная сборка включает `chef.server.config.ts` и его зависимости обычным
+Серверная сборка включает `chef.server.ts` и его зависимости обычным
 Bun.build. Ни top-level код этого модуля, ни configure во время build не
 исполняются. AST-проекции, Function.toString и повторного импорта исходного
 chef.config.ts в production нет. Серверный модуль не должен импортировать
@@ -228,7 +348,7 @@ overrides имеют последний приоритет. Build-time данн�
 из внешнего источника при standalone-запуске.
 
 CLI preview готовит текущий chef.config.ts для запуска команды, но не загружает
-текущий chef.server.config.ts. Проектная справка выполняет трансформеры основного
+текущий chef.server.ts. Проектная справка выполняет трансформеры основного
 конфига, но серверный модуль не импортирует. Глобальные help/version не загружают
 ни один проектный конфиг.
 
@@ -257,7 +377,7 @@ CLI вызывает загрузчик один раз на проектную 
 
 Пользовательские маршруты имеют приоритет. Frontend по умолчанию обслуживается из корня. Верхнеуровневый `basePath`, например `"/demo/shell"`, задаёт префикс без обязательного завершающего слеша; он сохраняется в production metadata. Нативный override `rsbuild.configure` → `server.base` также учитывается. Статика ограничена списком публичных файлов сборки: `server/`, скрытые и добавленные после сборки файлы не публикуются. Отсутствующий JS/JSON возвращает 404; SPA fallback работает для HTML-навигации без расширения. Существующий пользовательский API 404 не подменяется HTML.
 
-В production сохраняются статические headers и строковый CORS allowlist Rsbuild. Правила кеширования, приоритет явного Cache-Control и исключения для runtime JS/HTML описаны выше в разделе «Production HTTP: кеши и сжатие». Для расширенных политик CORS и нестандартной обработки запросов используйте Elysia-плагины через `configure` в chef.server.config.ts. Сквозной remote HMR и несколько сборщиков на одном публичном порту пока не заявляются.
+В production сохраняются статические headers и строковый CORS allowlist Rsbuild. Правила кеширования, приоритет явного Cache-Control и исключения для runtime JS/HTML описаны выше в разделе «Production HTTP: кеши и сжатие». Для расширенных политик CORS и нестандартной обработки запросов используйте Elysia-плагины через `setup` в chef.server.ts. Сквозной remote HMR и несколько сборщиков на одном публичном порту пока не заявляются.
 
 HTTP-мост dev передаёт исходные байты ответа компилятора без распаковки, сохраняя Content-Encoding, Content-Length, cookies и статусы. Для него и backend-прокси используется одинаковая фильтрация hop-by-hop заголовков. WebSocket-мост остаётся отдельным адаптером для локального HMR.
 
@@ -352,7 +472,7 @@ export default defineConfig({
 
 `from` — абсолютный путь от корня origin, независимо от `basePath`, без query, fragment и шаблонов. Завершающий слеш нормализуется; одинаковые префиксы запрещены. `/api` совпадает с `/api` и `/api/users`, но не `/apiary`. При пересечении выбирается самый длинный префикс. При `to: "https://backend/v1"` запросы `/api` и `/api/` остаются различными: `/v1` и `/v1/`. `from: "/"` перехватывает все запросы, не обработанные пользовательскими маршрутами, включая frontend assets. `to` проверяется только на тип string и сохраняется без разбора URL и нормализации. Для HTTP-прокси задайте адрес backend с нужным путём; к нему напрямую добавляются суффикс пути запроса и query. Завершающий `/` в `to` сохраняется и может дать двойной слеш при добавлении суффикса.
 
-Пользовательские маршруты из `chef.server.config.ts` имеют приоритет; прокси выполняются перед frontend fallback. Передаются метод, query, сырое тело, Authorization/Cookie, статус и потоковый ответ backend, включая исходные сжатые байты и Content-Encoding. Hop-by-hop заголовки удаляются, Host соответствует backend. Редиректы не выполняются сервером; Location, Set-Cookie Path/Domain и содержимое ответа не переписываются. Backend должен выдавать их с учётом публичного адреса приложения. Backend-404 не подменяется SPA HTML.
+Пользовательские маршруты из `chef.server.ts` имеют приоритет; прокси выполняются перед frontend fallback. Передаются метод, query, сырое тело, Authorization/Cookie, статус и потоковый ответ backend, включая исходные сжатые байты и Content-Encoding. Hop-by-hop заголовки удаляются, Host соответствует backend. Редиректы не выполняются сервером; Location, Set-Cookie Path/Domain и содержимое ответа не переписываются. Backend должен выдавать их с учётом публичного адреса приложения. Backend-404 не подменяется SPA HTML.
 
 При недоступности backend возвращается 502, при превышении таймаута 30 секунд
 до получения заголовков — 504. После получения заголовков этот таймаут снимается:
@@ -415,13 +535,19 @@ Elysia buildProduction(root, outputDirectory, settings, projectConfigFile?)
 в серверный bundle, включая symlink и альтернативный --config.
 Backend URL берутся только из settings.backends, данные — из settings.options;
 старого fallback к исходному конфигу нет. startProduction принимает объект
-ServerConfig и metadata, а не export/factory основного конфига.
+ServerModule и metadata, а не export/factory основного конфига.
 
 Rsbuild передаёт вычисленный `csp?: CspHeader` в `ServerDevelopmentInput`
 и `ServerBuildSettings`; production сохраняет его в metadata. Elysia применяет
 эту политику после пользовательского configure и загрузки его плагинов.
 Обычные `headers` по-прежнему доступны альтернативным серверным провайдерам;
 для покрытия собственных маршрутов им нужно обработать поле `csp`.
+
+Общие заголовки с флагами наследования приходят провайдеру в
+`ServerDevelopmentInput.server.headers` и `ServerBuildSettings.responseHeaders`.
+`backends[].headers` сохраняет строковые backend-переопределения. Поле
+`ServerBuildSettings.headers` по-прежнему содержит нативные заголовки Rsbuild
+для frontend и не заменяет новый контракт общих ответов.
 
 ## Прокси ресурсов микрофронтов в сборке
 
@@ -432,7 +558,7 @@ Preview и standalone используют снимок build; изменени�
 при запуске не заменяет upstream. Без флага маршруты не добавляются.
 
 Прокси обрабатывает GET/HEAD перед backends и static/SPA fallback;
-явные маршруты из chef.server.config.ts сохраняют приоритет. Cookies и
+явные маршруты из chef.server.ts сохраняют приоритет. Cookies и
 Authorization приложения не отправляются upstream, Set-Cookie не возвращается
 браузеру. Query, статусы и исходное кодирование ресурсов сохраняются.
 Redirect даёт 502, недоступный upstream — 502, таймаут до ответа — 504.

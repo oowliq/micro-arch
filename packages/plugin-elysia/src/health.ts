@@ -4,8 +4,14 @@ import {
   type CspHeader,
 } from "@micro-chef/server";
 import type { Logger } from "@micro-chef/core";
+import type { ResponseHeaderPolicy } from "./response-headers";
+import { appendCsp } from "./csp";
 
-export function createHealthChecks(csp?: CspHeader, logger?: Logger) {
+export function createHealthChecks(
+  csp?: CspHeader,
+  logger?: Logger,
+  responseHeaders?: ResponseHeaderPolicy,
+) {
   let started = false;
   let stopping = false;
   const checks = {
@@ -26,9 +32,6 @@ export function createHealthChecks(csp?: CspHeader, logger?: Logger) {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
       });
-      if (csp) {
-        headers.set(csp.name, csp.value);
-      }
       if (!allowed) {
         headers.set("Allow", "GET, HEAD");
         return new Response(null, { status: 405, headers });
@@ -44,8 +47,14 @@ export function createHealthChecks(csp?: CspHeader, logger?: Logger) {
 
     const handle = (request: Request) => {
       const fields = requestLogFields(request);
-      const response = respond(request);
+      let response = respond(request);
       response.headers.set("x-request-id", String(fields["http.request.id"]));
+      if (responseHeaders) {
+        response = responseHeaders.apply(request, response);
+      }
+      if (csp) {
+        appendCsp(response.headers, csp);
+      }
       if (logger) {
         logResponse(logger, request, response.status);
       }

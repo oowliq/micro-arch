@@ -32,8 +32,8 @@ test("imported presets supply data to the server module in dev and production", 
     `,
     );
     await writeFile(
-      join(project.root, "chef.server.config.ts"),
-      "export default {configure(app,context){return app.get('/api/preset',()=>context.options.message);}};",
+      join(project.root, "chef.server.ts"),
+      "export default { routes(app,context){return app.get('/api/preset',()=>context.options.message);}};",
     );
     for (const command of ["dev", "preview"]) {
       if (command === "preview") {

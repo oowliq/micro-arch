@@ -18,7 +18,7 @@ for (const replacement of [false, true]) {
   test(`CSP covers all Elysia HTTP paths (replacement=${replacement})`, async () => {
     const app = await createApplication(
       {
-        configure(initial) {
+        setup(initial) {
           const configured = replacement ? new Elysia() : initial;
           return configured
             .onRequest(({ request }) => {
@@ -88,7 +88,7 @@ test("CSP preserves cookies, stream bytes and status without consuming the body"
   let finish: (() => void) | undefined;
   const app = await createApplication(
     {
-      configure(app) {
+      setup(app) {
         return app.get("/stream", () => {
           const headers = new Headers({
             "Content-Type": "application/octet-stream",
@@ -140,7 +140,7 @@ for (const reportOnly of [false, true]) {
     };
     const app = await createApplication(
       {
-        configure(app) {
+        setup(app) {
           return app
             .get(
               "/existing",
@@ -183,7 +183,7 @@ for (const reportOnly of [false, true]) {
 test("disabled CSP preserves custom response policies", async () => {
   const app = await createApplication(
     {
-      configure(app) {
+      setup(app) {
         return app
           .get("/plain", () => "plain")
           .get(
@@ -219,7 +219,7 @@ for (const source of ["configuration", "environment"] as const) {
       await expect(
         createApplication(
           source === "configuration"
-            ? { configure: () => new Elysia({ aot: false }) }
+            ? { setup: () => new Elysia({ aot: false }) }
             : undefined,
           context,
           policy,
@@ -238,8 +238,7 @@ for (const source of ["configuration", "environment"] as const) {
 test("disabled CSP supports Elysia without AOT", async () => {
   const app = await createApplication(
     {
-      configure: () =>
-        new Elysia({ aot: false }).get("/custom", () => "custom"),
+      setup: () => new Elysia({ aot: false }).get("/custom", () => "custom"),
     },
     context,
   );
@@ -252,7 +251,7 @@ test("CSP rejects native Bun routes outside the Elysia response pipeline", async
   await expect(
     createApplication(
       {
-        configure: () =>
+        setup: () =>
           new Elysia({
             serve: { routes: { "/native": new Response("native") } },
           }),
@@ -266,7 +265,7 @@ test("CSP rejects native Bun routes outside the Elysia response pipeline", async
 test("CSP preserves Bun-inferred response content types", async () => {
   const app = await createApplication(
     {
-      configure(app) {
+      setup(app) {
         return app
           .get("/literal", "literal")
           .get("/response", () => new Response("response"));
@@ -294,7 +293,7 @@ test("CSP rejects native Bun error handlers outside the Elysia response pipeline
   await expect(
     createApplication(
       {
-        configure: () =>
+        setup: () =>
           new Elysia({
             serve: {
               error: () => new Response("native error", { status: 500 }),

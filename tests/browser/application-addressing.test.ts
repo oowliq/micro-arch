@@ -5,7 +5,7 @@ import { rm, writeFile } from "node:fs/promises";
 import { fixture, ready, start, stop } from "../integration/support";
 
 const runtime = JSON.stringify(resolve("packages/runtime/dist/index.js"));
-const serverConfig = `export default {configure(app){app.post('/backend-env', ({body,query}) => ({name:process.env.CHEF_ADDRESS_TEST,body,q:query.q}));}};`;
+const serverConfig = `export default { routes(app){app.post('/backend-env', ({body,query}) => ({name:process.env.CHEF_ADDRESS_TEST,body,q:query.q}));}};`;
 
 for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
   test(`appUrl keeps independent servers through strip ingress and feature deploy (${mode})`, async () => {
@@ -206,7 +206,7 @@ test("absolute normal remote keeps its own API inside a feature host", async () 
   const remote = await fixture(
     `export default {app:{scope:'demo',name:'normal'},basePath:'/normal',server:{host:'127.0.0.1',port:32536},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}},rsbuild:{configure(config){config.server.cors={origin:['http://127.0.0.1:32537']};}}};`,
     `import {appUrl,getRuntimeConfig} from ${runtime}; export async function load(){const url=appUrl('/api');return {url,text:await (await fetch(url)).text(),config:getRuntimeConfig()};}`,
-    `export default {configure(app){app.get('/api',()=>new Response('normal api',{headers:{'access-control-allow-origin':'http://127.0.0.1:32537'}}));}};`,
+    `export default { routes(app){app.get('/api',()=>new Response('normal api',{headers:{'access-control-allow-origin':'http://127.0.0.1:32537'}}));}};`,
   );
   const host = await fixture(
     `export default {app:{scope:'demo',name:'feature'},server:{host:'127.0.0.1',port:32538},federation:{remotes:[{name:'@demo/normal',entry:'http://127.0.0.1:32536/normal/mf-manifest.json'}]}};`,
@@ -280,7 +280,7 @@ test("CDN and native asset prefixes require an explicit independent server URL",
         const project = await fixture(
           `export default {app:{scope:'demo',name:'cdn'},federation:false,server:{host:'127.0.0.1',port:32535,${explicit ? "publicUrl:'http://127.0.0.1:32535'" : ""}},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},rsbuild:{configure(config){${native ? `config.plugins.push({name:'native-path',setup(api){api.onBeforeCreateCompiler(({bundlerConfigs})=>{for(const cfg of bundlerConfigs){cfg.output.publicPath='https://cdn.example.test/assets/';}});}});` : `config.output.assetPrefix='https://cdn.example.test/assets/';`}}}};`,
           `import {appUrl,getRuntimeConfig} from ${runtime}; async function load(){const url=appUrl('/api');const text=await (await fetch(url)).text();const config=getRuntimeConfig();document.body.textContent=text+':'+config.name;} load().catch(error=>{document.body.textContent=error.message;}).finally(()=>{document.body.dataset.ready='true';});`,
-          `export default {configure(app){app.get('/api',()=> 'own api');}};`,
+          `export default { routes(app){app.get('/api',()=> 'own api');}};`,
         );
         let running: ReturnType<typeof start> | undefined;
         const page = await browser.newPage();

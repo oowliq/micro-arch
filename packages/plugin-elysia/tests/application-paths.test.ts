@@ -12,7 +12,7 @@ const context = {
 test("basePath mounts application routes and hooks", async () => {
   const app = await createApplication(
     {
-      configure(app) {
+      routes(app) {
         return app
           .onBeforeHandle(({ set }) => {
             set.headers["x-app"] = "mounted";
@@ -48,7 +48,7 @@ test("basePath mounts application routes and hooks", async () => {
 test("returned Elysia prefix is nested inside the application mount", async () => {
   const app = await createApplication(
     {
-      configure() {
+      routes() {
         return new Elysia({ prefix: "/api" }).get("/value", () => "value");
       },
     },
@@ -71,7 +71,7 @@ test("application mount preserves server settings and start/stop hooks", async (
   const lifecycle: string[] = [];
   const app = await createApplication(
     {
-      configure() {
+      setup() {
         return new Elysia({
           serve: { maxRequestBodySize: 64 },
           websocket: { idleTimeout: 30 },
@@ -81,8 +81,10 @@ test("application mount preserves server settings and start/stop hooks", async (
           })
           .onStop(() => {
             lifecycle.push("stop");
-          })
-          .post("/body", ({ body }) => body);
+          });
+      },
+      routes(app) {
+        return app.post("/body", ({ body }) => body);
       },
     },
     context,
@@ -111,7 +113,7 @@ test("application mount preserves server settings and start/stop hooks", async (
 test("application WebSockets retain their mount and lifecycle", async () => {
   const app = await createApplication(
     {
-      configure(app) {
+      routes(app) {
         return app.ws("/events", {
           message(socket, message) {
             socket.send(`echo:${message}`);

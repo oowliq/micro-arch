@@ -147,10 +147,10 @@ const load: EnvLoader = async ({ mode, target }) => ({ PUBLIC_REMOTE_TEST: 'remo
 export default load;`,
   );
   await writeFile(
-    join(consumer, "chef.server.config.ts"),
+    join(consumer, "chef.server.ts"),
     `
-import {defineServerConfig} from '@micro-chef/cli/server';
-export default defineServerConfig({configure(app, context) {
+import {defineServer} from '@micro-chef/cli/server';
+export default defineServer({ routes(app, context) {
   return app.get('/api/health', () => ({mode: context.mode, options: context.options}));
 }});`,
   );

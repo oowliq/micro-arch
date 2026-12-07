@@ -10,7 +10,7 @@ import { appUrl } from "@micro-chef/runtime";
 const response = await fetch(appUrl("/backend-env"));
 ```
 
-В `chef.server.config.ts` маршрут объявляется как `/backend-env`.
+В `chef.server.ts` маршрут объявляется как `/backend-env`.
 `getRuntimeConfig()` читает настройки из JS собственной компиляции без запросов.
 Импортированные assets и чанки сохраняют стандартный `assetPrefix: "auto"`.
 Добавлять название приложения в каждый fetch или публиковать `PUBLIC_APP_PATH`

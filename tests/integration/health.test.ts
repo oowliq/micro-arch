@@ -21,7 +21,7 @@ test("health checks work in dev, preview and relocated standalone with external 
     backends: [{ from: '/health', to: '${upstream.url.origin}' }]
   };`,
     undefined,
-    `export default { configure(app) {
+    `export default { routes(app) {
     return app.get('/slow', () => new Response(new ReadableStream({
       start(controller) {
         controller.enqueue(new TextEncoder().encode('start'));
@@ -50,7 +50,7 @@ test("health checks work in dev, preview and relocated standalone with external 
           recursive: true,
         });
         await rm(join(project.root, "chef.config.ts"));
-        await rm(join(project.root, "chef.server.config.ts"));
+        await rm(join(project.root, "chef.server.ts"));
         const child = Bun.spawn(
           [
             process.execPath,
