@@ -76,6 +76,9 @@
     "@micro-chef/docs#docs-check": {
       "dependsOn": ["build"],
       "cache": false
+    },
+    "@micro-chef/docs#typecheck": {
+      "dependsOn": ["build"]
     }
   },
   "globalPassThroughEnv": ["ASTRO_TELEMETRY_DISABLED"]

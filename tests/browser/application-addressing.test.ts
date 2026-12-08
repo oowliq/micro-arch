@@ -16,7 +16,8 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
     const source = (
       name: string,
     ) => `import { appUrl,getRuntimeConfig } from ${runtime};
-      async function own(){ const url=appUrl('/backend-env?q=1'); const response=await fetch(url,{method:'POST',body:'${name}'}); if(!response.ok)throw new Error('API '+response.status+' '+url); return {api:await response.json(),config:getRuntimeConfig(),url}; }
+      const mainMfeBasePath = window.__MAIN_MFE_BASE_PATH;
+      async function own(){ const url=appUrl('/backend-env?q=1'); const response=await fetch(url,{method:'POST',body:'${name}'}); if(!response.ok)throw new Error('API '+response.status+' '+url); return {api:await response.json(),config:getRuntimeConfig(),url,mainMfeBasePath}; }
     `;
     const host = await fixture(
       `export default {app:{scope:'demo',name:'shell'},dev: { host:'127.0.0.1',port:32532 }, server:{host:'127.0.0.1',port:32532},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(entry)}${mode === "dev" ? "" : ",serverProxy:{}"}}]}};`,
@@ -170,6 +171,12 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
           expect(result[0].url).toBe(
             `${gateway.url.origin}${deployment}${appPrefix}/backend-env?q=1`,
           );
+          const mainMfeBasePath = `${deployment}${appPrefix}` || "/";
+          expect(result[0].mainMfeBasePath).toBe(mainMfeBasePath);
+          expect(result[1].mainMfeBasePath).toBe(mainMfeBasePath);
+          expect(await page.evaluate("window.__MAIN_MFE_BASE_PATH")).toBe(
+            mainMfeBasePath,
+          );
           expect(result[1].url).toBe(
             `${gateway.url.origin}${deployment}${proxied ? `${appPrefix}/__chef/apps/demo-layout/server` : "/demo-layout"}/backend-env?q=1`,
           );
@@ -321,6 +328,8 @@ test("CDN and native asset prefixes require an explicit independent server URL",
           }
           expect(cdnRequests).not.toContain("/api");
           expect(cdnRequests).not.toContain("/chef-runtime.json");
+          expect(cdnRequests).not.toContain("/__chef/main-mfe-base-path.js");
+          expect(await page.evaluate("window.__MAIN_MFE_BASE_PATH")).toBe("/");
         } finally {
           await page.close();
           if (running) {

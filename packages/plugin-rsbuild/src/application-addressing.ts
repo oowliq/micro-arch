@@ -1,4 +1,8 @@
 import type { RsbuildPlugin, Rspack } from "@rsbuild/core";
+import { mainMfeBasePathAttribute } from "@micro-chef/runtime/internal";
+
+const mainMfeBootstrapAsset = "__chef/main-mfe-base-path.js";
+const mainMfeBootstrapSource = `window.__MAIN_MFE_BASE_PATH = document.currentScript.getAttribute("${mainMfeBasePathAttribute}");`;
 
 /** Bind API resolution to the final compilation, including native publicPath overrides. */
 export function createApplicationAddressingPlugin(
@@ -20,11 +24,28 @@ export function createApplicationAddressingPlugin(
           },
         });
       });
-      api.modifyHTMLTags((tags, { compilation }) => {
+      api.modifyHTMLTags((tags, { compilation, compiler, environment }) => {
+        const base = environment.config.server.base.replace(/\/+$/, "");
+        if (!compilation.getAsset(mainMfeBootstrapAsset)) {
+          compilation.emitAsset(
+            mainMfeBootstrapAsset,
+            new compiler.webpack.sources.RawSource(mainMfeBootstrapSource),
+          );
+        }
+
+        // Only HTML initializes this global; remote runtimes must keep the host's value.
+        tags.headTags.unshift({
+          tag: "script",
+          attrs: {
+            src: `${base}/${mainMfeBootstrapAsset}`,
+            "data-chef-asset": true,
+            [mainMfeBasePathAttribute]: base || "/",
+          },
+        });
+
         if (compilation.outputOptions.publicPath !== "auto") {
           return tags;
         }
-        const base = api.getNormalizedConfig().server.base.replace(/\/+$/, "");
         for (const tag of [...tags.headTags, ...tags.bodyTags]) {
           if (tag.tag !== "script" && tag.tag !== "link") {
             continue;

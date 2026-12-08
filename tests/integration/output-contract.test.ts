@@ -259,9 +259,8 @@ for (const useOverride of [false, true]) {
 
         expect(response.status).toBe(200);
         const html = await response.text();
-        const script = html.match(/src="([^"]+\.js)"/);
+        const script = html.match(/src="(\/assets\/scripts\/[^" ]+\.js)"/);
         expect(script).not.toBeNull();
-        expect(script?.[1]).toContain("/assets/scripts/");
         const asset = await fetch(
           new URL(script?.[1] ?? "", `http://127.0.0.1:${port}/`),
         );

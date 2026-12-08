@@ -1,5 +1,6 @@
 import {
   deploymentMetaName,
+  mainMfeBasePathAttribute,
   normalizeDeploymentPrefix,
   prefixDeploymentPath,
 } from "@micro-chef/runtime/internal";
@@ -69,6 +70,15 @@ export function transformDeploymentHtml(
     .on(`meta[name="${deploymentMetaName}"]`, {
       element(element) {
         element.setAttribute("content", prefix);
+      },
+    })
+    .on(`script[${mainMfeBasePathAttribute}]`, {
+      element(element) {
+        const base = element.getAttribute(mainMfeBasePathAttribute) ?? "";
+        element.setAttribute(
+          mainMfeBasePathAttribute,
+          `${prefix}${appPrefix}${base.replace(/\/+$/, "")}` || "/",
+        );
       },
     })
     .on("script[data-chef-asset][src], link[data-chef-asset][href]", {

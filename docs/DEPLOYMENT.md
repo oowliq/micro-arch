@@ -113,6 +113,35 @@ Chef HTML содержит `<meta name="chef-deployment-prefix" content="…">` 
 и `getRuntimeConfig` от собственной компиляции meta не требуют.
 SSR/worker не входят в этот браузерный контракт.
 
+## Совместимость со старым Micro Arch
+
+Chef HTML автоматически выставляет `window.__MAIN_MFE_BASE_PATH` до запуска
+скриптов приложения. Это публичный путь **главного приложения, отдавшего HTML**:
+`D + A + B`, без завершающего слеша, либо `/` для корня.
+
+| D             | A             | B             | `window.__MAIN_MFE_BASE_PATH` |
+| ------------- | ------------- | ------------- | ----------------------------- |
+| пусто         | пусто         | пусто         | `/`                           |
+| пусто         | пусто         | `/demo-shell` | `/demo-shell`                 |
+| `/feature-42` | `/demo-shell` | пусто         | `/feature-42/demo-shell`      |
+| `/feature-42` | `/gateway`    | `/shell`      | `/feature-42/gateway/shell`   |
+
+Вложенный URL страницы не меняет значение. Все remotes видят путь host;
+загрузка remote не заменяет его собственным путём. Эта глобальная переменная
+сохраняет старый контракт; для собственного API используйте `appUrl`, а для
+пути внутри стенда — `deploymentPath`. Последний не читает legacy-переменную:
+полный путь host не является общим префиксом окружения.
+
+Совместимость работает в dev, preview и standalone, включая `federation: false`.
+Bootstrap загружается с origin HTML по `<D+A+B>/__chef/main-mfe-base-path.js`,
+даже если остальные assets находятся на CDN. Скрипт читает путь из атрибута
+своего тега `data-chef-main-mfe-base-path`; CSP `script-src 'self'` достаточна,
+inline JavaScript и nonce-placeholder не нужны.
+
+При самостоятельной раздаче build без Chef-сервера исходный HTML содержит B.
+Хостинг должен добавить D+A к атрибуту пути и URL bootstrap, как и к другим
+managed assets. Если генерация HTML отключена, bootstrap не добавляется.
+
 ## Прокси remotes
 
 В `chef dev` каждый объявленный remote автоматически получает proxy ресурсов

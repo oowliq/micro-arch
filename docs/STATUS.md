@@ -17,6 +17,30 @@ health checks, завершение запросов и структуриров
 Исходный MVP-дизайн исторический; уточнения перечислены в REFACTOR и
 в начале [дизайна](superpowers/specs/2026-12-01-micro-chef-design.md).
 
+## Совместимость с __MAIN_MFE_BASE_PATH — 2026-12-08
+
+- HTML-host выставляет `window.__MAIN_MFE_BASE_PATH` до запуска приложения:
+  D+A+B без завершающего слеша, либо `/` для корня. Remotes сохраняют путь host.
+  `deploymentPath` не использует legacy-переменную как общий префикс стенда.
+- Синхронный внешний bootstrap читает атрибут собственного тега; Elysia
+  добавляет runtime-префиксы при подготовке HTML. CSP не ослабляется,
+  build-time env не встраиваются; bootstrap остаётся same-origin при CDN.
+- Проверены раннее чтение host/remote, корень, native base, D+A+B, вложенная
+  страница, dev/preview/standalone, proxy, CDN и строгая CSP. Регрессии сначала
+  подтвердили отсутствие global и подстановки полного пути host.
+- Выполнены отдельный code-simplifier, финальный craftsmanship-проход и
+  независимое ревью; блокирующих замечаний нет. Проверки output выбирают
+  бандл приложения по ожидаемому пути, а не первый script (теперь bootstrap).
+- Полный прогон выявил гонку `astro build`/`astro sync` при записи общего
+  data-store; docs typecheck теперь зависит от build. После исправления
+  полный `pnpm check` прошёл: **31/31 задача**, **317 unit**,
+  **138 integration/compatibility**, **41 Chromium**, **8 tarballs** и сайт.
+  Финальный прогон использовал 26 кешированных задач; перед ним выполнен
+  прогон без кеша, выявивший два устаревших предположения о порядке script.
+- Локально macOS arm64, Bun 1.4.5, pnpm 12.25.1, Node 26.13.0.
+  Windows/Linux CI не запускался. Контракт: [DEPLOYMENT](DEPLOYMENT.md#совместимость-со-старым-micro-arch),
+  [план](superpowers/plans/2026-12-08-main-mfe-base-path.md).
+
 ## Сайт документации на Starlight — 2026-12-08
 
 - Добавлен приватный workspace `website/`: Astro 7.4.14, Starlight 0.43.2,
