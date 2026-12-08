@@ -5,12 +5,17 @@ import type { BuildContext, RsbuildConfig } from "./config";
 export async function createMappedConfig(
   context: BuildContext,
 ): Promise<RsbuildConfig> {
-  const [{ pluginReact }, { pluginSass }, { pluginTypedCSSModules }] =
-    await Promise.all([
-      import("@rsbuild/plugin-react"),
-      import("@rsbuild/plugin-sass"),
-      import("@rsbuild/plugin-typed-css-modules"),
-    ]);
+  const [
+    { pluginReact },
+    { pluginSass },
+    { pluginTypedCSSModules },
+    { RspackManifestPlugin },
+  ] = await Promise.all([
+    import("@rsbuild/plugin-react"),
+    import("@rsbuild/plugin-sass"),
+    import("@rsbuild/plugin-typed-css-modules"),
+    import("rspack-manifest-plugin"),
+  ]);
   const publicVariables: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(process.env)) {
@@ -35,6 +40,7 @@ export async function createMappedConfig(
     root: context.root,
     tools: {
       rspack: {
+        plugins: [new RspackManifestPlugin({})],
         output: {
           uniqueName: `@${context.config.app.scope}/${context.config.app.name}`,
         },

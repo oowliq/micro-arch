@@ -38,6 +38,17 @@ server provider reserved paths для клиентских assets.
 JS/CSS допустима, если они не пересекаются с резервами provider.
 Elysia резервирует каталог `server`.
 
+## Манифест assets
+
+Встроенный `RspackManifestPlugin` создаёт `manifest.json` в каталоге сборки:
+он сопоставляет имена assets с выходными файлами, включая хеши JS/CSS.
+Плагин подключён со стандартными настройками и работает также при
+`federation: false`. В dev манифест доступен по `<basePath>/manifest.json`.
+
+`mf-manifest.json` создаётся отдельно плагином Module Federation и описывает
+контейнер и exposes. `manifest.json` его не заменяет. Preview раздаёт
+манифест assets из готовой сборки.
+
 ## Mode и target
 
 ```sh

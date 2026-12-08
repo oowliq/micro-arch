@@ -21,6 +21,10 @@ test("build produces MF manifest; preview serves existing output and releases po
     expect(await Bun.file(join(f.root, "dist/mf-manifest.json")).exists()).toBe(
       true,
     );
+    const manifest = await Bun.file(join(f.root, "dist/manifest.json")).json();
+
+    expect(manifest["index.js"]).toMatch(/static\/js\/index\.[\w-]+\.js$/);
+    expect(manifest["mf-manifest.json"]).toBe("mf-manifest.json");
     // Windows process.kill terminates the child; it does not emulate console Ctrl+C.
     const signals =
       process.platform === "win32"
@@ -43,6 +47,11 @@ test("build produces MF manifest; preview serves existing output and releases po
         expect(response.headers.get("access-control-allow-origin")).not.toBe(
           "*",
         );
+        const servedManifest = await fetch(
+          "http://127.0.0.1:31982/test/fixture/manifest.json",
+        ).then((response) => response.json());
+
+        expect(servedManifest).toEqual(manifest);
       } finally {
         const stopped = await stop(p, signal);
 
@@ -97,6 +106,12 @@ test("preview never builds missing output and dev refuses occupied port", async 
         (await fetch("http://127.0.0.1:31982/test/fixture/mf-manifest.json"))
           .ok,
       ).toBe(true);
+      const manifest = await fetch(
+        "http://127.0.0.1:31982/test/fixture/manifest.json",
+      ).then((response) => response.json());
+
+      expect(manifest["index.js"]).toBe("static/js/index.js");
+      expect(manifest["mf-manifest.json"]).toBe("mf-manifest.json");
     } finally {
       const stopped = await stop(p);
 

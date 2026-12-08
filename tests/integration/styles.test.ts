@@ -48,6 +48,13 @@ test.each(["build", "dev"])(
 
         expect(styles).toContain("padding:17px");
         expect(styles).toContain("margin:23px");
+        const manifest = await Bun.file(
+          join(project.root, "dist/manifest.json"),
+        ).json();
+
+        expect(manifest["index.css"]).toMatch(
+          /static\/css\/index\.[\w-]+\.css$/,
+        );
       } else {
         const development = start(project.root, ["dev"]);
 

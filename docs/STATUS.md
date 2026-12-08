@@ -17,6 +17,23 @@ health checks, завершение запросов и структуриров
 Исходный MVP-дизайн исторический; уточнения перечислены в REFACTOR и
 в начале [дизайна](superpowers/specs/2026-12-01-micro-chef-design.md).
 
+## Манифест assets — 2026-12-08
+
+- Встроен `rspack-manifest-plugin` 5.2.2 со стандартными настройками:
+  dev/build создают `manifest.json` независимо от включения Federation.
+  `mf-manifest.json` сохраняется отдельно; preview раздаёт готовый манифест.
+- Зависимость принадлежит `@micro-chef/plugin-rsbuild` и загружается лениво
+  вместе с остальными плагинами backend. Новых полей ChefConfig нет.
+- Проверены JS/CSS с хешами, dev-манифест под basePath, раздача в preview
+  и сборка с `federation: false`. До подключения плагина build-проверка
+  воспроизвела отсутствие `manifest.json`.
+- Выполнены отдельный code-simplifier, финальный craftsmanship-проход и
+  проверка diff. Полный `pnpm check` прошёл: **31/31 задача** (18 из кеша),
+  **317 unit**, **138 integration/compatibility**, **41 Chromium**,
+  **8 tarballs** и сайт документации. Локально macOS arm64;
+  Windows/Linux CI не запускался.
+- Контракт: [манифест assets](../website/src/content/docs/guides/build-preview.md#манифест-assets).
+
 ## Совместимость с __MAIN_MFE_BASE_PATH — 2026-12-08
 
 - HTML-host выставляет `window.__MAIN_MFE_BASE_PATH` до запуска приложения:
