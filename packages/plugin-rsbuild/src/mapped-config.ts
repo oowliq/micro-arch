@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { BuildContext, RsbuildConfig } from "./config";
 
 /** Translate the public Chef settings; native plugins are applied in a later phase. */
@@ -56,6 +57,38 @@ export async function createMappedConfig(
     },
     plugins: [pluginReact(), pluginSass(), pluginTypedCSSModules()],
   };
+
+  if (
+    context.command === "dev" &&
+    mode === "development" &&
+    process.env.CHEF_REACT_SCAN === "1"
+  ) {
+    const scanAsset = "static/js/react-scan.js";
+
+    config.output = {
+      ...config.output,
+      copy: [
+        {
+          from: fileURLToPath(
+            import.meta.resolve("react-scan/dist/auto.global.js"),
+          ),
+          to: scanAsset,
+        },
+      ],
+    };
+    // Install the DevTools hook before React or federation can load a renderer.
+    config.html = {
+      tags: [
+        {
+          tag: "script",
+          attrs: { src: scanAsset },
+          head: true,
+          append: false,
+          publicPath: `${context.config.basePath}/`,
+        },
+      ],
+    };
+  }
 
   return config;
 }

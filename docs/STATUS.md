@@ -1,5 +1,31 @@
 # Состояние Micro Chef
 
+## React Scan только в dev по флагу — 2026-12-08
+
+Rsbuild backend поставляет `react-scan@0.5.7` и подключает его только при
+`chef dev`, итоговом режиме сборщика development и `CHEF_REACT_SCAN=1`.
+Локальный скрипт загружается до React через HTML head, путь учитывает basePath.
+Переменная поддерживается через обычную загрузку env и передаётся корневым
+Turborepo dev. Build/preview игнорируют её, включая build с development mode;
+клиентский env не содержит флаг. Core и ChefConfig не расширены.
+
+Проверены включение из `.env.development`, фактические события рендера и панель
+в Chromium, отключение без флага, отсутствие скрипта и кода Scan в build и
+preview даже с флагом. Unit-матрица покрывает custom mode, production dev
+и выключающие значения. CSP не расширяется: запрещённый worker использует
+fallback на основной поток. React Scan также пытается проверить версию
+React Grab во внешнем сервисе; стандартная CSP блокирует запрос, возможны
+сообщения CSP в браузере. [Контракт и ограничения](CONFIGURATION.md#react-scan).
+
+Выполнены typescript-craftsmanship, отдельный проход code-simplifier и финальное
+ревью diff: использованы штатные Rsbuild copy/HTML tags без новых абстракций.
+`pnpm check`: **28/28 задач (5 из кеша)**, format/lint/build/typecheck,
+unit, **130 integration/compatibility**, **39 Chromium-сценариев**, **8 tarballs**.
+После усиления проверки событий рендера отдельно повторены все три новых
+Chromium-сценария — успешно. Локально macOS arm64, Bun 1.4.5, TMPDIR
+`/private/tmp`; Windows CI не запускался. Сохраняются прежние lint info
+и предупреждение tsdown о TypeScript 7.0. Изменения не опубликованы.
+
 ## Встроенные Sass и типы CSS Modules — 2026-12-08
 
 Стандартный Rsbuild backend лениво подключает `@rsbuild/plugin-sass@2.1.0`

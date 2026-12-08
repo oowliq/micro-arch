@@ -18,6 +18,7 @@
       "cache": false,
       "passThroughEnv": [
         "PUBLIC_*",
+        "CHEF_REACT_SCAN",
         "CHEF_TYPES_DISABLED",
         "CHEF_APP_PREFIX",
         "CHEF_DEPLOYMENT_PREFIX"

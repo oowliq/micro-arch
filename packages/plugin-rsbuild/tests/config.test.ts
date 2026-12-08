@@ -195,3 +195,43 @@ test("dev CSP supports Rsbuild port placeholders and skips unused HMR resolution
     );
   }
 });
+
+for (const [command, mode, flag, enabled] of [
+  ["dev", "development", "1", true],
+  ["dev", "staging", "1", true],
+  ["dev", "development", undefined, false],
+  ["dev", "development", "", false],
+  ["dev", "development", "0", false],
+  ["dev", "development", "false", false],
+  ["dev", "production", "1", false],
+  ["build", "production", "1", false],
+  ["build", "development", "1", false],
+  ["preview", "development", "1", false],
+] as const) {
+  test(`React Scan: ${command}, ${mode}, flag=${flag}`, async () => {
+    const previous = process.env.CHEF_REACT_SCAN;
+
+    if (flag === undefined) {
+      delete process.env.CHEF_REACT_SCAN;
+    } else {
+      process.env.CHEF_REACT_SCAN = flag;
+    }
+
+    try {
+      const config = await composeConfig(ctx({ command, mode }));
+      const tags = config.html?.tags;
+      const serialized = JSON.stringify({ tags, copy: config.output?.copy });
+
+      expect(serialized.includes("react-scan")).toBe(enabled);
+      expect(config.source?.define).not.toHaveProperty(
+        "process.env.CHEF_REACT_SCAN",
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.CHEF_REACT_SCAN;
+      } else {
+        process.env.CHEF_REACT_SCAN = previous;
+      }
+    }
+  });
+}

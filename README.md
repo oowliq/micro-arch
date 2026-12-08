@@ -408,6 +408,11 @@ rsbuild: {
 
 Поддержка React встроена в Micro Chef: CLI сам подключает `@rsbuild/plugin-react`, JSX/TSX и локальный Fast Refresh. Устанавливать или регистрировать этот плагин в проекте не нужно. Приложение объявляет свои runtime-зависимости `react` и `react-dom`; для TypeScript — `@types/react` и `@types/react-dom`. Проверенный набор: React/React DOM 19.3.1, встроенный React-плагин 2.1.1 с Rsbuild 2.3.6.
 
+Для диагностики рендеров задайте `CHEF_REACT_SCAN=1` в `.env.development`
+и запустите `chef dev`. React Scan поставляется с backend и загружается до
+React. Без флага, в `dev --mode production`, при build и preview он не
+подключается. [Подробности и CSP](docs/CONFIGURATION.md#react-scan).
+
 Минимальный конфиг React-приложения без federation:
 
 ```ts

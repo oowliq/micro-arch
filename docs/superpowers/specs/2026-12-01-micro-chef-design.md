@@ -201,6 +201,11 @@ build: lazily импортирует Rsbuild/MF, создаёт instance, соб
 
 dev: запускает Rsbuild dev server с MF manifest и доступными exposes. Если указанный порт занят — ошибка, без автоматического выбора другого порта: адреса remotes должны оставаться стабильными. Локальный HMR приложения отдаём Rsbuild; сквозной HMR всех remote/host не обещаем. Изменения remote при необходимости проверяются перезагрузкой host.
 
+Дополнение 2026-12-08: при `CHEF_REACT_SCAN=1` и итоговом режиме Rsbuild
+development dev подключает локальный React Scan до React через HTML. Build
+и preview игнорируют флаг. Core и ChefConfig не расширяются; CSP сохраняется.
+[Подключение и ограничения](../../CONFIGURATION.md#react-scan).
+
 preview: обслуживает уже собранный output.dir; не запускает сборку автоматически. Отсутствующий/пустой dist — понятная ошибка. Это локальная проверка production build, не production server. Порт также фиксирован.
 
 Build также принимает `--proxy-remotes`: сохраняет прокси из federation remotes в серверной сборке, см. [контракт](2026-12-02-build-remote-proxy-design.md).
