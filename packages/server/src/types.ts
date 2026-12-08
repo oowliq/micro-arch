@@ -39,6 +39,7 @@ export type ServerValue =
 export type ServerOptionsData = Readonly<Record<string, ServerValue>>;
 
 export interface ServerOptions {
+  readonly modules?: readonly string[];
   readonly headers?: ServerHeaders;
   readonly publicUrl?: string;
   readonly host?: string;
@@ -84,6 +85,7 @@ export interface RemoteConnection {
 }
 
 export interface ServerBuildSettings extends ServerAddress {
+  readonly modules?: readonly string[];
   readonly responseHeaders?: ServerHeaders;
   /** Files whose URLs are content-addressed, as confirmed by the compiler. */
   readonly immutableAssets?: readonly string[];

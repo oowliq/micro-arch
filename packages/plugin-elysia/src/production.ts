@@ -20,13 +20,15 @@ import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
 import { createResponseHeaderPolicy } from "./response-headers";
 import { createAssetHandler } from "./static";
-import { validateServerModule } from "./server-module";
 import type { ProductionMetadata, ServerModule } from "./types";
 
 export type { ProductionOverrides } from "@micro-chef/server";
 
 export async function startProduction(
-  configuration: ServerModule | (() => Promise<ServerModule>),
+  configuration:
+    | ServerModule
+    | ServerModule[]
+    | (() => Promise<ServerModule | ServerModule[]>),
   metadata: ProductionMetadata,
   directory: string,
   overrides: ProductionOverrides = {},
@@ -65,7 +67,7 @@ export async function startProduction(
 }
 
 async function startProductionServer(
-  configuration: ServerModule,
+  configuration: ServerModule | ServerModule[],
   metadata: ProductionMetadata,
   directory: string,
   overrides: ProductionOverrides,
@@ -73,7 +75,6 @@ async function startProductionServer(
 ) {
   const command = overrides.command ?? "start";
 
-  validateServerModule(configuration);
   const deploymentPrefix = readDeploymentPrefix();
   const appPrefix = readAppPrefix();
 

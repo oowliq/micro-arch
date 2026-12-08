@@ -1,6 +1,6 @@
-import { lstat, stat } from "node:fs/promises";
+import { lstat, stat, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ChefError } from "@micro-chef/core";
 import type { ServerModule } from "./types";
 
@@ -46,6 +46,7 @@ export async function findServerModule(
 
 export function validateServerModule(
   value: unknown,
+  source = "Серверный модуль (server.modules / chef.server.ts)",
 ): asserts value is ServerModule {
   if (
     !value ||
@@ -58,31 +59,71 @@ export function validateServerModule(
     )
   ) {
     throw new ChefError(
-      "chef.server.ts должен экспортировать объект с необязательными функциями setup и routes; configure заменён на setup/routes",
+      `${source} должен экспортировать объект с необязательными функциями setup и routes; configure заменён на setup/routes`,
     );
   }
 }
 
-export async function loadServerModule(
+export async function findServerModules(
   root: string,
-): Promise<ServerModule | undefined> {
-  const filename = await findServerModule(root);
+  references: readonly string[] = [],
+): Promise<string[]> {
+  const localModule = await findServerModule(root);
+  const filenames: string[] = [];
 
-  if (!filename) {
-    return undefined;
+  for (const [index, reference] of references.entries()) {
+    try {
+      const filename = await realpath(
+        Bun.resolveSync(
+          reference.startsWith("file:") ? fileURLToPath(reference) : reference,
+          root,
+        ),
+      );
+      if (!(await stat(filename)).isFile()) {
+        throw new ChefError("Ожидался файл серверного модуля");
+      }
+      filenames.push(filename);
+    } catch (cause) {
+      throw new ChefError(
+        `server.modules.${index}: не удалось найти файл серверного модуля`,
+        2,
+        { cause },
+      );
+    }
   }
 
-  let configuration: unknown;
-
-  try {
-    configuration = (await import(pathToFileURL(filename).href)).default;
-  } catch (cause) {
-    throw new ChefError("Не удалось загрузить chef.server.ts", 2, {
-      cause,
-    });
+  if (localModule) {
+    filenames.push(await realpath(localModule));
   }
 
-  validateServerModule(configuration);
+  const seen = new Set<string>();
+  for (const filename of filenames) {
+    if (seen.has(filename)) {
+      throw new ChefError(`Серверный модуль подключён повторно: ${filename}`);
+    }
+    seen.add(filename);
+  }
+  return filenames;
+}
 
-  return configuration;
+export async function loadServerModules(
+  root: string,
+  references: readonly string[] = [],
+): Promise<ServerModule[]> {
+  const modules: ServerModule[] = [];
+  for (const filename of await findServerModules(root, references)) {
+    let configuration: unknown;
+    try {
+      configuration = (await import(pathToFileURL(filename).href)).default;
+    } catch (cause) {
+      throw new ChefError(
+        `Не удалось загрузить серверный модуль: ${filename}`,
+        2,
+        { cause },
+      );
+    }
+    validateServerModule(configuration, filename);
+    modules.push(configuration);
+  }
+  return modules;
 }

@@ -249,6 +249,7 @@ export const chefConfigSchema = z.strictObject({
       publicUrl: publicUrlSchema.optional(),
       options: serverOptionsSchema.optional(),
       headers: serverHeadersSchema.optional(),
+      modules: z.array(nonEmptyString).optional(),
     })
     .prefault({}),
   output: z
@@ -296,6 +297,7 @@ export const chefConfigValuesSchema = z.strictObject({
       publicUrl: z.string().optional(),
       options: serverOptionsSchema.optional(),
       headers: serverHeadersSchema.optional(),
+      modules: z.array(nonEmptyString).optional(),
     })
     .optional(),
   output: z

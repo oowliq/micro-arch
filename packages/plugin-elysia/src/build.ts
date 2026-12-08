@@ -14,7 +14,7 @@ import {
   normalizeServerOptions,
   normalizeRuntimeConfig,
 } from "@micro-chef/server";
-import { findServerModule } from "./server-module";
+import { findServerModules } from "./server-module";
 import type { ProductionMetadata } from "./types";
 import { prepareStaticAssets } from "./static-assets";
 import { createResponseHeaderPolicy } from "./response-headers";
@@ -29,7 +29,8 @@ export async function buildProduction(
     settings.responseHeaders,
     settings.backends,
   ).validateCsp(settings.csp);
-  const serverConfigFile = await findServerModule(root);
+  const { modules, ...runtimeSettings } = settings;
+  const serverModuleFiles = await findServerModules(root, modules);
   const projectConfigPath = await realpath(projectConfigFile).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") {
@@ -72,7 +73,7 @@ export async function buildProduction(
         !name.split("/").some((part) => part.startsWith(".")),
     );
   const metadata: ProductionMetadata = {
-    ...settings,
+    ...runtimeSettings,
     runtimeConfig: settings.runtimeConfig
       ? {
           ...settings.runtimeConfig,
@@ -99,8 +100,7 @@ import { startProduction, runStandalone } from ${JSON.stringify(fileURLToPath(ne
 import { dirname } from "node:path";
 const metadata = JSON.parse(${JSON.stringify(JSON.stringify(metadata))});
 const loadConfiguration = async () => {
-  ${serverConfigFile ? `const { default: configuration } = await import(${JSON.stringify(serverConfigFile)});` : "const configuration = {};"}
-  return configuration;
+  return [${serverModuleFiles.map((filename) => `(await import(${JSON.stringify(filename)})).default`).join(",\n")}];
 };
 export const start = (overrides = {}) => startProduction(loadConfiguration, metadata, dirname(dirname(import.meta.path)), overrides);
 if (import.meta.main) { await runStandalone(() => start()); }

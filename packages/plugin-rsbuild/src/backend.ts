@@ -312,6 +312,7 @@ async function initializeBackend(
           resourceProxies: mountedProxies,
           csp: cspHeader,
           responseHeaders: context.config.server.headers,
+          modules: context.config.server.modules,
           options: context.config.server.options ?? {},
           backends: context.config.backends ?? [],
           base: normalized.server.base.replace(/\/+$/, "") || "/",

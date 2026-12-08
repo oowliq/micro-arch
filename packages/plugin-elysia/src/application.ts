@@ -6,14 +6,22 @@ import { applyCsp } from "./csp";
 import { wrapResponse } from "./response";
 import type { ResponseHeaderPolicy } from "./response-headers";
 import type { ServerModule, ServerContext, ServerHook } from "./types";
+import { validateServerModule } from "./server-module";
 
 export async function createApplication(
-  configuration: ServerModule | undefined,
+  configuration: ServerModule | ServerModule[] = {},
   context: ServerContext,
   csp?: CspHeader,
   basePath = "",
   responseHeaders?: ResponseHeaderPolicy,
 ): Promise<Elysia> {
+  const modules = Array.isArray(configuration)
+    ? configuration
+    : [configuration];
+  for (const module of modules) {
+    validateServerModule(module);
+  }
+
   const applications = new Set<AnyElysia>();
   const hookContext = {
     ...context,
@@ -23,13 +31,13 @@ export async function createApplication(
   async function runHook(
     name: "setup" | "routes",
     hook?: ServerHook,
+    initial: AnyElysia = new Elysia(),
   ): Promise<AnyElysia> {
-    const initial = new Elysia();
     applications.add(initial);
     const configured = await hook?.(initial, hookContext);
     if (configured !== undefined && !(configured instanceof Elysia)) {
       throw new ChefError(
-        `chef.server.ts: ${name} должен вернуть Elysia или undefined`,
+        `Серверный модуль: ${name} должен вернуть Elysia или undefined`,
       );
     }
     const app = configured ?? initial;
@@ -37,7 +45,7 @@ export async function createApplication(
     await app.modules;
     if ([...applications].some((application) => application.server)) {
       throw new ChefError(
-        `chef.server.ts: ${name} не должен запускать сервер: listen управляет Micro Chef`,
+        `Серверный модуль: ${name} не должен запускать сервер: listen управляет Micro Chef`,
       );
     }
     return app;
@@ -45,16 +53,23 @@ export async function createApplication(
 
   try {
     responseHeaders?.validateCsp(csp);
-    const app = await runHook("setup", configuration?.setup);
-    if (app.config.prefix) {
-      throw new ChefError(
-        "chef.server.ts: setup не должен задавать prefix корневого сервера; используйте basePath или group",
-      );
+    let app: AnyElysia = new Elysia();
+    applications.add(app);
+    for (const module of modules) {
+      app = await runHook("setup", module.setup, app);
+      if (app.config.prefix) {
+        throw new ChefError(
+          "Серверный модуль: setup не должен задавать prefix корневого сервера; используйте basePath или group",
+        );
+      }
     }
 
     const base = basePath.replace(/\/+$/, "");
-    if (configuration?.routes) {
-      const application = await runHook("routes", configuration.routes);
+    for (const module of modules) {
+      if (!module.routes) {
+        continue;
+      }
+      const application = await runHook("routes", module.routes);
       app.group(base, (group) => group.use(application));
       for (const hook of application.event.start ?? []) {
         app.onStart(hook.fn);
@@ -82,7 +97,7 @@ export async function createApplication(
 
     return app as Elysia;
   } catch (error) {
-    for (const application of applications) {
+    for (const application of [...applications].reverse()) {
       if (application.server) {
         await application.stop(true);
       }

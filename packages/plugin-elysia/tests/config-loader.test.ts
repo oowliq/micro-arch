@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findServerModule, loadServerModule } from "../src/server-module";
+import { findServerModule, loadServerModules } from "../src/server-module";
 import { createApplication } from "../src/application";
 
 const context = {
@@ -15,7 +15,7 @@ const context = {
 test("optional server config preserves its module imports and receives resolved options", async () => {
   const root = await mkdtemp(join(tmpdir(), "chef server config "));
   try {
-    expect(await loadServerModule(root)).toBeUndefined();
+    expect(await loadServerModules(root)).toEqual([]);
     await writeFile(
       join(root, "message.ts"),
       "export const message='closure';",
@@ -27,7 +27,7 @@ test("optional server config preserves its module imports and receives resolved 
       export default {routes(app,context){return app.get('/test',()=>message+':'+context.options.label);}};
     `,
     );
-    const app = await createApplication(await loadServerModule(root), context);
+    const app = await createApplication(await loadServerModules(root), context);
     expect(
       await (await app.handle(new Request("http://localhost/test"))).text(),
     ).toBe("closure:resolved");
@@ -62,7 +62,7 @@ test("server config loading reports invalid exports and import failures", async 
     const root = await mkdtemp(join(tmpdir(), "chef server export "));
     try {
       await writeFile(join(root, "chef.server.ts"), source);
-      await expect(loadServerModule(root)).rejects.toThrow("chef.server.ts");
+      await expect(loadServerModules(root)).rejects.toThrow("chef.server.ts");
     } finally {
       await rm(root, { recursive: true, force: true });
     }

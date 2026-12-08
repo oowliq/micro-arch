@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Elysia } from "elysia";
 import { createApplication } from "../src/application";
-import { findServerModule, loadServerModule } from "../src/server-module";
+import { findServerModule, loadServerModules } from "../src/server-module";
 
 const context = {
   command: "dev" as const,
@@ -17,7 +17,7 @@ test("server module discovery rejects the obsolete filename even beside a new mo
   const root = await mkdtemp(join(tmpdir(), "chef module "));
   try {
     await writeFile(join(root, "chef.server.ts"), "export default {};");
-    expect(await loadServerModule(root)).toEqual({});
+    expect(await loadServerModules(root)).toEqual([{}]);
     await writeFile(join(root, "chef.server.config.ts"), "export default {};");
     await expect(findServerModule(root)).rejects.toThrow("переименуйте");
   } finally {

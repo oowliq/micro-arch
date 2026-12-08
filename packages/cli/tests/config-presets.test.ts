@@ -21,6 +21,52 @@ const context = {
 };
 const app = { scope: "test", name: "presets" };
 
+test("server modules append parent first and transformers can replace the final list", async () => {
+  const preset = definePreset({
+    extends: { server: { modules: ["@example/base/server"] } },
+    server: { modules: ["@example/preset/headers", "@example/preset/routes"] },
+  });
+  const config = await prepareChefConfig(
+    { app, preset, server: { modules: ["./server-extra.ts"] } },
+    context,
+  );
+  const expected = [
+    "@example/base/server",
+    "@example/preset/headers",
+    "@example/preset/routes",
+    "./server-extra.ts",
+  ];
+  expect(config.server?.modules).toEqual(expected);
+  const resolved = resolveChefConfig(config, {}, context);
+  expect(resolved.server.modules).toEqual(expected);
+  expect(Object.isFrozen(resolved.server.modules)).toBe(true);
+  expect(preset.server.modules).toEqual(expected.slice(1, 3));
+
+  const cleared = await prepareChefConfig(
+    {
+      app,
+      preset,
+      server: { modules: [] },
+      configTransformers: [
+        (values: ChefConfigValues) => {
+          expect(values.server?.modules).toEqual(expected.slice(0, 3));
+          return { ...values, server: { ...values.server, modules: [] } };
+        },
+      ],
+    },
+    context,
+  );
+  expect(resolveChefConfig(cleared, {}, context).server.modules).toEqual([]);
+});
+
+test("server modules reject non-list values and empty or non-string references", async () => {
+  for (const modules of ["./server.ts", [""], ["   "], [42], [() => ({})]]) {
+    await expect(
+      prepareChefConfig({ app, server: { modules } }, context),
+    ).rejects.toThrow("server.modules");
+  }
+});
+
 test("preset inheritance composes settings and appends plugins and transformers parent first", async () => {
   const events: string[] = [];
   const first = { id: "first", apiVersion: 1 as const, setup() {} };

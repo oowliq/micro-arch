@@ -96,6 +96,11 @@ Bun 1.4.5 предоставляет `bun fmt`, но установленный 
 
 ## Серверный контракт
 
+Дополнение 2026-12-07: `server.modules` конкатенируется при композиции пресетов.
+Elysia разрешает ссылки, выполняет все setup перед изолированными routes и
+включает модули в серверный артефакт. Локальный `chef.server.ts` идёт последним.
+[Контракт](superpowers/specs/2026-12-07-preset-server-modules-design.md).
+
 Выделен шестой пакет `@micro-chef/server`: ServerProvider, ServerHandle, DevelopmentBridge, общие настройки и BackendProxy/normalizeBackends. Core не менялся в рамках этого выделения. Rsbuild больше не зависит от Elysia ни в runtime, ни в типах или package.json. Общий контракт передаёт root и JSON-данные options; Elysia самостоятельно загружает серверный модуль. Production-протокол и путь артефакта перенесены в Elysia preview handler.
 
 CLI владеет preset/extends в схеме: части конфигурации объединяют настройки и plugins; экземпляры плагинов не попадают в замороженный resolved config. serverPlugin удалён. Provider разрешается перед build/dev/preview, отсутствие и несколько регистраций — ошибки. Подробный контракт — [SERVER.md](SERVER.md#серверный-chef-плагин), актуальный дизайн — [серверный плагин](superpowers/specs/2026-12-01-server-plugin-design.md).

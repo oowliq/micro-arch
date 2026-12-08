@@ -31,7 +31,7 @@ export async function startDevelopment(
   bridge: DevelopmentBridge,
   websocketPath: string,
   backends?: readonly BackendProxy[],
-  configuration?: ServerModule,
+  configuration?: ServerModule | ServerModule[],
   csp?: CspHeader,
   basePath = "",
   resourceProxies: readonly ResourceProxy[] = [],

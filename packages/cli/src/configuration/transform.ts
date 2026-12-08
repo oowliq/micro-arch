@@ -72,7 +72,17 @@ function mergeFragment(
   return {
     ...mergeFields(previous, values),
     app: mergeFields(previous.app, next.app),
-    server: mergeFields(previous.server, next.server),
+    server: {
+      ...mergeFields(previous.server, next.server),
+      ...(previous.server?.modules || next.server?.modules
+        ? {
+            modules: [
+              ...(previous.server?.modules ?? []),
+              ...(next.server?.modules ?? []),
+            ],
+          }
+        : {}),
+    },
     output: mergeFields(previous.output, next.output),
     rsbuild: mergeFields(previous.rsbuild, next.rsbuild),
     federation,
