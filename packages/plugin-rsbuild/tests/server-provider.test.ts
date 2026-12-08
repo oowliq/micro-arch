@@ -40,6 +40,8 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
       rsbuild: {
         configure(config) {
           config.logLevel = "silent";
+          config.output ??= {};
+          config.output.distPath = { js: "server" };
         },
       },
     };
@@ -49,12 +51,17 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
       const registry = createRegistry();
       const provider: ServerProvider = {
         id: "custom:server",
+        reservedOutputPaths: ["custom-server"],
 
         async build(input) {
           calls.push("build");
           expect(
             await Bun.file(join(input.outputDirectory, "index.html")).exists(),
           ).toBe(true);
+          const html = await Bun.file(
+            join(input.outputDirectory, "index.html"),
+          ).text();
+          expect(html).toContain("/server/");
           expect(input.settings.csp?.name).toBe("Content-Security-Policy");
           expect(input.settings.csp?.value).toBe(
             input.settings.headers["Content-Security-Policy"],

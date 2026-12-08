@@ -8,6 +8,7 @@ import type { ProductionMetadata } from "./types";
 import { assetEtag, compressAsset, type AssetEncoding } from "./static-assets";
 import { appendVary, assetResponse, selectEncoding } from "./static-http";
 import { createResponseHeaderPolicy } from "./response-headers";
+import { serverOutputDirectory } from "./artifact";
 
 /** Only frontend files recorded by the build may be served; server code is never public. */
 export async function createAssetHandler(
@@ -155,7 +156,7 @@ export async function createAssetHandler(
       name.includes("\\") ||
       name.includes("\0") ||
       name.split("/").some((part) => part.startsWith(".")) ||
-      name.startsWith("server/")
+      name.startsWith(`${serverOutputDirectory}/`)
     ) {
       return missing();
     }

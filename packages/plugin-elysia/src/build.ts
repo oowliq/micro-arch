@@ -18,6 +18,7 @@ import { findServerModules } from "./server-module";
 import type { ProductionMetadata } from "./types";
 import { prepareStaticAssets } from "./static-assets";
 import { createResponseHeaderPolicy } from "./response-headers";
+import { serverOutputDirectory } from "./artifact";
 
 export async function buildProduction(
   root: string,
@@ -39,7 +40,7 @@ export async function buildProduction(
       throw error;
     },
   );
-  const serverDirectory = join(directory, "server");
+  const serverDirectory = join(directory, serverOutputDirectory);
   const existing = await lstat(serverDirectory).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") {
@@ -69,7 +70,7 @@ export async function buildProduction(
     })
     .filter(
       (name) =>
-        !name.startsWith("server/") &&
+        !name.startsWith(`${serverOutputDirectory}/`) &&
         !name.split("/").some((part) => part.startsWith(".")),
     );
   const metadata: ProductionMetadata = {
@@ -109,7 +110,7 @@ if (import.meta.main) { await runStandalone(() => start()); }
     const result = await Bun.build({
       throw: false,
       entrypoints: [entry],
-      outdir: join(directory, "server"),
+      outdir: serverDirectory,
       target: "bun",
       format: "esm",
       env: "disable",

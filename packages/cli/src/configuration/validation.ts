@@ -50,6 +50,16 @@ export function validateConfig(value: unknown): asserts value is ChefConfig {
   parseConfig(value);
 }
 
+/** Validate stable values before setup; command flags may replace addresses and output.dir. */
+export function validatePreparedConfig(value: ChefConfigValues): void {
+  parseConfig({
+    ...value,
+    dev: undefined,
+    server: { ...value.server, host: undefined, port: undefined },
+    output: { ...value.output, dir: undefined },
+  });
+}
+
 export function validateConfigInput(
   value: unknown,
 ): asserts value is ChefConfig {

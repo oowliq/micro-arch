@@ -20,7 +20,11 @@ import {
 import { captureConsole, ChefError } from "@micro-chef/core";
 import type { BuildContext, NativeValidator, RsbuildConfig } from "./config";
 import { prepareConfig } from "./compose-config";
-import { validateOutputDirectory, validateOutputRoot } from "./output";
+import {
+  createOutputValidationPlugin,
+  validateOutputDirectory,
+  validateOutputRoot,
+} from "./output";
 import { createRsdoctorPlugin } from "./rsdoctor";
 import type { Rspack } from "@rsbuild/core";
 
@@ -133,12 +137,7 @@ async function initializeBackend(
 
   // Initialize native hooks before opening ports or writing assets, then check their result.
   const native = await rsbuild.initConfigs({
-    action:
-      context.command === "dev"
-        ? "dev"
-        : context.command === "preview"
-          ? "preview"
-          : "build",
+    action: context.command === "dev" ? "dev" : "build",
   });
   const normalized = rsbuild.getNormalizedConfig();
   context.onDispose(
@@ -248,6 +247,17 @@ async function initializeBackend(
 
       for (const validate of nativeValidators) {
         validate(bundlerConfigs);
+      }
+
+      for (const nativeConfig of bundlerConfigs) {
+        nativeConfig.plugins ??= [];
+        nativeConfig.plugins.push(
+          createOutputValidationPlugin(
+            context.root,
+            context.config.output.dir,
+            provider.reservedOutputPaths,
+          ),
+        );
       }
     },
   });

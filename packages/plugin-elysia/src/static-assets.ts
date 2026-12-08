@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
+import { serverOutputDirectory } from "./artifact";
 
 export type AssetEncoding = "br" | "gzip";
 
@@ -77,7 +78,7 @@ export async function prepareStaticAssets(
         continue;
       }
       if (!compressedDirectory) {
-        const serverDirectory = join(directory, "server");
+        const serverDirectory = join(directory, serverOutputDirectory);
         await mkdir(serverDirectory, { recursive: true });
         compressedDirectory = await mkdtemp(join(serverDirectory, "assets-"));
       }

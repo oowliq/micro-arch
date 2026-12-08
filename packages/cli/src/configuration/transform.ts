@@ -2,7 +2,11 @@ import type { CspOptions } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createDefaultPreset } from "../preset";
 import { createConfigDefaults } from "./schema";
-import { validateConfigInput, validateConfigValues } from "./validation";
+import {
+  validateConfigInput,
+  validateConfigValues,
+  validatePreparedConfig,
+} from "./validation";
 import type {
   ChefConfigValues,
   ChefConfigTransformContext,
@@ -145,6 +149,7 @@ export async function prepareChefConfig(
   }
 
   context.signal.throwIfAborted();
+  validatePreparedConfig(config);
 
   return config;
 }

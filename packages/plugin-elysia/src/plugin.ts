@@ -1,9 +1,11 @@
 import { definePlugin, type ChefPlugin } from "@micro-chef/core";
 import { serverProviderPoint, type ServerProvider } from "@micro-chef/server";
+import { serverOutputDirectory } from "./artifact";
 
 export function createElysiaPlugin(): ChefPlugin {
   const provider: ServerProvider = {
     id: "chef:elysia",
+    reservedOutputPaths: [serverOutputDirectory],
 
     async build({ root, configFile, outputDirectory, settings }) {
       const { buildProduction } = await import("./build");

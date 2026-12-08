@@ -59,6 +59,138 @@ const outputMutations = [
   ],
 ] as const;
 
+test("CLI resolves the output directory after applying explicit overrides", async () => {
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "override" },
+    federation: false,
+    output: { dir: "." },
+  };`);
+
+  try {
+    const result = await start(project.root, [
+      "build",
+      "--out-dir",
+      "dist",
+    ]).result();
+    expect(result.code, result.err).toBe(0);
+    expect(await Bun.file(join(project.root, "dist/index.html")).exists()).toBe(
+      true,
+    );
+  } finally {
+    await project.close();
+  }
+});
+
+test("build rejects a project metadata directory before cleaning it", async () => {
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "metadata" },
+    federation: false,
+    output: { dir: ".git" },
+  };`);
+
+  try {
+    await mkdir(join(project.root, ".git"));
+    await writeFile(join(project.root, ".git/keep.txt"), "keep");
+    const result = await start(project.root, ["build"]).result();
+    expect(result.code, result.err).toBe(2);
+    expect(result.err).toContain("служебный каталог");
+    expect(await readFile(join(project.root, ".git/keep.txt"), "utf8")).toBe(
+      "keep",
+    );
+  } finally {
+    await project.close();
+  }
+});
+
+for (const [name, mutation] of [
+  [
+    "JS directory",
+    `config.output.distPath.js = "../neighbor"; config.output.filename = { js: "keep.js" };`,
+  ],
+  [
+    "plugin asset",
+    `config.plugins.push({ name: "extra-file", setup(api) {
+    api.modifyRspackConfig((native, { rspack }) => {
+      native.plugins.push({ apply(compiler) {
+        compiler.hooks.emit.tap("extra-file", (compilation) => {
+          compilation.emitAsset("../neighbor/keep.js", new rspack.sources.RawSource("changed"));
+        });
+      }});
+    });
+  }});`,
+  ],
+] as const) {
+  test(`build checks final output paths for ${name} before writing files`, async () => {
+    const project = await fixture(`export default {
+      app: { scope: "test", name: "paths" },
+      federation: false,
+      rsbuild: { configure(config) { ${mutation} } },
+    };`);
+
+    try {
+      await mkdir(join(project.root, "neighbor"));
+      await writeFile(join(project.root, "neighbor/keep.js"), "keep");
+      const result = await start(project.root, ["build"]).result();
+      expect(result.code, result.err).not.toBe(0);
+      expect(result.err).toContain("Путь клиентского файла");
+      expect(
+        await readFile(join(project.root, "neighbor/keep.js"), "utf8"),
+      ).toBe("keep");
+      expect(
+        await Bun.file(join(project.root, "dist/index.html")).exists(),
+      ).toBe(false);
+    } finally {
+      await project.close();
+    }
+  });
+}
+
+test("build rejects frontend files in a directory reserved by the server provider", async () => {
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "reserved" },
+    federation: false,
+    rsbuild: { configure(config) { config.output.distPath.js = "server"; } },
+  };`);
+
+  try {
+    const result = await start(project.root, ["build"]).result();
+    expect(result.code, result.err).not.toBe(0);
+    expect(result.err).toContain("зарезервирован");
+    expect(await Bun.file(join(project.root, "dist/index.html")).exists()).toBe(
+      false,
+    );
+  } finally {
+    await project.close();
+  }
+});
+
+test("build retains its output root after native compiler initialization", async () => {
+  const project = await fixture(`
+    import { resolve } from "node:path";
+    export default {
+      app: { scope: "test", name: "compiler-output" },
+      federation: false,
+      rsbuild: { configure(config, context) {
+        config.tools = { rspack(native) {
+          native.plugins.push({ apply(compiler) {
+            compiler.options.output.path = resolve(context.root, "neighbor");
+          }});
+        }};
+      }},
+    };
+  `);
+  try {
+    await mkdir(join(project.root, "neighbor"));
+    await writeFile(join(project.root, "neighbor/keep.txt"), "keep");
+    const result = await start(project.root, ["build"]).result();
+    expect(result.code, result.err).not.toBe(0);
+    expect(result.err).toMatch(/output\.dir.*--out-dir/);
+    expect(await readdir(join(project.root, "neighbor"))).toEqual(["keep.txt"]);
+  } finally {
+    await project.close();
+  }
+});
+
 for (const [phase, mutation] of outputMutations) {
   test(`${phase} cannot redirect output or clean another directory`, async () => {
     const project = await fixture(`
@@ -105,6 +237,7 @@ for (const useOverride of [false, true]) {
       federation: false,
       output: { dir: "configured-output" },
       server: { host: "127.0.0.1", port: ${port} },
+      rsbuild: { configure(config) { config.output.distPath.js = "assets/scripts"; } },
     };`);
     const options = useOverride ? ["--out-dir", "cli-output"] : [];
     const outputDirectory = useOverride ? "cli-output" : "configured-output";
@@ -125,7 +258,15 @@ for (const useOverride of [false, true]) {
         const response = await fetch(`http://127.0.0.1:${port}/`);
 
         expect(response.status).toBe(200);
-        expect(await response.text()).toContain("<script");
+        const html = await response.text();
+        const script = html.match(/src="([^"]+\.js)"/);
+        expect(script).not.toBeNull();
+        expect(script?.[1]).toContain("/assets/scripts/");
+        const asset = await fetch(
+          new URL(script?.[1] ?? "", `http://127.0.0.1:${port}/`),
+        );
+        expect(asset.status).toBe(200);
+        expect(await asset.text()).toContain("hello");
       } finally {
         await stop(preview);
       }

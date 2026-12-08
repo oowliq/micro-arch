@@ -160,7 +160,6 @@ export async function runCli<
       signal: signals.signal,
       logger,
     });
-    const preparedConfig = services.resolve(input, {}, context);
     const registry = createRegistry(reservedCommandOwners);
     setupPlugins(services.plugins(input), registry);
     const registered = registry.commands.get(command);
@@ -170,10 +169,7 @@ export async function runCli<
         ? parseCommandOptions(args, registered.definition.options)
         : {};
     const overrides = registered?.owner === buildCommandOwner ? options : {};
-    const config =
-      Object.keys(overrides).length > 0
-        ? services.resolve(input, overrides, context)
-        : preparedConfig;
+    const config = services.resolve(input, overrides, context);
 
     if (command === "help" && globals.project) {
       if (args.length) {

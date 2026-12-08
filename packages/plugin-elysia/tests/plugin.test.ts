@@ -17,6 +17,7 @@ test("Elysia registers a server provider through the Chef plugin lifecycle", asy
   const provider = await resolveServerProvider(registry);
 
   expect(provider.id).toBe("chef:elysia");
+  expect(provider.reservedOutputPaths).toEqual(["server"]);
   await expect(
     provider.preview({
       outputDirectory: import.meta.dir,

@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { ChefError } from "@micro-chef/core";
+import { serverOutputDirectory } from "./artifact";
 import type {
   ProductionOverrides,
   ServerHandle,
@@ -12,7 +13,7 @@ export async function startPreview({
   overrides,
   signal,
 }: ServerPreviewInput): Promise<ServerHandle> {
-  const entry = join(outputDirectory, "server/index.js");
+  const entry = join(outputDirectory, serverOutputDirectory, "index.js");
 
   if (!(await Bun.file(entry).exists())) {
     throw new ChefError(

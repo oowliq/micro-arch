@@ -140,6 +140,8 @@ export interface ServerPreviewInput {
 /** Implementations register synchronously and load their runtime only inside these methods. */
 export interface ServerProvider {
   readonly id: string;
+  /** Relative output paths owned by this provider; frontend files must not overlap them. */
+  readonly reservedOutputPaths?: readonly string[];
   build(input: ServerBuildInput): Promise<void>;
   startDev(input: ServerDevelopmentInput): Promise<ServerHandle>;
   preview(input: ServerPreviewInput): Promise<ServerHandle>;
