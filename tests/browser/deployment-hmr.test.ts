@@ -15,7 +15,7 @@ for (const [appPrefix, nativePath] of [
       `export default {
     app: { scope: "demo", name: "hmr" }, basePath: "/demo", federation: false,
     runtimeConfig: { label: "CHEF_HMR_CONFIG" },
-    server: { host: "127.0.0.1", port: 32405 }, security: { csp: true },
+    dev: { host: "127.0.0.1", port: 32405 }, server: { host: "127.0.0.1", port: 32405 }, security: { csp: true },
     rsbuild: { configure(config) { config.dev = { ...config.dev, client: { port: 32406 } }; ${nativePath ? `config.plugins.push({name:'native-hmr',setup(api){api.modifyRsbuildConfig({order:'post',handler(config){config.dev.client.path='/updates';}});}});` : ""} } }
   };`,
       `import "./style.css"; import { getRuntimeConfig } from ${JSON.stringify(resolve("packages/runtime/dist/index.js"))};

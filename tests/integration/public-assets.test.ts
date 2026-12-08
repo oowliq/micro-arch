@@ -10,7 +10,7 @@ test.each(["", "/demo/shell"])(
     const project = await fixture(`export default {
       app: { scope: 'test', name: 'public-assets' },
       basePath: ${JSON.stringify(basePath)}, federation: false,
-      server: { host: '127.0.0.1', port: ${port} }
+      dev: { host: '127.0.0.1', port: ${port} }, server: { host: '127.0.0.1', port: ${port} }
     };`);
     const publicDirectory = join(project.root, "public");
     const assetName = "assets/message.txt";

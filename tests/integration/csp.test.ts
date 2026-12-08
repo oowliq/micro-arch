@@ -6,7 +6,7 @@ import { fixture, ready, start, stop } from "./support";
 test("CSP build snapshot survives preview config changes and standalone relocation", async () => {
   const config = `export default {
     app: { scope: "test", name: "csp" }, federation: false,
-    basePath: "/app", server: { host: "127.0.0.1", port: 31953 },
+    basePath: "/app", dev: { host: "127.0.0.1", port: 31953 }, server: { host: "127.0.0.1", port: 31953 },
     security: { csp: { directives: { imgSrc: ["https://images.example.com"] } } }
   };`;
   const project = await fixture(
@@ -113,7 +113,7 @@ for (const hook of [
   test(`dev ${hook} cannot erase managed CSP and releases its port`, async () => {
     const project = await fixture(`export default {
       app: { scope: "test", name: "csp" }, federation: false, security: { csp: true },
-      server: { host: "127.0.0.1", port: 31954 },
+      dev: { host: "127.0.0.1", port: 31954 }, server: { host: "127.0.0.1", port: 31954 },
       rsbuild: { configure(config) { config.plugins.push({ name: "late-csp-override", setup(api) {
         api.${hook}(() => { delete api.getNormalizedConfig().server.headers["Content-Security-Policy"]; });
       } }); } }
@@ -153,7 +153,7 @@ for (const hook of [
 test("dev CSP derives its HMR exception from native plugin configuration", async () => {
   const project = await fixture(`export default {
     app: { scope: "test", name: "csp" }, federation: false, security: { csp: true },
-    server: { host: "127.0.0.1", port: 31954 },
+    dev: { host: "127.0.0.1", port: 31954 }, server: { host: "127.0.0.1", port: 31954 },
     rsbuild: { configure(config) { config.plugins.push({ name: "hmr-endpoint", setup(api) {
       api.modifyRsbuildConfig((config) => { config.dev.client = { host: "hmr.example.com", port: 443, protocol: "wss", path: "/updates" }; });
     } }); } }
@@ -190,7 +190,7 @@ for (const command of ["dev", "preview"] as const) {
       const project = await fixture(
         `export default {
         app: { scope: "test", name: "csp" }, federation: false,
-        server: { host: "127.0.0.1", port: 31956 }, basePath: "/app",
+        dev: { host: "127.0.0.1", port: 31956 }, server: { host: "127.0.0.1", port: 31956 }, basePath: "/app",
         security: { csp: { reportOnly: ${reportOnly} } },
         backends: [{from:"/proxy",to:"http://127.0.0.1:${upstream.port}"}]
       };`,

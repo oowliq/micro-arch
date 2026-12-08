@@ -6,6 +6,66 @@ import { join } from "node:path";
 const root = join(tmpdir(), "chef config root");
 const ctx = { root, command: "build", mode: "production" };
 
+test("dev and production addresses have independent defaults and command overrides", () => {
+  const app = { scope: "test", name: "addresses" };
+  const server = { host: "0.0.0.0", port: 8080, options: { label: "shared" } };
+
+  for (const command of ["dev", "build", "preview"]) {
+    for (const mode of ["development", "production", "staging"]) {
+      const context = { ...ctx, command, mode };
+      const defaults = resolveChefConfig({ app, server }, {}, context);
+      expect(defaults.dev).toEqual({ host: "localhost", port: 3000 });
+      expect(defaults.server).toEqual(server);
+      expect(Object.isFrozen(defaults.dev)).toBe(true);
+
+      const config = resolveChefConfig(
+        { app, server, dev: { port: 3100 } },
+        { host: "127.0.0.1", port: 3200 },
+        context,
+      );
+      expect(config.dev).toEqual(
+        command === "dev"
+          ? { host: "127.0.0.1", port: 3200 }
+          : { host: "localhost", port: 3100 },
+      );
+      expect(config.server).toEqual(
+        command === "dev"
+          ? server
+          : { ...server, host: "127.0.0.1", port: 3200 },
+      );
+    }
+  }
+
+  const config = resolveChefConfig(
+    { app, dev: { host: "127.0.0.1" } },
+    {},
+    ctx,
+  );
+  expect(config.dev).toEqual({ host: "127.0.0.1", port: 3000 });
+  expect(config.server).toEqual({ host: "localhost", port: 3000 });
+});
+
+test("dev rejects invalid addresses and unrelated server options", () => {
+  for (const dev of [
+    { port: 0 },
+    { port: 65536 },
+    { port: 1.5 },
+    { port: Infinity },
+    { host: "" },
+    { host: "   " },
+    { port: "private-sentinel" },
+    { options: {} },
+    { modules: [] },
+    { typo: true },
+  ]) {
+    const validate = () =>
+      validateConfig({ app: { scope: "test", name: "addresses" }, dev });
+
+    expect(validate).toThrow("dev");
+    expect(validate).not.toThrow("private-sentinel");
+  }
+});
+
 test("application mounts cannot occupy the reserved proxy namespace", () => {
   for (const basePath of [
     "/__chef/remotes/archive",

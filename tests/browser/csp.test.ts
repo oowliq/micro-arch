@@ -36,7 +36,7 @@ for (const scenario of [
     const project = await fixture(
       `export default {
       app: { scope: "test", name: "csp" }, federation: false,
-      basePath: "/app", server: { host: "127.0.0.1", port: 31950 },
+      basePath: "/app", dev: { host: "127.0.0.1", port: 31950 }, server: { host: "127.0.0.1", port: 31950 },
       security: { csp: { reportOnly: ${scenario.reportOnly}, directives: {
         imgSrc: ["'self'", "${allowedOrigin}"], scriptSrc: ["'self'", "${allowedOrigin}"]
       } } }
@@ -150,13 +150,13 @@ for (const scenario of [
 for (const command of ["dev", "preview"] as const) {
   test(`CSP host loads federation remote and its dynamic chunk (${command})`, async () => {
     const remote = await fixture(`export default {
-      app: { scope: "test", name: "remote" }, server: { host: "127.0.0.1", port: 31952 },
+      app: { scope: "test", name: "remote" }, dev: { host: "127.0.0.1", port: 31952 }, server: { host: "127.0.0.1", port: 31952 },
       security: { csp: true }, federation: { exposes: { "./value": "./src/value.ts" } },
       rsbuild: { configure(config) { config.server.cors = { origin: ["http://127.0.0.1:31951"] }; } }
     };`);
     const host = await fixture(
       `export default {
-      app: { scope: "test", name: "host" }, server: { host: "127.0.0.1", port: 31951 },
+      app: { scope: "test", name: "host" }, dev: { host: "127.0.0.1", port: 31951 }, server: { host: "127.0.0.1", port: 31951 },
       security: { csp: { directives: {
         scriptSrc: ["'self'", "http://127.0.0.1:31952"], connectSrc: ["'self'", "http://127.0.0.1:31952"]
       } } }, federation: { remotes: [{ name: "@test/remote", entry: "http://127.0.0.1:31952/mf-manifest.json" }] }
@@ -211,7 +211,7 @@ for (const command of ["dev", "preview"] as const) {
     const project = await fixture(
       `export default {
       app: { scope: "test", name: "csp" }, federation: false,
-      server: { host: "127.0.0.1", port: 31955 }, basePath: "/app", security: { csp: true }
+      dev: { host: "127.0.0.1", port: 31955 }, server: { host: "127.0.0.1", port: 31955 }, basePath: "/app", security: { csp: true }
     };`,
       undefined,
       `export default { routes(app) { return app.get('/custom', () => new Response(

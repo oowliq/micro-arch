@@ -258,7 +258,7 @@ test("dev serves generated type assets and types supports root outside cwd", asy
   const project = await fixture(
     `export default {
     app: { scope: "test", name: "devtypes" },
-    server: { host: "127.0.0.1", port: 31972 },
+    dev: { host: "127.0.0.1", port: 31972 }, server: { host: "127.0.0.1", port: 31972 },
     federation: { exposes: { "./value": "./src/index.ts" } }
   }`,
     "export const value = 42;",
@@ -331,7 +331,7 @@ test("dev downloads types through devOrigin with explicit typesOrigin taking pre
       });
       const consumer = await fixture(`export default {
         app: { scope: "test", name: "consumer" },
-        server: { host: "127.0.0.1", port: 31964 },
+        dev: { host: "127.0.0.1", port: 31964 }, server: { host: "127.0.0.1", port: 31964 },
         federation: {
           devOrigin: "http://127.0.0.1:${servers[0].port}",
           ${explicit ? `typesOrigin: "http://127.0.0.1:${servers[1].port}",` : ""}

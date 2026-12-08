@@ -7,7 +7,7 @@ test("runtime env stays outside build and changes across dev, preview and reloca
   const project = await fixture(`export default {
     app: { scope: "demo", name: "config" }, federation: false, basePath: "/demo-config",
     runtimeConfig: { apiUrl: "CHEF_TEST_RUNTIME_API", empty: "CHEF_TEST_RUNTIME_EMPTY_VALUE" },
-    security: { csp: true }, server: { host: "127.0.0.1", port: 32521 }
+    security: { csp: true }, dev: { host: "127.0.0.1", port: 32521 }, server: { host: "127.0.0.1", port: 32521 }
   };`);
   const endpoint = "/demo-config/";
   async function checkAssets(value: string) {
@@ -155,7 +155,7 @@ for (const [label, configure, diagnostic] of [
 
 test("runtime records custom JS extensions and prepares every entry", async () => {
   const project = await fixture(
-    `export default { app: { scope: 'demo', name: 'extensions' }, federation: false, runtimeConfig: {}, server: { host: '127.0.0.1', port: 32525 }, rsbuild: { configure(config) { config.source.entry = { first: './src/index.ts', second: './src/index.ts' }; config.tools.rspack.output.filename = '[name].cjs'; } } };`,
+    `export default { app: { scope: 'demo', name: 'extensions' }, federation: false, runtimeConfig: {}, dev: { host: '127.0.0.1', port: 32525 }, server: { host: '127.0.0.1', port: 32525 }, rsbuild: { configure(config) { config.source.entry = { first: './src/index.ts', second: './src/index.ts' }; config.tools.rspack.output.filename = '[name].cjs'; } } };`,
   );
   let running: ReturnType<typeof start> | undefined;
   try {

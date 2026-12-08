@@ -6,7 +6,7 @@ import { fixture, start, ready, stop } from "./support";
 
 const config = `export default {
  app: { scope: 'test', name: 'elysia' }, basePath: '/test/elysia', federation: false,
- server: { host: '127.0.0.1', port: 31986 }
+ dev: { host: '127.0.0.1', port: 31986 }, server: { host: '127.0.0.1', port: 31986 }
 };`;
 const serverConfig = `import { message } from './message';
 export default { routes(app) { return app.get('/api/message', () => message + ':' + (process.env.CHEF_RUNTIME_TEST ?? 'default')).get('/api/missing', () => new Response('API missing', {status:404})); }
@@ -78,7 +78,7 @@ test("env files supply config and request handlers in dev and preview without em
     `
     export default {
       app: { scope: 'test', name: process.env.CHEF_ENV_SERVER_NAME }, federation: false,
-      server: { host: '127.0.0.1', port: 31990 }
+      dev: { host: '127.0.0.1', port: 31990 }, server: { host: '127.0.0.1', port: 31990 }
     };
   `,
     "document.body.textContent=import.meta.env.PUBLIC_ENV_MESSAGE;console.log(import.meta.env.CHEF_ENV_SERVER_TOKEN);",
@@ -389,7 +389,7 @@ test("remote env feeds dev and preview while only public values enter client ass
   const project = await fixture(
     `
     export default { app: { scope: 'test', name: process.env.CHEF_REMOTE_APP }, federation: false,
-      server: { host: '127.0.0.1', port: 32040 }
+      dev: { host: '127.0.0.1', port: 32040 }, server: { host: '127.0.0.1', port: 32040 }
     };
   `,
     "document.body.textContent=import.meta.env.PUBLIC_REMOTE_VALUE;console.log(process.env.CHEF_REMOTE_SECRET);",

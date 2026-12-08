@@ -1,5 +1,9 @@
 # Примеры
 
+Адреса разработки указаны в `dev.host/port`, production — в `server.host/port`.
+В примерах значения совпадают для удобства переключения между dev и preview;
+секции независимы и могут использовать разные адреса.
+
 После `pnpm install --frozen-lockfile` и `pnpm build:packages` из корня:
 
 - Remote: `pnpm --filter @micro-chef-example/remote dev`, порт 3001.

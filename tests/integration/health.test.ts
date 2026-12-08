@@ -17,7 +17,7 @@ test("health checks work in dev, preview and relocated standalone with external 
   const project = await fixture(
     `export default {
     app: { scope: 'demo', name: 'health' }, federation: false, basePath: '/app',
-    server: { host: '127.0.0.1', port: ${port} }, security: { csp: true },
+    dev: { host: '127.0.0.1', port: ${port} }, server: { host: '127.0.0.1', port: ${port} }, security: { csp: true },
     backends: [{ from: '/health', to: '${upstream.url.origin}' }]
   };`,
     undefined,

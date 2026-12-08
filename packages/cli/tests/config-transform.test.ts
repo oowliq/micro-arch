@@ -151,12 +151,12 @@ test("final config validation prevents setup and errors do not leak external val
   expect(result.messages).not.toContain("private-sentinel");
 });
 
-test("CLI overrides win over transformed server settings", async () => {
+test("CLI overrides win over transformed dev settings", async () => {
   let port: number | undefined;
   const result = await runProject(["dev", "--port", "4200"], {
     app,
     preset: {},
-    configTransformers: [(config) => ({ ...config, server: { port: 4100 } })],
+    configTransformers: [(config) => ({ ...config, dev: { port: 4100 } })],
     plugins: [
       {
         id: "chef:rsbuild",
@@ -171,7 +171,7 @@ test("CLI overrides win over transformed server settings", async () => {
             options: { port: { type: "number" } },
             load: async () => ({
               async run(context) {
-                port = context.config.server.port;
+                port = context.config.dev.port;
               },
             }),
           });

@@ -8,7 +8,7 @@ test("Elysia forwards Rsbuild HMR without reloading the document", async () => {
   const source = (message: string) =>
     `document.body.textContent = ${JSON.stringify(message)}; if (import.meta.webpackHot) { import.meta.webpackHot.accept(); }`;
   const project = await fixture(
-    `export default {app:{scope:'test',name:'hmr'},server:{host:'127.0.0.1',port:31966},federation:false};`,
+    `export default {app:{scope:'test',name:'hmr'},dev: { host:'127.0.0.1',port:31966 }, server:{host:'127.0.0.1',port:31966},federation:false};`,
     source("before"),
   );
   const process = start(project.root, ["dev"]);

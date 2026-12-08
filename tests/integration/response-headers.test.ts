@@ -7,7 +7,7 @@ for (const command of ["dev", "preview"] as const) {
   test(`common no-store prevents conditional frontend 304 in ${command}`, async () => {
     const project = await fixture(`export default {
       app: { scope: "test", name: "no-store" }, federation: false,
-      server: { host: "127.0.0.1", port: 31980, headers: {
+      dev: { host: "127.0.0.1", port: 31980 }, server: { host: "127.0.0.1", port: 31980, headers: {
         "Cache-Control": { value: "no-store", inherit: false }
       } }
     };`);
@@ -60,7 +60,7 @@ for (const command of ["dev", "preview", "standalone"] as const) {
     });
     const config = `export default {
       app: { scope: "test", name: "headers" }, federation: false,
-      server: { host: "127.0.0.1", port: 31980, headers: {
+      dev: { host: "127.0.0.1", port: 31980 }, server: { host: "127.0.0.1", port: 31980, headers: {
         "X-Common": { value: "common", inherit: true },
         "X-Override": { value: "common", inherit: true },
         "X-Local": { value: "local", inherit: false },

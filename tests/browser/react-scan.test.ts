@@ -11,7 +11,7 @@ for (const scenario of ["dev-enabled", "dev-disabled", "preview"] as const) {
       `export default {
         app: { scope: 'demo', name: 'scan' },
         basePath: '/demo/scan',
-        server: { host: '127.0.0.1', port: 32621 },
+        dev: { host: '127.0.0.1', port: 32621 }, server: { host: '127.0.0.1', port: 32621 },
         security: { csp: true },
         federation: false,
       };`,

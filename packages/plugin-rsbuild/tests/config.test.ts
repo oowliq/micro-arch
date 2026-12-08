@@ -14,6 +14,7 @@ const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
     basePath: "",
     app: { scope: "test", name: "x", entry: join(root, "src/index.ts") },
     server: { port: 3000, host: "localhost" },
+    dev: { port: 3000, host: "localhost" },
     output: { dir: join(root, "dist"), assetPrefix: "auto" },
     rsbuild: {},
   },
@@ -25,6 +26,34 @@ const ctx = (extra: object = {}): import("../src/config").BuildContext => ({
   extensions: createRegistry(),
   overrides: {},
   ...extra,
+});
+
+test("backend selects addresses by command and uses the dev address for HMR CSP", async () => {
+  for (const command of ["dev", "build"]) {
+    for (const mode of ["development", "production", "staging"]) {
+      const context = ctx({
+        command,
+        mode,
+        config: {
+          ...ctx().config,
+          dev: { host: "127.0.0.1", port: 3100 },
+          server: { host: "0.0.0.0", port: 8080 },
+          security: { csp: true },
+        },
+      });
+      const config = await composeConfig(context);
+      expect(config.server).toMatchObject(
+        command === "dev"
+          ? { host: "127.0.0.1", port: 3100 }
+          : { host: "0.0.0.0", port: 8080 },
+      );
+      if (command === "dev") {
+        expect(config.server?.headers?.["Content-Security-Policy"]).toContain(
+          "ws://127.0.0.1:3100/rsbuild-hmr",
+        );
+      }
+    }
+  }
 });
 
 test("backend maps strict port, production mode and public env only", async () => {

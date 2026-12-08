@@ -2,6 +2,7 @@ import { defineConfig } from "@micro-chef/cli";
 
 export default defineConfig({
   app: { scope: "admin", name: "remote" },
+  dev: { host: "127.0.0.1", port: 3001 },
   server: { host: "127.0.0.1", port: 3001 },
   federation: {
     exposes: { "./Counter": "./src/Counter.tsx" },

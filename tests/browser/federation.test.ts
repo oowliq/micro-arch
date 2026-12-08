@@ -91,7 +91,7 @@ for (const mode of ["dev", "preview"] as const) {
         await fixture(
           `export default {
         app: { scope: "admin", name: "mfe" }, basePath: "/admin/mfe",
-        server: { host: "127.0.0.1", port: 31991 },
+        dev: { host: "127.0.0.1", port: 31991 }, server: { host: "127.0.0.1", port: 31991 },
         federation: {
           devOrigin: "http://127.0.0.1:31992",
           remotes: ["@admin/widgets", { name: "@other/widgets", entry: "${mode === "dev" ? "http://127.0.0.1:31993" : ""}/custom/widgets/mf-manifest.json" }]
@@ -106,7 +106,7 @@ for (const mode of ["dev", "preview"] as const) {
         await fixture(
           `export default {
         app: { scope: "admin", name: "widgets" }, basePath: "/admin-widgets",
-        server: { host: "127.0.0.1", port: 31992 },
+        dev: { host: "127.0.0.1", port: 31992 }, server: { host: "127.0.0.1", port: 31992 },
         federation: { exposes: { "./value": "./src/index.ts" } },
       };`,
           'export const value = "admin";',
@@ -116,7 +116,7 @@ for (const mode of ["dev", "preview"] as const) {
         await fixture(
           `export default {
         app: { scope: "other", name: "widgets" }, basePath: "/custom/widgets",
-        server: { host: "127.0.0.1", port: 31993 },
+        dev: { host: "127.0.0.1", port: 31993 }, server: { host: "127.0.0.1", port: 31993 },
         federation: { exposes: { "./value": "./src/index.ts" } },
       };`,
           'export const value = "other";',

@@ -11,7 +11,7 @@ test.each(["build", "dev"])(
       `export default {
         app: { scope: "test", name: "styles" },
         federation: false,
-        server: { host: "127.0.0.1", port: ${port} },
+        dev: { host: "127.0.0.1", port: ${port} }, server: { host: "127.0.0.1", port: ${port} },
       };`,
       `import css from "./plain.module.css";
        import scss from "./theme.module.scss";

@@ -39,7 +39,7 @@ for (const command of ["dev", "preview"]) {
         const project = await fixture(
           `export default {
         app: { scope: "test", name: "${name}" }, basePath: "${basePath}",
-        server: { host: "127.0.0.1", port: ${31961 + index} },
+        dev: { host: "127.0.0.1", port: ${31961 + index} }, server: { host: "127.0.0.1", port: ${31961 + index} },
         federation: { exposes: { "./value": "./src/index.ts" } }
       }`,
           `import "./style.css"; export async function value() { const { suffix } = await import("./lazy"); return "${name}" + suffix; }`,
@@ -74,7 +74,7 @@ for (const command of ["dev", "preview"]) {
       const host = await fixture(
         `export default {
       app: { scope: "test", name: "host" }, basePath: "/app",
-      server: { host: "127.0.0.1", port: 31960 },
+      dev: { host: "127.0.0.1", port: 31960 }, server: { host: "127.0.0.1", port: 31960 },
       federation: {
         devOrigin: "http://127.0.0.1:${gateway.port}",
         remotes: ["@test/catalog", { name: "@test/reports", entry: "/custom/reports/mf-manifest.json?v=2" }, { name: "@test/local", entry: "http://127.0.0.1:31963/mf-manifest.json" }]

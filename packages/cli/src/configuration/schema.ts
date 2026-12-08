@@ -252,6 +252,12 @@ export const chefConfigSchema = z.strictObject({
       modules: z.array(nonEmptyString).optional(),
     })
     .prefault({}),
+  dev: z
+    .strictObject({
+      host: nonEmptyString.default("localhost"),
+      port: z.number().int().min(1).max(65535).default(3000),
+    })
+    .prefault({}),
   output: z
     .strictObject({
       dir: nonEmptyString.default("dist"),
@@ -270,6 +276,12 @@ export const chefConfigSchema = z.strictObject({
 // Check the public shape before plugin setup; strings may still contain templates.
 export const chefConfigValuesSchema = z.strictObject({
   ...chefConfigSchema.shape,
+  dev: z
+    .strictObject({
+      host: z.string().optional(),
+      port: z.number().optional(),
+    })
+    .optional(),
   security: z.strictObject({ csp: cspSchema.optional() }).optional(),
   basePath: z.string().optional(),
   app: z

@@ -72,6 +72,7 @@ function mergeFragment(
   return {
     ...mergeFields(previous, values),
     app: mergeFields(previous.app, next.app),
+    dev: mergeFields(previous.dev, next.dev),
     server: {
       ...mergeFields(previous.server, next.server),
       ...(previous.server?.modules || next.server?.modules

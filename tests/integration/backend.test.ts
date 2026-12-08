@@ -6,7 +6,7 @@ import { fixture, start, ready, stop } from "./support";
 const config = `
 export default {
   app: { scope: "test", name: "fixture" }, basePath: "/test/fixture",
-  server: { host: "127.0.0.1", port: 31982 },
+  dev: { host: "127.0.0.1", port: 31982 }, server: { host: "127.0.0.1", port: 31982 },
   federation: { exposes: { "./value": "./src/index.ts" } },
 };
 `;
@@ -224,7 +224,7 @@ test("startup hook failure closes partially started dev server", async () => {
     `
 export default {
   app: { scope: "test", name: "broken" },
-  server: { host: "127.0.0.1", port: 31985 },
+  dev: { host: "127.0.0.1", port: 31985 }, server: { host: "127.0.0.1", port: 31985 },
   federation: false,
   rsbuild: {
     configure(c) {

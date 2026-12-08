@@ -2,8 +2,10 @@ import type {
   RuntimeConfigBindings,
   BackendProxy,
   SecurityOptions,
+  ServerAddress,
+  ServerOptions,
+  ServerConfiguration,
 } from "@micro-chef/server";
-import type { ServerOptions, ServerConfiguration } from "@micro-chef/server";
 import type { ChefPlugin, ConfigContext, Logger } from "@micro-chef/core";
 import type { FederationOptions } from "@micro-chef/plugin-module-federation";
 import type { RsbuildOptions } from "@micro-chef/plugin-rsbuild";
@@ -29,6 +31,7 @@ export interface ChefConfigValues {
     attributes?: Record<string, string>;
   };
   server?: ServerOptions;
+  dev?: Partial<ServerAddress>;
   output?: { dir?: string; assetPrefix?: string };
   federation?: FederationOptions | false;
   plugins?: readonly ChefPlugin[];
@@ -77,6 +80,7 @@ export interface ResolvedChefConfig {
     attributes?: Readonly<Record<string, string>>;
   }>;
   server: Readonly<ServerConfiguration>;
+  dev: ServerAddress;
   output: Readonly<{ dir: string; assetPrefix: string }>;
   federation: FederationOptions | false;
   rsbuild: RsbuildOptions;

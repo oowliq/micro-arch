@@ -7,6 +7,7 @@ import { defineConfig } from "@micro-chef/cli";
 
 export default defineConfig({
   app: { scope: "admin", name: "host" },
+  dev: { host: "127.0.0.1", port: 3000 },
   server: {
     host: "127.0.0.1",
     port: 3000,
@@ -364,6 +365,7 @@ export default defineConfig({
   app: { scope: "admin", name: "host" },
   preset: { plugins: [createRsbuildPlugin(), companyServer] },
   server: { host: "127.0.0.1", port: 3000 },
+  dev: { host: "127.0.0.1", port: 3000 },
 });
 ```
 
@@ -391,7 +393,12 @@ export default defineConfig({
 
 - `chef dev` — публичный HTTP/WebSocket сервер Elysia под Bun. Внутренний loopback-сервер соединяет Node middleware Rsbuild с Elysia; браузер использует только публичный порт. Rsbuild отвечает за watch и HMR. Публичный порт фиксирован.
 - `chef build` — frontend assets и MF manifest остаются в `dist`; дополнительно создаётся `dist/server/index.js`.
-- `chef preview` — импортирует готовый серверный результат; не собирает приложение и не создаёт Rsbuild. Явные `--host`/`--port` имеют приоритет.
+- `chef preview` — импортирует готовый серверный результат; не собирает приложение и не создаёт Rsbuild. Адрес берётся из `server.host/port`, сохранённых при build. Явные `--host`/`--port` имеют приоритет.
+
+`chef dev` использует отдельные `dev.host/port`, независимо от `mode`.
+Defaults обеих секций — `localhost:3000`, без наследования между ними;
+общие серверные options, headers и modules действуют в обоих окружениях.
+[Конфигурация и миграция](CONFIGURATION.md#адреса-dev-и-production).
 
 Самостоятельный production-запуск:
 

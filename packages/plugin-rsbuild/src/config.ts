@@ -2,6 +2,7 @@ import type {
   BackendProxy,
   RuntimeConfigBindings,
   ServerConfiguration,
+  ServerAddress,
   SecurityOptions,
   ResourceProxy,
   RemoteConnection,
@@ -28,6 +29,7 @@ export interface BuildConfig {
     attributes?: Readonly<Record<string, string>>;
   };
   server: ServerConfiguration;
+  dev: ServerAddress;
   output: { dir: string; assetPrefix: string };
   rsbuild: RsbuildOptions;
 }

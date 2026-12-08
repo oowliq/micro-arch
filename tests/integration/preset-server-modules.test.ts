@@ -38,7 +38,7 @@ for (const command of ["dev", "preview", "standalone"] as const) {
       export default {
         app: { scope: 'test', name: 'modules' }, federation: false,
         preset, basePath: '/app',
-        server: {
+        dev: { host: '127.0.0.1', port: 31981 }, server: {
           host: '127.0.0.1', port: 31981,
           modules: ['./project-server.ts'], options: { label: 'resolved' }
         }

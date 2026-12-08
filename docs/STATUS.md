@@ -1,5 +1,32 @@
 # Состояние Micro Chef
 
+## Независимые адреса dev и production — 2026-12-08
+
+Добавлены `dev.host/port` для `chef dev`. `server.host/port` остаются адресом
+production-сборки и её preview/standalone. Обе секции независимо получают
+`localhost:3000`; выбор зависит от команды, а не mode. Dev CLI overrides
+меняют только dev-секцию. Пресеты сливают её по полям, трансформеры видят
+обе секции. Общие server options, headers, modules и publicUrl сохранены.
+Core и ServerProvider не изменены, новых зависимостей нет.
+
+Миграция до публикации: нестандартный адрес разработки теперь нужно явно
+указывать в `dev`; `server` больше не служит fallback. Примеры, тестовые
+конфиги и документация обновлены. [Контракт](CONFIGURATION.md#адреса-dev-и-production).
+
+Новые unit/integration-проверки сначала воспроизвели отсутствие dev-секции
+и неверный выбор адреса. Проверены независимые defaults, CLI flags, пресеты,
+трансформеры, валидация, custom mode и HMR/CSP; одновременные dev/preview,
+снимок production-адреса после изменения конфига, standalone и занятый порт.
+Выполнены typescript-craftsmanship, отдельный code-simplifier и финальное
+ревью diff. Независимое ревью не выявило существенных замечаний; уточнена
+принадлежность dev.assetPrefix/dev.client нативному конфигу Rsbuild.
+
+Финальный `pnpm check`: **28/28 задач (21 из кеша)**, format/lint/build/typecheck,
+**314 unit**, **132 integration/compatibility**, **39 Chromium-сценариев**,
+установка и проверка **8 tarballs**. Локально macOS arm64, Bun 1.4.5,
+TMPDIR `/private/tmp`. Windows/Linux CI не запускался. Сохраняются прежние
+lint info и предупреждение tsdown о TypeScript 7.0. Изменения не опубликованы.
+
 ## React Scan только в dev по флагу — 2026-12-08
 
 Rsbuild backend поставляет `react-scan@0.5.7` и подключает его только при

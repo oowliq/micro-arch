@@ -34,6 +34,7 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
         entry: join(root, "src/index.ts"),
       },
       server: { host: "127.0.0.1", port: 4321 },
+      dev: { host: "127.0.0.1", port: 4322 },
       output: { dir: outputDirectory, assetPrefix: "auto" },
       backends: [{ from: "/api", to: "http://backend.invalid" }],
       rsbuild: {
@@ -71,13 +72,13 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
 
         async startDev(input) {
           calls.push("dev");
-          expect(input.server).toEqual({ host: "127.0.0.1", port: 4321 });
+          expect(input.server).toEqual({ host: "127.0.0.1", port: 4322 });
           expect(input.context.command).toBe("dev");
           expect(input.csp?.value).toContain(
             "style-src 'self' 'unsafe-inline'",
           );
           expect(input.csp?.value).toContain(
-            "ws://127.0.0.1:4321/app/rsbuild-hmr",
+            "ws://127.0.0.1:4322/app/rsbuild-hmr",
           );
           expect(input.backends).toEqual([
             { from: "/api", to: "http://backend.invalid" },
@@ -134,7 +135,10 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
         run({
           ...context,
           extensions: registry,
-          overrides: { host: "127.0.0.1", port: 4321 },
+          overrides: {
+            host: "127.0.0.1",
+            port: command === "dev" ? 4322 : 4321,
+          },
         }),
       );
     }

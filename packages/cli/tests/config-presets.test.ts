@@ -21,6 +21,40 @@ const context = {
 };
 const app = { scope: "test", name: "presets" };
 
+test("dev address inherits per field and transformers run before dev CLI overrides", async () => {
+  const preset = definePreset({
+    extends: { dev: { host: "127.0.0.1", port: 3100 } },
+    dev: { port: 3200 },
+    server: { host: "0.0.0.0", port: 8080 },
+  });
+  const config = await prepareChefConfig(
+    {
+      app,
+      preset,
+      dev: { host: undefined, port: 3300 },
+      configTransformers: [
+        (values: ChefConfigValues) => {
+          expect(values.dev).toEqual({ host: "127.0.0.1", port: 3300 });
+          return { ...values, dev: { ...values.dev, port: 3400 } };
+        },
+      ],
+    },
+    context,
+  );
+  expect(resolveChefConfig(config, {}, context).dev).toEqual({
+    host: "127.0.0.1",
+    port: 3400,
+  });
+  const resolved = resolveChefConfig(
+    config,
+    { port: 3500, host: undefined },
+    context,
+  );
+  expect(resolved.dev).toEqual({ host: "127.0.0.1", port: 3500 });
+  expect(resolved.server).toEqual({ host: "0.0.0.0", port: 8080 });
+  expect(preset.dev.port).toBe(3200);
+});
+
 test("server modules append parent first and transformers can replace the final list", async () => {
   const preset = definePreset({
     extends: { server: { modules: ["@example/base/server"] } },
@@ -142,7 +176,7 @@ test("transformers see defaults and may supply required fields and change plugin
   expect(resolveProjectPlugins(config).map((plugin) => plugin.id)).toEqual([
     "added",
   ]);
-  expect(resolveChefConfig(config, { port: 5000 }, context).server.port).toBe(
+  expect(resolveChefConfig(config, { port: 5000 }, context).dev.port).toBe(
     5000,
   );
 });

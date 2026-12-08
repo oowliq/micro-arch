@@ -39,7 +39,7 @@ test("declared dev remotes proxy public API paths with credentials and respect e
     },
   });
   const project = await fixture(
-    `export default {app:{scope:'demo',name:'host'},basePath:'/host',server:{host:'127.0.0.1',port:32540},federation:{devOrigin:${JSON.stringify(upstream.url.origin)},remotes:['@demo/layout',{name:'@demo/isolated',entry:'/isolated/mf-manifest.json',serverProxy:{credentials:false}}]},backends:[{from:'/demo-layout/override',to:${JSON.stringify(`${upstream.url.origin}/explicit`)}}]};`,
+    `export default {app:{scope:'demo',name:'host'},basePath:'/host',dev: { host:'127.0.0.1',port:32540 }, server:{host:'127.0.0.1',port:32540},federation:{devOrigin:${JSON.stringify(upstream.url.origin)},remotes:['@demo/layout',{name:'@demo/isolated',entry:'/isolated/mf-manifest.json',serverProxy:{credentials:false}}]},backends:[{from:'/demo-layout/override',to:${JSON.stringify(`${upstream.url.origin}/explicit`)}}]};`,
     undefined,
     `export default { routes(app){return app.get('/own',()=> 'local');}};`,
   );
@@ -145,7 +145,7 @@ test("local handlers override remote public paths with URL characters", async ()
     },
   });
   const project = await fixture(
-    `export default {app:{scope:'demo',name:'host'},server:{host:'127.0.0.1',port:32542},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(`${upstream.url.origin}/demo+layout/mf-manifest.json`)}}]}};`,
+    `export default {app:{scope:'demo',name:'host'},dev: { host:'127.0.0.1',port:32542 }, server:{host:'127.0.0.1',port:32542},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(`${upstream.url.origin}/demo+layout/mf-manifest.json`)}}]}};`,
     undefined,
     `export default { routes(app){return app.get('/demo+layout/api/local',()=> 'local');}};`,
   );
@@ -173,7 +173,7 @@ test("local handlers override remote public paths with URL characters", async ()
 
 test("dev rejects a remote public mount that overlaps the local application base", async () => {
   const project = await fixture(
-    `export default {app:{scope:'demo',name:'host'},basePath:'/demo-layout',server:{host:'127.0.0.1',port:32541},federation:{devOrigin:'https://apps.invalid',remotes:['@demo/layout']}};`,
+    `export default {app:{scope:'demo',name:'host'},basePath:'/demo-layout',dev: { host:'127.0.0.1',port:32541 }, server:{host:'127.0.0.1',port:32541},federation:{devOrigin:'https://apps.invalid',remotes:['@demo/layout']}};`,
   );
   const running = start(project.root, ["dev"], { CHEF_TYPES_DISABLED: "true" });
   try {

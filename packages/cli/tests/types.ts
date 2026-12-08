@@ -45,6 +45,7 @@ const invalidEnvLoader: import("../src/index").EnvLoader = async () => ({
 void invalidEnvLoader;
 
 const attributedConfig: import("../src/index").ChefConfig = {
+  dev: { host: "localhost", port: 3001 },
   app: { scope: "test", name: "typed", attributes: { team: "catalog" } },
   backends: [
     {

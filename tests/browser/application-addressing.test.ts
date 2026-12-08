@@ -19,12 +19,12 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
       async function own(){ const url=appUrl('/backend-env?q=1'); const response=await fetch(url,{method:'POST',body:'${name}'}); if(!response.ok)throw new Error('API '+response.status+' '+url); return {api:await response.json(),config:getRuntimeConfig(),url}; }
     `;
     const host = await fixture(
-      `export default {app:{scope:'demo',name:'shell'},server:{host:'127.0.0.1',port:32532},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(entry)}${mode === "dev" ? "" : ",serverProxy:{}"}}]}};`,
+      `export default {app:{scope:'demo',name:'shell'},dev: { host:'127.0.0.1',port:32532 }, server:{host:'127.0.0.1',port:32532},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{remotes:[{name:'@demo/layout',entry:${JSON.stringify(entry)}${mode === "dev" ? "" : ",serverProxy:{}"}}]}};`,
       `${source("shell")} import './style.css'; Promise.all([own(),import('@demo/layout/load').then(m=>m.load())]).then(result=>{document.body.textContent=JSON.stringify(result);document.body.dataset.ready='true';}).catch(error=>{document.body.textContent=error.message;document.body.dataset.error='true';});`,
       serverConfig,
     );
     const remote = await fixture(
-      `export default {app:{scope:'demo',name:'layout'},server:{host:'127.0.0.1',port:32533},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}}};`,
+      `export default {app:{scope:'demo',name:'layout'},dev: { host:'127.0.0.1',port:32533 }, server:{host:'127.0.0.1',port:32533},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}}};`,
       `${source("layout")} export async function load(){await import('./lazy');return own();}`,
       serverConfig,
     );
@@ -204,12 +204,12 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
 
 test("absolute normal remote keeps its own API inside a feature host", async () => {
   const remote = await fixture(
-    `export default {app:{scope:'demo',name:'normal'},basePath:'/normal',server:{host:'127.0.0.1',port:32536},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}},rsbuild:{configure(config){config.server.cors={origin:['http://127.0.0.1:32537']};}}};`,
+    `export default {app:{scope:'demo',name:'normal'},basePath:'/normal',dev: { host:'127.0.0.1',port:32536 }, server:{host:'127.0.0.1',port:32536},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}},rsbuild:{configure(config){config.server.cors={origin:['http://127.0.0.1:32537']};}}};`,
     `import {appUrl,getRuntimeConfig} from ${runtime}; export async function load(){const url=appUrl('/api');return {url,text:await (await fetch(url)).text(),config:getRuntimeConfig()};}`,
     `export default { routes(app){app.get('/api',()=>new Response('normal api',{headers:{'access-control-allow-origin':'http://127.0.0.1:32537'}}));}};`,
   );
   const host = await fixture(
-    `export default {app:{scope:'demo',name:'feature'},server:{host:'127.0.0.1',port:32538},federation:{remotes:[{name:'@demo/normal',entry:'http://127.0.0.1:32536/normal/mf-manifest.json'}]}};`,
+    `export default {app:{scope:'demo',name:'feature'},dev: { host:'127.0.0.1',port:32538 }, server:{host:'127.0.0.1',port:32538},federation:{remotes:[{name:'@demo/normal',entry:'http://127.0.0.1:32536/normal/mf-manifest.json'}]}};`,
     `import('@demo/normal/load').then(m=>m.load()).then(result=>{document.body.textContent=JSON.stringify(result);document.body.dataset.ready='true';}).catch(error=>{document.body.textContent=error.message;document.body.dataset.ready='true';});`,
   );
   const processes: ReturnType<typeof start>[] = [];
@@ -278,7 +278,7 @@ test("CDN and native asset prefixes require an explicit independent server URL",
     for (const native of [false, true]) {
       for (const explicit of [false, true]) {
         const project = await fixture(
-          `export default {app:{scope:'demo',name:'cdn'},federation:false,server:{host:'127.0.0.1',port:32535,${explicit ? "publicUrl:'http://127.0.0.1:32535'" : ""}},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},rsbuild:{configure(config){${native ? `config.plugins.push({name:'native-path',setup(api){api.onBeforeCreateCompiler(({bundlerConfigs})=>{for(const cfg of bundlerConfigs){cfg.output.publicPath='https://cdn.example.test/assets/';}});}});` : `config.output.assetPrefix='https://cdn.example.test/assets/';`}}}};`,
+          `export default {app:{scope:'demo',name:'cdn'},federation:false,dev: { host:'127.0.0.1',port:32535 }, server:{host:'127.0.0.1',port:32535,${explicit ? "publicUrl:'http://127.0.0.1:32535'" : ""}},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},rsbuild:{configure(config){${native ? `config.plugins.push({name:'native-path',setup(api){api.onBeforeCreateCompiler(({bundlerConfigs})=>{for(const cfg of bundlerConfigs){cfg.output.publicPath='https://cdn.example.test/assets/';}});}});` : `config.output.assetPrefix='https://cdn.example.test/assets/';`}}}};`,
           `import {appUrl,getRuntimeConfig} from ${runtime}; async function load(){const url=appUrl('/api');const text=await (await fetch(url)).text();const config=getRuntimeConfig();document.body.textContent=text+':'+config.name;} load().catch(error=>{document.body.textContent=error.message;}).finally(()=>{document.body.dataset.ready='true';});`,
           `export default { routes(app){app.get('/api',()=> 'own api');}};`,
         );

@@ -8,7 +8,7 @@ for (const mode of ["dev", "preview"] as const) {
   for (const basePath of ["", "/demo/shell"]) {
     test(`assets load on slashless and nested routes: ${basePath || "root"} (${mode})`, async () => {
       const project = await fixture(
-        `export default {app:{scope:"test",name:"base"},${basePath ? `basePath:${JSON.stringify(basePath)},` : ""}federation:false,server:{host:"127.0.0.1",port:31995}};`,
+        `export default {app:{scope:"test",name:"base"},${basePath ? `basePath:${JSON.stringify(basePath)},` : ""}federation:false,dev: { host:"127.0.0.1",port:31995 }, server:{host:"127.0.0.1",port:31995}};`,
         `import "./style.css"; import("./message").then(({message}) => {document.body.innerHTML = '<p id="loaded">' + message + '</p>';});`,
       );
       let server: ReturnType<typeof start> | undefined;

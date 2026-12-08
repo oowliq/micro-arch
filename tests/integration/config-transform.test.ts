@@ -9,7 +9,7 @@ test("imported presets supply data to the server module in dev and production", 
   const project = await fixture(`
     import {defineConfig} from '@micro-chef/cli';
     import {company} from './company';
-    export default defineConfig({preset:company,app:{name:'preset-server'},server:{port:31969}});
+    export default defineConfig({preset:company,app:{name:'preset-server'},dev:{port:31969},server:{port:31969}});
   `);
   try {
     await mkdir(join(project.root, "node_modules/@micro-chef"), {
@@ -25,7 +25,7 @@ test("imported presets supply data to the server module in dev and production", 
       `
       import {definePreset,createDefaultPreset} from '@micro-chef/cli';
 
-      export const company=definePreset({extends:createDefaultPreset({federation:false}),app:{scope:'test'},server:{host:'127.0.0.1',options:{message:'company-handler'}},
+      export const company=definePreset({extends:createDefaultPreset({federation:false}),app:{scope:'test'},dev:{host:'127.0.0.1'},server:{host:'127.0.0.1',options:{message:'company-handler'}},
         configTransformers:[async (config,context)=>{await Bun.write(context.root+'/prepared',context.command);return config;}],
         plugins:[{id:'company',apiVersion:1,setup(){}}]
       });
@@ -114,13 +114,13 @@ test("target selects build-time backends independently of mode and survives prev
     const transform = async (config, context) => {
           const previous = await Bun.file(context.root + '/calls').text().catch(() => '');
           await Bun.write(context.root + '/calls', previous + context.command + ':' + context.mode + ':' + context.target + '\\n');
-          return { ...config, server:{...config.server,port:31965}, backends: [{from:'/api', to:${JSON.stringify(upstream.url.origin)} + '/' + context.mode + '/' + context.target}] };
+          return { ...config, dev:{...config.dev,port:31965}, server:{...config.server,port:31965}, backends: [{from:'/api', to:${JSON.stringify(upstream.url.origin)} + '/' + context.mode + '/' + context.target}] };
     };
     export default {
       app: {scope:'test',name:'transform'}, federation:false,
       configTransformers: [transform],
       backends:[{from:'/api',to:'https://{{BACKEND}}/v1'}],
-      server:{host:'127.0.0.1',port:31968}
+      dev: { host:'127.0.0.1',port:31968 }, server:{host:'127.0.0.1',port:31968}
     };
   `);
 

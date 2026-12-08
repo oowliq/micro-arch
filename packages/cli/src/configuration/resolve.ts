@@ -19,11 +19,14 @@ function freezeConfiguration<Value>(value: Value): Value {
 function applyCommandOverrides(
   input: ChefConfigValues,
   overrides: Readonly<Record<string, unknown>>,
+  command: string,
 ): unknown {
+  const addressSection = command === "dev" ? "dev" : "server";
+
   return {
     ...input,
-    server: {
-      ...input.server,
+    [addressSection]: {
+      ...input[addressSection],
       ...(overrides.port === undefined ? {} : { port: overrides.port }),
       ...(overrides.host === undefined ? {} : { host: overrides.host }),
     },
@@ -41,7 +44,9 @@ export function resolveChefConfig(
   overrides: Readonly<Record<string, unknown>>,
   context: ConfigContext,
 ): ResolvedChefConfig {
-  const configuration = parseConfig(applyCommandOverrides(input, overrides));
+  const configuration = parseConfig(
+    applyCommandOverrides(input, overrides, context.command),
+  );
   const entryPath = resolve(context.root, configuration.app.entry);
   const outputDirectory = resolve(context.root, configuration.output.dir);
 
@@ -55,6 +60,7 @@ export function resolveChefConfig(
     backends: configuration.backends,
     app: { ...configuration.app, entry: entryPath },
     server: configuration.server,
+    dev: configuration.dev,
     output: {
       ...configuration.output,
       dir: outputDirectory,

@@ -42,7 +42,7 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
         await fixture(
           `export default {
         app: { scope: "demo", name: "host" },
-        server: { host: "127.0.0.1", port: 32401 },
+        dev: { host: "127.0.0.1", port: 32401 }, server: { host: "127.0.0.1", port: 32401 },
         runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         security: { csp: true },
         federation: { devOrigin: "http://127.0.0.1:32402", remotes: [{name:"@demo/layout",entry:"/demo-layout/mf-manifest.json",serverProxy:{}}] }
@@ -65,7 +65,7 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
         await fixture(
           `export default {
         app: { scope: "demo", name: "layout" }, basePath: "/demo-layout",
-        server: { host: "127.0.0.1", port: 32402 },
+        dev: { host: "127.0.0.1", port: 32402 }, server: { host: "127.0.0.1", port: 32402 },
         runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         backends: [{ from: "/demo-layout/api", to: "http://127.0.0.1:${backend.port}/layout" }],
         federation: { devOrigin: "http://127.0.0.1:32403", exposes: { "./load": "./src/index.ts" }, remotes: [{name:"@demo/profile",entry:"/demo-profile/mf-manifest.json",serverProxy:{}}] }
@@ -84,7 +84,7 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
         await fixture(
           `export default {
         app: { scope: "demo", name: "profile" }, basePath: "/demo-profile",
-        server: { host: "127.0.0.1", port: 32403 },
+        dev: { host: "127.0.0.1", port: 32403 }, server: { host: "127.0.0.1", port: 32403 },
         runtimeConfig: { label: "CHEF_BROWSER_RUNTIME_LABEL" },
         backends: [{ from: "/demo-profile/api", to: "http://127.0.0.1:${backend.port}/profile" }],
         federation: { exposes: { "./load": "./src/index.ts" } }
@@ -280,7 +280,7 @@ test("deploymentPath reads an explicit page context and preserves it for the pag
     `${resolve("packages/runtime/dist/index.js")}?second-copy`,
   );
   const project = await fixture(
-    'export default { app: { scope: "demo", name: "paths" }, federation: false, server: { host: "127.0.0.1", port: 32404 } };',
+    'export default { app: { scope: "demo", name: "paths" }, federation: false, dev: { host: "127.0.0.1", port: 32404 }, server: { host: "127.0.0.1", port: 32404 } };',
     `import { deploymentPath } from ${runtime};
      import { deploymentPath as lateDeploymentPath } from ${secondRuntime};
      Object.assign(window, { chefDeploymentPath: deploymentPath, chefLateDeploymentPath: lateDeploymentPath });

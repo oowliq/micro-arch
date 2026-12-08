@@ -18,7 +18,7 @@ test("dev proxy survives rsbuild.configure server.setup callbacks", async () => 
       }); }`;
       const project = await fixture(`export default {
         app: { scope: "test", name: "proxy-setup" },
-        server: { host: "127.0.0.1", port: 31965 },
+        dev: { host: "127.0.0.1", port: 31965 }, server: { host: "127.0.0.1", port: 31965 },
         federation: { devOrigin: "http://127.0.0.1:${upstream.port}", remotes: ["@test/remote"] },
         rsbuild: { configure(config) { config.server.setup = ${array ? `[${setup}]` : setup}; } }
       }`);
@@ -66,7 +66,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
   const project = await fixture(
     `export default {
     app: { scope: "test", name: "proxy-build" }, basePath: "/app",
-    server: { host: "127.0.0.1", port: 31964 },
+    dev: { host: "127.0.0.1", port: 31964 }, server: { host: "127.0.0.1", port: 31964 },
     federation: { devOrigin: "${upstream.url.origin}", remotes: ["@test/remote"] }
   }`,
     'import("@test/remote/value");',
@@ -102,7 +102,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
       join(project.root, "chef.config.ts"),
       `export default {
       app: { scope: "test", name: "proxy-build" }, federation: false,
-      server: { host: "127.0.0.1", port: 31964 }
+      dev: { host: "127.0.0.1", port: 31964 }, server: { host: "127.0.0.1", port: 31964 }
     }`,
     );
     const preview = start(project.root, ["preview"]);
@@ -164,7 +164,7 @@ test("ordinary build keeps original entries and proxy build requires an upstream
   const project = await fixture(
     `export default {
     app: { scope: "test", name: "proxy-default" },
-    server: { host: "127.0.0.1", port: 31964 },
+    dev: { host: "127.0.0.1", port: 31964 }, server: { host: "127.0.0.1", port: 31964 },
     federation: { remotes: ["@test/remote"] }
   }`,
     'import("@test/remote/value");',

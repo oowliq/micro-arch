@@ -9,7 +9,7 @@ test("server module uses transformed data in dev and a standalone build without 
   const project = await fixture(`
     export default {
       app:{scope:'test',name:'server-module'}, federation:false,
-      server:{host:'127.0.0.1',port:32051},
+      dev: { host:'127.0.0.1',port:32051 }, server:{host:'127.0.0.1',port:32051},
       configTransformers:[(config,context)=>({...config,server:{...config.server,options:{label:context.mode}}})]
     };
   `);

@@ -47,7 +47,7 @@ test("backends proxy in dev, preview and relocated standalone with build-time ta
     `export default async () => ({
     app:{scope:'test',name:'backends'},basePath:'/frontend',federation:false,
     backends:[{from:'/frontend/api/',to:process.env.CHEF_BACKEND_TARGET ?? '${upstream.url.origin}/v1'}],
-    server:{host:'127.0.0.1',port:31992}
+    dev: { host:'127.0.0.1',port:31992 }, server:{host:'127.0.0.1',port:31992}
   });`,
     undefined,
     `export default { routes(app){return app.get('/api/local',()=> 'local route');}};`,

@@ -7,7 +7,7 @@ import { version } from "../../packages/cli/package.json";
 test("build, dev and preview report effective routes with one versioned header", async () => {
   const project = await fixture(`export default {
     app: {scope: 'test', name: 'output'}, federation: false,
-    basePath: '/shell', server: {host: '127.0.0.1', port: 19541},
+    basePath: '/shell', dev: { host: '127.0.0.1', port: 19541 }, server: {host: '127.0.0.1', port: 19541},
     backends: [{from: '/api', to: 'http://user:password@backend.example.com/v1?token=fixture-private-token'}]
   };`);
   try {
@@ -68,7 +68,7 @@ for (const level of ["silent", "warn", "error"]) {
   test(`${level} suppresses command summaries in build, dev and saved preview`, async () => {
     const project = await fixture(`export default {
       app: {scope: 'test', name: 'quiet'}, federation: false,
-      server: {host:'127.0.0.1', port:19543},
+      dev: { host:'127.0.0.1', port:19543 }, server: {host:'127.0.0.1', port:19543},
       rsbuild: {configure(config) {config.logLevel = '${level}';}}
     };`);
     try {

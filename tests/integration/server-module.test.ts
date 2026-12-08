@@ -9,7 +9,7 @@ for (const basePath of ["", "/app"]) {
       const project = await fixture(
         `export default {
         app: { scope: 'test', name: 'module' }, federation: false,
-        basePath: '${basePath}', server: { host: '127.0.0.1', port: 31981 }
+        basePath: '${basePath}', dev: { host: '127.0.0.1', port: 31981 }, server: { host: '127.0.0.1', port: 31981 }
       };`,
         undefined,
         `

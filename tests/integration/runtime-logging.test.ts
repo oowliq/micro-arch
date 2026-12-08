@@ -12,7 +12,7 @@ function events(text: string): Array<Record<string, unknown>> {
 
 test("preview and standalone emit only JSON runtime logs with access and error context", async () => {
   const project = await fixture(
-    `export default {app:{scope:'test',name:'logs'},federation:false,server:{host:'127.0.0.1',port:19561},backends:[{from:'/api',to:'http://127.0.0.1:1'}]};`,
+    `export default {app:{scope:'test',name:'logs'},federation:false,dev: { host:'127.0.0.1',port:19561 }, server:{host:'127.0.0.1',port:19561},backends:[{from:'/api',to:'http://127.0.0.1:1'}]};`,
     undefined,
     `console.log('server module loaded'); export default { routes(app){console.info('server configured'); return app.get('/console',()=>{console.log('console count=%d',2,{ready:true}); console.error(new Error('console failure')); return 'ok';}).get('/failure',()=>{throw new Error('runtime fixture failure');}).get('/ok',()=>({ok:true}));}};`,
   );
@@ -135,7 +135,7 @@ test("preview and standalone emit only JSON runtime logs with access and error c
 for (const level of ["silent", "error", "warn"] as const) {
   test(`${level} filters HTTP access and errors in dev and the built preview`, async () => {
     const project = await fixture(
-      `export default {app:{scope:'test',name:'log-level'},federation:false,server:{host:'127.0.0.1',port:19562},rsbuild:{configure(config){config.logLevel='${level}';}}};`,
+      `export default {app:{scope:'test',name:'log-level'},federation:false,dev: { host:'127.0.0.1',port:19562 }, server:{host:'127.0.0.1',port:19562},rsbuild:{configure(config){config.logLevel='${level}';}}};`,
       undefined,
       `console.info('module info'); export default { routes(app){return app.get('/warning',()=>{console.info('console info'); console.warn('console warning'); console.error('console error'); return new Response('no',{status:403});}).get('/failure',()=>{throw new Error('level fixture');});}};`,
     );

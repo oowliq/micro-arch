@@ -38,9 +38,9 @@ function getHmrWebSocketUrl(
   const serverHost =
     typeof config.server?.host === "string"
       ? config.server.host
-      : context.config.server.host;
+      : context.config.dev.host;
   const host = client?.host || serverHost;
-  const serverPort = config.server?.port ?? context.config.server.port;
+  const serverPort = config.server?.port ?? context.config.dev.port;
   const port =
     client?.port === "<port>" ? serverPort : client?.port || serverPort;
   const protocol = client?.protocol ?? (config.server?.https ? "wss" : "ws");

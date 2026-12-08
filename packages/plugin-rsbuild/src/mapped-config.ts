@@ -28,6 +28,8 @@ export async function createMappedConfig(
       : context.command === "dev"
         ? "development"
         : "production";
+  const address =
+    context.command === "dev" ? context.config.dev : context.config.server;
   const config: RsbuildConfig = {
     mode,
     root: context.root,
@@ -50,8 +52,8 @@ export async function createMappedConfig(
     },
     server: {
       base: context.config.basePath || "/",
-      port: context.config.server.port,
-      host: context.config.server.host,
+      port: address.port,
+      host: address.host,
       strictPort: true,
       cors: { origin: [] },
     },
