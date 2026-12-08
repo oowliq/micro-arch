@@ -17,6 +17,36 @@ health checks, завершение запросов и структуриров
 Исходный MVP-дизайн исторический; уточнения перечислены в REFACTOR и
 в начале [дизайна](superpowers/specs/2026-12-01-micro-chef-design.md).
 
+## Сайт документации на Starlight — 2026-12-08
+
+- Добавлен приватный workspace `website/`: Astro 7.4.14, Starlight 0.43.2,
+  русская локаль, локальный поиск Pagefind и стандартная адаптивная тема.
+- 40 страниц руководства и отдельная 404: установка, create, dev/build/preview,
+  env, React/Sass, конфигурация/пресеты/transformers, Federation и типы,
+  сервер/HTTP/WS/CSP/health, deployment/runtime config, логи, жизненный цикл,
+  plugin API, команды/hooks/extensions/ServerProvider и OpenAPI.
+- Контракты сверены с исходниками и тестами; исправлены прежние неточности
+  CONFIGURATION/CREATE/README. Runtime-код Micro Chef не изменялся.
+- Добавлены `docs:dev`, `docs:build`, `docs:preview`, `docs:check`. Сайт включён
+  в общий typecheck/check и CI. Статический результат — `website/dist`.
+- Проверка сайта сопоставляет Markdown с HTML, обходит внутренние ссылки и
+  якоря, проверяет русский и технический поисковые запросы, мобильное меню,
+  отсутствие горизонтального overflow на странице конфигурации и JS/HTTP ошибок.
+  Desktop/mobile screenshots просмотрены. Выполнены отдельное упрощение
+  проверочного скрипта и финальное ревью diff.
+- Полный `TURBO_FORCE=true pnpm check`: **31/31 задача без кеша**, **316 unit**,
+  **138 integration/compatibility**, **39 Chromium**, **8 tarballs** и сайт.
+  После последних редакторских правок и уточнения поискового smoke отдельно
+  повторены docs build/check, typecheck, lint, format и whitespace-проверка.
+- Локально macOS arm64; Windows/Linux CI в этой сессии не запускался.
+  Сайт требует Node ≥22.23.4. Версии существующих зависимостей сохранены;
+  lockfile дополнен графом Astro/Starlight и связанными peer snapshots.
+  Native build watcher отключён в пользу платформенных prebuilt-пакетов.
+- Публичный домен не задан: sitemap пропускается до настройки Astro `site`.
+  Сайт не опубликован. В build сохраняется служебное предупреждение об
+  отсутствии необязательной коллекции пользовательских i18n-переопределений;
+  встроенный русский интерфейс и поисковый индекс проверены.
+
 ## Исправление контрактов сборки и CLI — 2026-12-08
 
 - `ServerProvider.reservedOutputPaths` объявляет принадлежащие серверу пути.

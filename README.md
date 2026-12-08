@@ -4,6 +4,23 @@
 
 MVP реализован. Пакеты ещё не опубликованы; имена `@micro-chef/*` рабочие. Проверенный локально стек: Bun 1.4.5, pnpm 12.25.1, TypeScript 7.0.2, Rsbuild 2.3.6, MF-плагин 2.9.4, macOS arm64.
 
+## Сайт документации
+
+Полное руководство на Starlight находится в [website](website/src/content/docs/index.md):
+начало работы, конфигурация, команды, жизненный цикл, Federation, сервер,
+размещение и разработка плагинов. Для сайта нужен Node ≥22.23.4.
+
+```sh
+pnpm docs:dev
+pnpm docs:build
+pnpm docs:preview
+pnpm docs:check
+```
+
+`docs:build` создаёт статический сайт в `website/dist`; `docs:check` проверяет
+ссылки, якоря, поиск и мобильное меню в Chromium. Подробнее —
+[разработка документации](website/src/content/docs/contributing/documentation.md).
+
 ## Разработка репозитория
 
 Нужны Bun 1.4.5, pnpm 12.25.1 и Node.js 22 (≥22.18), 24 (≥24.11) или ≥26 для pnpm/инструментов (CLI Chef выполняется под Bun).
@@ -51,8 +68,8 @@ pnpm --filter @micro-chef-example/host dev
 
 `NODE_ENV=production` включает JSON по одной строке на событие (поля ECS):
 запросы, статусы, длительность, request ID, ошибки и stack trace — в stdout/stderr
-контейнера. В development вывод читаемый, с цветами в TTY. Формат выбирается
-при запуске; `--mode` его не переключает. HTTP-логи не включают query, заголовки
+контейнера. В development вывод читаемый, с цветами в TTY. Reporter выбирает формат
+по текущему `NODE_ENV` при каждом событии; `--mode` его не переключает. HTTP-логи не включают query, заголовки
 или тела запросов. [Контракт и примеры](docs/LOGGING.md#формат-окружения-и-http).
 
 Текст сообщений Micro Chef, справка и ошибки конфигурации — на русском; метки статуса — INFO, SUCCESS, WARN, ERROR, DEBUG. Единый логгер на Consola используется CLI, Chef-плагинами, Rsbuild и инфраструктурной консолью Rspack:

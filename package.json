@@ -23,7 +23,11 @@
     "format": "bun fmt --no-script",
     "format:check": "bun fmt --no-script --check",
     "lint": "biome lint . --error-on-warnings",
-    "check": "pnpm format:check && pnpm lint && turbo run build typecheck workspace-typecheck test integration browser package-smoke --filter=\"!@micro-chef-example/*\""
+    "check": "pnpm format:check && pnpm lint && turbo run build typecheck workspace-typecheck test integration browser package-smoke docs-check --filter=\"!@micro-chef-example/*\"",
+    "docs:dev": "pnpm --filter @micro-chef/docs docs:dev",
+    "docs:build": "turbo run build --filter=@micro-chef/docs",
+    "docs:preview": "pnpm --filter @micro-chef/docs preview",
+    "docs:check": "turbo run docs-check --filter=@micro-chef/docs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

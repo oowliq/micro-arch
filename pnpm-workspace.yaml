@@ -1,6 +1,11 @@
 packages:
   - packages/*
   - examples/*
+  - website
+
+# Use the platform-specific prebuilt watcher shipped with Astro.
+allowBuilds:
+  "@parcel/watcher": false
 
 # Pinned bootstrap graph; runtime verified on macOS arm64. Future versions retain the age gate.
 minimumReleaseAge: 1440
