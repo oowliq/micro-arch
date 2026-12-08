@@ -13,12 +13,14 @@
   ],
   "dependencies": {
     "@micro-chef/core": "workspace:*",
+    "@micro-chef/runtime": "workspace:*",
     "@micro-chef/server": "workspace:*",
     "@rsbuild/core": "2.3.6",
     "@rsbuild/plugin-react": "2.1.1",
+    "@rsbuild/plugin-sass": "2.1.0",
+    "@rsbuild/plugin-typed-css-modules": "1.3.1",
     "@rsdoctor/core": "2.0.4",
-    "cli-table3": "0.6.5",
-    "@micro-chef/runtime": "workspace:*"
+    "cli-table3": "0.6.5"
   },
   "engines": {
     "bun": ">=1.4.5"

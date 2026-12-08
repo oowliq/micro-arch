@@ -103,7 +103,7 @@ Micro Chef — CLI и набор инструментов для микрофр�
 - @micro-chef/federation: Chef-плагин, подключающий @module-federation/rsbuild-plugin через точку расширения rsbuild. Зависит от контракта rsbuild и core.
 - micro-chef: пользовательский facade с defineConfig/definePlugin и стандартным пресетом; предоставляет bin chef через CLI. Конфигурацию достаточно импортировать из micro-chef.
 
-Это monorepo packages/* плюс examples/* и интеграционные fixtures. Абстракции остаются в владеющем пакете; общий utils-пакет не создаём. Стандартный пресет пока модуль facade, а не отдельный пакет. По уточнению пользователя React входит в стандартный backend: @rsbuild/plugin-react — runtime-зависимость @micro-chef/plugin-rsbuild, лениво подключаемая при build/dev. Проект не устанавливает и не регистрирует сборочный React-плагин; react/react-dom остаются зависимостями приложения. Дополнительные Rsbuild-плагины подключаются явно.
+Это monorepo packages/* плюс examples/* и интеграционные fixtures. Абстракции остаются в владеющем пакете; общий utils-пакет не создаём. Стандартный пресет пока модуль facade, а не отдельный пакет. По уточнению пользователя React входит в стандартный backend: @rsbuild/plugin-react — runtime-зависимость @micro-chef/plugin-rsbuild, лениво подключаемая при build/dev. Проект не устанавливает и не регистрирует сборочный React-плагин; react/react-dom остаются зависимостями приложения. С 2026-12-08 аналогично встроены @rsbuild/plugin-sass и @rsbuild/plugin-typed-css-modules со стандартными настройками: build/dev компилируют Sass/SCSS и создают декларации рядом с импортированными CSS Modules. Остальные Rsbuild-плагины подключаются явно.
 
 ## Владение схемой и типами конфигурации
 

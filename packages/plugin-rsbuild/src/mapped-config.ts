@@ -4,7 +4,12 @@ import type { BuildContext, RsbuildConfig } from "./config";
 export async function createMappedConfig(
   context: BuildContext,
 ): Promise<RsbuildConfig> {
-  const { pluginReact } = await import("@rsbuild/plugin-react");
+  const [{ pluginReact }, { pluginSass }, { pluginTypedCSSModules }] =
+    await Promise.all([
+      import("@rsbuild/plugin-react"),
+      import("@rsbuild/plugin-sass"),
+      import("@rsbuild/plugin-typed-css-modules"),
+    ]);
   const publicVariables: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(process.env)) {
@@ -49,7 +54,7 @@ export async function createMappedConfig(
       strictPort: true,
       cors: { origin: [] },
     },
-    plugins: [pluginReact()],
+    plugins: [pluginReact(), pluginSass(), pluginTypedCSSModules()],
   };
 
   return config;

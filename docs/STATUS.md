@@ -1,5 +1,27 @@
 # Состояние Micro Chef
 
+## Встроенные Sass и типы CSS Modules — 2026-12-08
+
+Стандартный Rsbuild backend лениво подключает `@rsbuild/plugin-sass@2.1.0`
+и `@rsbuild/plugin-typed-css-modules@1.3.1` вместе с React. Плагины поставляются
+как runtime-зависимости backend, со стандартными настройками. Приложению
+не нужны дополнительные зависимости или регистрация плагинов. Dev/build
+компилируют `.scss`/`.sass` и создают `.d.ts` рядом с импортированными
+CSS Modules, включая Sass/SCSS. Версии Rsbuild 2.3.6 и MF 2.9.4 сохранены.
+
+Новый интеграционный тест сначала воспроизвёл отсутствие Sass-поддержки;
+после изменения оба сценария dev/build проходят. Проверяются CSS-результат
+и декларации для `.module.css`, `.module.scss`, `.module.sass`. Smoke из
+tarballs дополнен сборкой Sass Module и проверкой декларации без установки
+плагинов в consumer. Выполнены typescript-craftsmanship, отдельный проход
+code-simplifier и финальное ревью diff; дополнительные абстракции не нужны.
+
+`pnpm check`: **28/28 задач (18 из кеша)**, format/lint/build/typecheck,
+**130 integration/compatibility**, unit и Chromium, проверка **8 tarballs**.
+Локально macOS arm64, Bun 1.4.5, TMPDIR `/private/tmp`; Windows CI не запускался.
+Сохраняются три прежних lint info и предупреждение tsdown о TypeScript 7.0.
+Изменения не опубликованы.
+
 ## Серверные модули пресетов — 2026-12-07
 
 Добавлен `server.modules`: список ссылок на серверные модули с

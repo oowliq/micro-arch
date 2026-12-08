@@ -125,8 +125,12 @@ try {
 
   await mkdir(join(consumer, "src"));
   await writeFile(
+    join(consumer, "src/app.module.scss"),
+    "$gap: 17px; .content { padding: $gap; }",
+  );
+  await writeFile(
     join(consumer, "src/index.tsx"),
-    'import { appUrl, deploymentPath, getRuntimeConfig } from "@micro-chef/runtime"; document.documentElement.dataset.runtime = getRuntimeConfig().apiUrl; import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
+    'import styles from "./app.module.scss"; import { appUrl, deploymentPath, getRuntimeConfig } from "@micro-chef/runtime"; document.documentElement.dataset.runtime = getRuntimeConfig().apiUrl; import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p className={styles.content}>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -163,6 +167,12 @@ export default defineServer({ routes(app, context) {
   await command(
     [installedBin, "build", "--mode", "smoke", "--target", "kubernetes"],
     consumer,
+  );
+  assert(
+    (
+      await readFile(join(consumer, "src/app.module.scss.d.ts"), "utf8")
+    ).includes("content"),
+    "Установленный CLI должен генерировать типы Sass Modules",
   );
   const js = join(consumer, "dist/static/js");
   const output = (
