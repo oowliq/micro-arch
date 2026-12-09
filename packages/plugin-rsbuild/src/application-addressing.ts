@@ -33,13 +33,13 @@ export function createApplicationAddressingPlugin(
           );
         }
 
-        // Only HTML initializes this global; remote runtimes must keep the host's value.
+        // Legacy remotes append their own mount to the page's deployment prefix.
         tags.headTags.unshift({
           tag: "script",
           attrs: {
             src: `${base}/${mainMfeBootstrapAsset}`,
             "data-chef-asset": true,
-            [mainMfeBasePathAttribute]: base || "/",
+            [mainMfeBasePathAttribute]: "/",
           },
         });
 

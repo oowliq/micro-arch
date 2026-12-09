@@ -74,11 +74,7 @@ export function transformDeploymentHtml(
     })
     .on(`script[${mainMfeBasePathAttribute}]`, {
       element(element) {
-        const base = element.getAttribute(mainMfeBasePathAttribute) ?? "";
-        element.setAttribute(
-          mainMfeBasePathAttribute,
-          `${prefix}${appPrefix}${base.replace(/\/+$/, "")}` || "/",
-        );
+        element.setAttribute(mainMfeBasePathAttribute, prefix || "/");
       },
     })
     .on("script[data-chef-asset][src], link[data-chef-asset][href]", {

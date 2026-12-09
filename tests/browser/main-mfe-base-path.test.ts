@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { fixture, ready, start, stop } from "../integration/support";
 
 for (const mode of ["dev", "preview"] as const) {
-  test(`legacy host path precedes blocking scripts under CSP and a native base (${mode})`, async () => {
+  test(`legacy deployment path precedes blocking scripts under CSP and a native base (${mode})`, async () => {
     const project = await fixture(
       `export default {
         app: { scope: "demo", name: "legacy" }, federation: false,
@@ -33,6 +33,7 @@ for (const mode of ["dev", "preview"] as const) {
 
       for (const [deployment, app] of [
         ["", ""],
+        ["", "/gateway"],
         ["/team/feature-42", "/gateway"],
       ]) {
         running = start(project.root, [mode], {
@@ -77,7 +78,7 @@ for (const mode of ["dev", "preview"] as const) {
           );
           expect(
             await page.locator("html").getAttribute("data-main-mfe-at-entry"),
-          ).toBe(`${externalPrefix}/shell`);
+          ).toBe(deployment || "/");
           expect(
             await page.locator("html").getAttribute("data-csp-violation"),
           ).toBeNull();

@@ -32,7 +32,7 @@ test("HTML assets honor native base and explicit CDN or HTML overrides", async (
 
       expect(html).toContain(`src="${expected}`);
       expect(html).toContain(`src="${base}/__chef/main-mfe-base-path.js"`);
-      expect(html).toContain(`data-chef-main-mfe-base-path="${base || "/"}"`);
+      expect(html).toContain('data-chef-main-mfe-base-path="/"');
       expect(
         await readFile(
           join(project.root, "dist/__chef/main-mfe-base-path.js"),

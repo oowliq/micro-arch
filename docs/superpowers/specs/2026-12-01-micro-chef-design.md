@@ -1,5 +1,9 @@
 # Micro Chef: архитектура MVP
 
+> Исправление 2026-12-09: legacy `window.__MAIN_MFE_BASE_PATH` содержит только
+> `CHEF_DEPLOYMENT_PREFIX` (D, либо `/`), без A и B. Старые remotes добавляют
+> собственный mount. [Контракт](2026-12-08-main-mfe-base-path-design.md).
+
 > Исправление 2026-12-09: development dev использует MF `loaded-first`, чтобы
 > production remote не подменял локальные shared-зависимости и React DOM.
 > Для shared без локального provider поставщики загружаются по запросу.

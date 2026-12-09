@@ -116,21 +116,26 @@ SSR/worker не входят в этот браузерный контракт.
 ## Совместимость со старым Micro Arch
 
 Chef HTML автоматически выставляет `window.__MAIN_MFE_BASE_PATH` до запуска
-скриптов приложения. Это публичный путь **главного приложения, отдавшего HTML**:
-`D + A + B`, без завершающего слеша, либо `/` для корня.
+скриптов приложения. Это **общий префикс стенда** из `CHEF_DEPLOYMENT_PREFIX`
+(D), без завершающего слеша, либо `/` для корня. `CHEF_APP_PREFIX` (A) и
+`basePath` (B) в значение не входят: старые remotes добавляют собственный mount.
 
 | D             | A             | B             | `window.__MAIN_MFE_BASE_PATH` |
 | ------------- | ------------- | ------------- | ----------------------------- |
 | пусто         | пусто         | пусто         | `/`                           |
-| пусто         | пусто         | `/demo-shell` | `/demo-shell`                 |
-| `/feature-42` | `/demo-shell` | пусто         | `/feature-42/demo-shell`      |
-| `/feature-42` | `/gateway`    | `/shell`      | `/feature-42/gateway/shell`   |
+| пусто         | пусто         | `/demo-shell` | `/`                           |
+| `/feature-42` | `/demo-shell` | пусто         | `/feature-42`                 |
+| `/feature-42` | `/gateway`    | `/shell`      | `/feature-42`                 |
 
-Вложенный URL страницы не меняет значение. Все remotes видят путь host;
-загрузка remote не заменяет его собственным путём. Эта глобальная переменная
-сохраняет старый контракт; для собственного API используйте `appUrl`, а для
-пути внутри стенда — `deploymentPath`. Последний не читает legacy-переменную:
-полный путь host не является общим префиксом окружения.
+Вложенный URL страницы не меняет значение. Все remotes видят общий префикс
+стенда; загрузка remote не заменяет его собственным путём. Для собственного
+API используйте `appUrl`, а для пути внутри стенда — `deploymentPath`.
+Последний продолжает читать Chef meta, не legacy-переменную.
+
+Исправление 2026-12-09 заменяет прежнее значение D+A+B на D. Иначе старый
+remote под `/demo-layout` внутри host `/demo-shell` ошибочно обращался бы
+к `/demo-shell/demo-layout/...`. После обновления Chef пересоберите и
+разверните host; пересборка старых remotes для этой поправки не требуется.
 
 Совместимость работает в dev, preview и standalone, включая `federation: false`.
 Bootstrap загружается с origin HTML по `<D+A+B>/__chef/main-mfe-base-path.js`,
@@ -138,9 +143,10 @@ Bootstrap загружается с origin HTML по `<D+A+B>/__chef/main-mfe-ba
 своего тега `data-chef-main-mfe-base-path`; CSP `script-src 'self'` достаточна,
 inline JavaScript и nonce-placeholder не нужны.
 
-При самостоятельной раздаче build без Chef-сервера исходный HTML содержит B.
-Хостинг должен добавить D+A к атрибуту пути и URL bootstrap, как и к другим
-managed assets. Если генерация HTML отключена, bootstrap не добавляется.
+При самостоятельной раздаче build без Chef-сервера исходный атрибут равен `/`.
+Хостинг должен записать D (либо `/`) в `data-chef-main-mfe-base-path`, а к URL
+bootstrap добавить D+A, как и к другим managed assets. Если генерация HTML
+отключена, bootstrap не добавляется.
 
 ## Прокси remotes
 

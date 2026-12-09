@@ -184,9 +184,10 @@ plugin дополняет root-relative entry до регистрации. Core 
 Внутренние серверные пути сохраняются: deployment-префикс снимает внешний
 роутер. OpenAPI-плагин не изменён. [Контракт](DEPLOYMENT.md).
 
-Дополнение совместимости 2026-12-08: HTML-bootstrap выставляет legacy
-`window.__MAIN_MFE_BASE_PATH` в полный публичный путь HTML-host (D+A+B, либо `/`).
-Remotes сохраняют значение host; `deploymentPath` не использует его как D.
+Совместимость 2026-12-08 с исправлением 2026-12-09: HTML-bootstrap выставляет
+legacy `window.__MAIN_MFE_BASE_PATH` в общий префикс стенда (D, либо `/`).
+A и B не добавляются: старые remotes дописывают собственный mount.
+Remotes сохраняют значение страницы; `deploymentPath` продолжает читать meta.
 Скрипт внешний и синхронный, CSP не ослабляется. [Контракт](DEPLOYMENT.md#совместимость-со-старым-micro-arch).
 
 ## Публичный runtime-конфиг

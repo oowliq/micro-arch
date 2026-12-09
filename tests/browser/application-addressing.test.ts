@@ -26,7 +26,15 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
     );
     const remote = await fixture(
       `export default {app:{scope:'demo',name:'layout'},dev: { host:'127.0.0.1',port:32533 }, server:{host:'127.0.0.1',port:32533},runtimeConfig:{name:'CHEF_ADDRESS_TEST'},federation:{exposes:{'./load':'./src/index.ts'}}};`,
-      `${source("layout")} export async function load(){await import('./lazy');return own();}`,
+      `${source("layout")}
+      export async function load() {
+        await import('./lazy');
+        const base = window.__MAIN_MFE_BASE_PATH.replace(/\\/$/, '');
+        const legacyUrl = base + '/demo-layout/backend-env';
+        const response = await fetch(legacyUrl, { method: 'POST', body: 'legacy' });
+        if (!response.ok) { throw new Error('Legacy API ' + response.status + ' ' + legacyUrl); }
+        return { ...await own(), legacyUrl, legacyApi: await response.json() };
+      }`,
       serverConfig,
     );
     const processes: ReturnType<typeof start>[] = [];
@@ -171,7 +179,7 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
           expect(result[0].url).toBe(
             `${gateway.url.origin}${deployment}${appPrefix}/backend-env?q=1`,
           );
-          const mainMfeBasePath = `${deployment}${appPrefix}` || "/";
+          const mainMfeBasePath = deployment || "/";
           expect(result[0].mainMfeBasePath).toBe(mainMfeBasePath);
           expect(result[1].mainMfeBasePath).toBe(mainMfeBasePath);
           expect(await page.evaluate("window.__MAIN_MFE_BASE_PATH")).toBe(
@@ -180,6 +188,13 @@ for (const mode of ["preview", "standalone", "dev", "proxy"] as const) {
           expect(result[1].url).toBe(
             `${gateway.url.origin}${deployment}${proxied ? `${appPrefix}/__chef/apps/demo-layout/server` : "/demo-layout"}/backend-env?q=1`,
           );
+          expect(result[1].legacyUrl).toBe(
+            `${deployment}/demo-layout/backend-env`,
+          );
+          expect(result[1].legacyApi).toEqual({
+            name: "layout",
+            body: "legacy",
+          });
           expect(
             await page
               .locator("body")

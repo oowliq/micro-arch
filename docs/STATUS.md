@@ -17,6 +17,27 @@ health checks, завершение запросов и структуриров
 Исходный MVP-дизайн исторический; уточнения перечислены в REFACTOR и
 в начале [дизайна](superpowers/specs/2026-12-01-micro-chef-design.md).
 
+## Legacy MFE base path равен deployment-префиксу — 2026-12-09
+
+- `window.__MAIN_MFE_BASE_PATH` теперь содержит только `CHEF_DEPLOYMENT_PREFIX`
+  (D, либо `/` для корня). A и B исключены: старый remote добавляет свой mount,
+  поэтому полный путь host приводил к запросам `/demo-shell/demo-layout/...`.
+- При сборке атрибут bootstrap равен `/`; Elysia подставляет D при запуске.
+  URL самого bootstrap сохраняет mount host D+A+B. `appUrl`, Chef meta и
+  `deploymentPath` сохраняют свой контракт.
+- До исправления unit-регрессия воспроизвела лишний A, а Chromium — 404
+  legacy-запроса к API remote. После исправления прошли 7 deployment unit
+  и 9 целевых integration/Chromium проверок, включая dev, preview, standalone,
+  proxy, native base, CSP и CDN. Сборка восьми пакетов прошла.
+- Выполнены отдельный code-simplifier и финальный craftsmanship-проход:
+  удалена склейка host-префиксов, новые зависимости и абстракции не нужны.
+  Финальный diff проверен. Полный `pnpm check` прошёл: **31/31 задача**
+  (16 из кеша), **317 unit**, **138 integration/compatibility**, **43 Chromium**,
+  **8 tarballs** и сайт документации. Локально macOS arm64;
+  Windows/Linux CI не запускался. На внешнем стенде исправление не проверялось.
+- Для применения обновите Chef, пересоберите и разверните host; старый remote
+  пересобирать не требуется. [Контракт](DEPLOYMENT.md#совместимость-со-старым-micro-arch).
+
 ## React Refresh с production remote — 2026-12-09
 
 - Development dev использует MF `loaded-first`, чтобы production remote
@@ -56,9 +77,10 @@ health checks, завершение запросов и структуриров
 
 ## Совместимость с __MAIN_MFE_BASE_PATH — 2026-12-08
 
-- HTML-host выставляет `window.__MAIN_MFE_BASE_PATH` до запуска приложения:
-  D+A+B без завершающего слеша, либо `/` для корня. Remotes сохраняют путь host.
-  `deploymentPath` не использует legacy-переменную как общий префикс стенда.
+- Историческая реализация выставляла `window.__MAIN_MFE_BASE_PATH` как D+A+B
+  до запуска приложения. Исправление 2026-12-09 выше заменило значение на D
+  (либо `/`); перечисленные ниже проверки относятся к первоначальной версии.
+  `deploymentPath` не читает legacy-переменную.
 - Синхронный внешний bootstrap читает атрибут собственного тега; Elysia
   добавляет runtime-префиксы при подготовке HTML. CSP не ослабляется,
   build-time env не встраиваются; bootstrap остаётся same-origin при CDN.

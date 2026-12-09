@@ -1,9 +1,10 @@
 # План совместимости с __MAIN_MFE_BASE_PATH
 
-**Цель:** старый код читает публичный путь HTML-host до запуска приложения.
+**Цель (исправление 2026-12-09):** старый код читает общий префикс стенда
+до запуска приложения и добавляет собственный mount.
 
-**Архитектура:** HTML-bootstrap в Rsbuild; D+A добавляет существующий
-HTML transformer Elysia. Core, federation runtime и публичный ChefConfig
+**Архитектура:** HTML-bootstrap в Rsbuild; D (либо `/`) записывает существующий
+HTML transformer Elysia. URL bootstrap сохраняет D+A+B. Core, federation runtime и публичный ChefConfig
 не меняются. Новых зависимостей нет.
 
 **Стек:** Bun, TypeScript, Rsbuild 2.3.6, Elysia, Chromium.

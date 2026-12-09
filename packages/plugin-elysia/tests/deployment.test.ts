@@ -5,16 +5,16 @@ import {
   transformDeploymentHtml,
 } from "../src/deployment";
 
-test("legacy main MFE path includes the host mount independently of deployment context", async () => {
+test("legacy main MFE path uses only the deployment prefix, independently of the host mount", async () => {
   for (const [base, deployment, app, expected] of [
     ["/", "", "", "/"],
-    ["/shell", "", "", "/shell"],
+    ["/shell", "", "", "/"],
     ["/", "/feature-42", "", "/feature-42"],
-    ["/", "", "/shell", "/shell"],
-    ["/app", "/team/feature-42", "/shell", "/team/feature-42/shell/app"],
+    ["/", "", "/shell", "/"],
+    ["/app", "/team/feature-42", "/shell", "/team/feature-42"],
   ]) {
     const response = new Response(
-      `<meta name="chef-deployment-prefix" content=""><script data-chef-asset data-chef-main-mfe-base-path="${base}" src="/bootstrap.js"></script>`,
+      `<meta name="chef-deployment-prefix" content=""><script data-chef-asset data-chef-main-mfe-base-path="/" src="${base.replace(/\/$/, "")}/bootstrap.js"></script>`,
       { headers: { "content-type": "text/html" } },
     );
     const html = await transformDeploymentHtml(
@@ -24,6 +24,9 @@ test("legacy main MFE path includes the host mount independently of deployment c
     ).text();
     expect(html).toContain(`data-chef-main-mfe-base-path="${expected}"`);
     expect(html).toContain(`content="${deployment}"`);
+    expect(html).toContain(
+      `src="${deployment}${app}${base.replace(/\/$/, "")}/bootstrap.js"`,
+    );
   }
 });
 
