@@ -1,7 +1,134 @@
 import { expect, test } from "bun:test";
 import { createResourceProxyHandler } from "../src/resource-proxy";
+import { brotliCompressSync } from "node:zlib";
 
 const logger = { info() {}, warn() {}, error() {} };
+
+test("manifest observation decodes compression, preserves JSON bytes and disables cached discovery", async () => {
+  const json = '{ "remotes": [], "metaData": { "publicPath": "auto" } }';
+  const bodies = {
+    gzip: Bun.gzipSync(json),
+    br: brotliCompressSync(json),
+    zstd: new Uint8Array(Bun.zstdCompressSync(json)),
+  };
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      expect(request.headers.has("cookie")).toBe(false);
+      expect(request.headers.has("authorization")).toBe(false);
+      expect(request.headers.has("if-none-match")).toBe(false);
+      const encoding = new URL(request.url).pathname.split(
+        "/",
+      )[1] as keyof typeof bodies;
+      return new Response(bodies[encoding], {
+        headers: {
+          "content-encoding": encoding,
+          "content-length": String(bodies[encoding].byteLength),
+          "cache-control": "public,max-age=3600",
+          etag: '"original"',
+          "set-cookie": "secret=1",
+        },
+      });
+    },
+  });
+  try {
+    for (const encoding of Object.keys(bodies)) {
+      let observed = 0;
+      const handle = createResourceProxyHandler(
+        [
+          {
+            name: "@demo/a",
+            prefix: "/proxy/",
+            upstream: `${upstream.url.origin}/${encoding}/manifest.json`,
+          },
+        ],
+        logger,
+        (manifest) => {
+          expect(manifest).toEqual({
+            remotes: [],
+            metaData: { publicPath: "auto" },
+          });
+          observed++;
+        },
+      );
+      const response = await handle(
+        new Request("http://local.test/proxy/manifest.json", {
+          headers: {
+            cookie: "secret=local",
+            authorization: "Bearer local",
+            "if-none-match": '"original"',
+          },
+        }),
+      );
+      expect(response?.status).toBe(200);
+      expect(observed).toBe(1);
+      expect(await response?.text()).toBe(json);
+      expect(response?.headers.get("cache-control")).toBe("no-store");
+      for (const header of [
+        "content-encoding",
+        "content-length",
+        "etag",
+        "set-cookie",
+      ]) {
+        expect(response?.headers.has(header)).toBe(false);
+      }
+    }
+  } finally {
+    upstream.stop(true);
+  }
+});
+
+test("invalid and oversized manifests fail without observation or leaking their content", async () => {
+  const errors: string[] = [];
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === "/missing.json") {
+        return new Response("missing", { status: 404 });
+      }
+      return new Response(
+        path === "/large.json"
+          ? " ".repeat(2 * 1024 * 1024 + 1)
+          : "private-sentinel-invalid-json",
+      );
+    },
+  });
+  try {
+    for (const file of ["invalid.json", "large.json", "missing.json"]) {
+      let observed = false;
+      const handle = createResourceProxyHandler(
+        [
+          {
+            name: "@demo/a",
+            prefix: "/proxy/",
+            upstream: `${upstream.url.origin}/${file}`,
+          },
+        ],
+        {
+          ...logger,
+          error(message) {
+            errors.push(message);
+          },
+        },
+        () => {
+          observed = true;
+        },
+      );
+      const response = await handle(
+        new Request(`http://local.test/proxy/${file}`),
+      );
+      expect(response?.status).toBe(file === "missing.json" ? 404 : 502);
+      expect(await response?.text()).not.toContain("private-sentinel");
+      expect(observed).toBe(false);
+    }
+    expect(errors.join(" ")).not.toContain("private-sentinel");
+  } finally {
+    upstream.stop(true);
+  }
+});
 
 test("resource proxies isolate credentials, preserve bytes and reject unsafe paths and redirects", async () => {
   const requests: string[] = [];

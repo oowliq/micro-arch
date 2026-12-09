@@ -23,6 +23,7 @@ export function createElysiaPlugin(): ChefPlugin {
       csp,
       base,
       resourceProxies,
+      application,
     }) {
       const { loadServerModules } = await import("./server-module");
       const configuration = await loadServerModules(root, server.modules);
@@ -37,6 +38,7 @@ export function createElysiaPlugin(): ChefPlugin {
         csp,
         base,
         resourceProxies,
+        application,
       );
 
       return {

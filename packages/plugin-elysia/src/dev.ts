@@ -4,11 +4,7 @@ import {
   readDeploymentPrefix,
   transformDeploymentHtml,
 } from "./deployment";
-import {
-  createResourceProxyHandler,
-  filterServerLogger,
-  type ResourceProxy,
-} from "@micro-chef/server";
+import { filterServerLogger, type ResourceProxy } from "@micro-chef/server";
 import { createServer } from "node:http";
 import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
@@ -17,7 +13,7 @@ import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
 import { createResponseHeaderPolicy } from "./response-headers";
 import { createBackendWebSocketProxy } from "./backend-websocket";
-import { createRemoteServerProxy } from "./remote-server-proxy";
+import { createDevelopmentRemoteProxy } from "./dev-remotes";
 import type {
   BackendProxy,
   ServerConfiguration,
@@ -35,6 +31,7 @@ export async function startDevelopment(
   csp?: CspHeader,
   basePath = "",
   resourceProxies: readonly ResourceProxy[] = [],
+  application = "",
 ) {
   context = {
     ...context,
@@ -44,18 +41,13 @@ export async function startDevelopment(
   const appPrefix = readAppPrefix();
   const externalPrefix = `${deploymentPrefix}${appPrefix}`;
   const responseHeaders = createResponseHeaderPolicy(options.headers, backends);
-  const resources = createResourceProxyHandler(resourceProxies, context.logger);
   const websockets = createBackendWebSocketProxy(context.logger);
-  const remoteServers = createRemoteServerProxy(
+  const remotes = createDevelopmentRemoteProxy(
     resourceProxies,
     context.logger,
     websockets.upgrade,
-  );
-  const remotePublicPaths = createRemoteServerProxy(
-    resourceProxies,
-    context.logger,
-    websockets.upgrade,
-    "public",
+    application,
+    basePath,
   );
   const proxy = createBackendHandler(
     backends,
@@ -199,11 +191,11 @@ export async function startDevelopment(
     app.all(
       "*",
       async ({ request, server }) => {
-        const remote = await remoteServers(request, server);
+        const remote = await remotes.servers(request, server);
         if (remote !== undefined) {
           return remote ?? undefined;
         }
-        const resource = await resources(request);
+        const resource = await remotes.resources(request);
         if (resource) {
           return resource;
         }
@@ -213,7 +205,7 @@ export async function startDevelopment(
           return proxied ?? undefined;
         }
 
-        const remotePublic = await remotePublicPaths(request, server);
+        const remotePublic = await remotes.publicPaths(request, server);
         if (remotePublic !== undefined) {
           return remotePublic ?? undefined;
         }

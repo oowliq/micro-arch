@@ -6,6 +6,8 @@ import { forwardingHeaders } from "./http-headers";
 export function createResourceProxyHandler(
   mappings: readonly ResourceProxy[] = [],
   logger: Logger,
+  onManifest?: (manifest: unknown, remote: ResourceProxy) => void,
+  isManifest?: (upstream: URL) => boolean,
 ) {
   return async (request: Request): Promise<Response | undefined> => {
     const url = new URL(request.url);
@@ -53,10 +55,16 @@ export function createResourceProxyHandler(
       target.pathname += suffix;
       target.search = url.search;
 
+      const inspectManifest =
+        onManifest &&
+        request.method === "GET" &&
+        (target.pathname === new URL(remote.upstream).pathname ||
+          isManifest?.(target));
+
       const upstream = await fetch(target, {
         method: request.method,
         redirect: "manual",
-        decompress: false,
+        decompress: Boolean(inspectManifest),
         signal: AbortSignal.any([request.signal, timeout]),
       });
 
@@ -74,6 +82,27 @@ export function createResourceProxyHandler(
       const headers = forwardingHeaders(upstream.headers);
 
       headers.delete("set-cookie");
+
+      if (inspectManifest && upstream.ok) {
+        const body = await readManifest(upstream);
+        let manifest: unknown;
+        try {
+          manifest = JSON.parse(new TextDecoder().decode(body));
+        } catch {
+          throw new ChefError("Некорректный JSON манифеста микрофронта");
+        }
+        onManifest(manifest, { ...remote, upstream: target.href });
+        for (const name of [
+          "content-encoding",
+          "content-length",
+          "etag",
+          "last-modified",
+        ]) {
+          headers.delete(name);
+        }
+        headers.set("cache-control", "no-store");
+        return new Response(body, { status: upstream.status, headers });
+      }
 
       return new Response(request.method === "HEAD" ? null : upstream.body, {
         status: upstream.status,
@@ -103,4 +132,35 @@ export function createResourceProxyHandler(
       });
     }
   };
+}
+
+async function readManifest(
+  response: Response,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (reader) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        break;
+      }
+      length += chunk.value.byteLength;
+      if (length > 2 * 1024 * 1024) {
+        await reader.cancel();
+        throw new ChefError("Манифест микрофронта превышает 2 MiB");
+      }
+      chunks.push(chunk.value);
+    }
+  } finally {
+    reader?.releaseLock();
+  }
+  const body = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
 }

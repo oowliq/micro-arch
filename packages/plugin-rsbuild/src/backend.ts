@@ -358,6 +358,7 @@ async function initializeBackend(
       validateCspHeaders(normalized.server.headers, cspHeader);
 
       const runningServer = await provider.startDev({
+        application: summary.application,
         base: normalized.server.base,
         resourceProxies: mountedProxies,
         csp: cspHeader,

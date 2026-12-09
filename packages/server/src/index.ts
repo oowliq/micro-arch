@@ -20,6 +20,7 @@ export {
   type RuntimeConfigSettings,
 } from "./runtime-config";
 export { createResourceProxyHandler } from "./resource-proxy";
+export { createRemoteManifestRegistry } from "./remote-manifest";
 export { forwardingHeaders } from "./http-headers";
 export { serverProviderPoint, resolveServerProvider } from "./provider";
 export { waitForServer } from "./lifecycle";

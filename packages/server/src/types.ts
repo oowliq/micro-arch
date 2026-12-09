@@ -113,6 +113,7 @@ export interface ServerBuildInput {
 }
 
 export interface ServerDevelopmentInput {
+  readonly application?: string;
   readonly base?: string;
   readonly resourceProxies?: readonly ResourceProxy[];
   readonly csp?: CspHeader;
