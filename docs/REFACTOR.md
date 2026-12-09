@@ -221,6 +221,16 @@ backends remote исполняет удалённый сервер. Явные �
 выше автоматических публичных путей, конфликтующие mounts отклоняются.
 Build сохраняет прежний opt-in. [Дизайн](superpowers/specs/2026-12-03-full-dev-remote-proxy-design.md).
 
+## Shared в development — 2026-12-09
+
+В `chef dev` с эффективным development-режимом MF использует `loaded-first`:
+локальные shared-зависимости загружаются до потребления production remotes.
+Это сохраняет development React DOM и React Refresh локального приложения.
+Dev-only runtime hook загружает поставщиков по запросу для shared без локального
+provider (`import: false`). Состав shared, singleton и требования версий не меняются;
+build и production mode сохраняют `version-first`. Core не меняется.
+[Контракт и ограничения](../website/src/content/docs/guides/development.md#react-refresh-и-production-remotes).
+
 ## Runtime-логи
 
 Consola и Logger сохраняются общими для CLI и backend. Core форматирует

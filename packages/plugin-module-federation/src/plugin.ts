@@ -74,6 +74,8 @@ export function createFederationPlugin(
         }
 
         const applicationName = `@${ctx.config.app.scope}/${ctx.config.app.name}`;
+        const development =
+          ctx.command === "dev" && config.mode === "development";
         const { pluginModuleFederation, PLUGIN_NAME } =
           await import("@module-federation/rsbuild-plugin");
         const plugin = pluginModuleFederation({
@@ -81,9 +83,14 @@ export function createFederationPlugin(
           exposes: { ...options.exposes },
           remotes: resolveFederationRemotes(proxiedRemotes ?? options.remotes),
           shared: structuredClone(options.shared ?? {}),
+          // Load local development dependencies before production remotes can provide them.
+          shareStrategy: development ? "loaded-first" : "version-first",
           manifest: true,
           runtimePlugins: [
             fileURLToPath(new URL("./runtime.js", import.meta.url)),
+            ...(development
+              ? [fileURLToPath(new URL("./dev-runtime.js", import.meta.url))]
+              : []),
           ],
           dts: typesDisabled
             ? false

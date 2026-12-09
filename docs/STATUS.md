@@ -17,6 +17,26 @@ health checks, завершение запросов и структуриров
 Исходный MVP-дизайн исторический; уточнения перечислены в REFACTOR и
 в начале [дизайна](superpowers/specs/2026-12-01-micro-chef-design.md).
 
+## React Refresh с production remote — 2026-12-09
+
+- Development dev использует MF `loaded-first`, чтобы production remote
+  не подменял локальные shared-зависимости до запуска приложения. Это сохраняет
+  development React DOM и обновление вложенных компонентов через Fast Refresh.
+- Dev-only runtime hook загружает remote-поставщиков для shared без локального
+  provider (`import: false`) по запросу. Состав shared, singleton и требования
+  версий сохраняются; build и production mode используют `version-first`.
+- Добавлены Chromium-регрессии: локальный dev-host с production remote,
+  сохранение состояния обоих компонентов и документа, один React, отдельная
+  shared-зависимость с `import: false`. Обе проверки прошли. Во временном
+  окружении те же проверки прошли на React 18.3.1 без изменения зависимостей
+  репозитория; прежняя стратегия воспроизвела несовместимый React при запуске.
+- Выполнены отдельный code-simplifier, финальный craftsmanship-проход и ревью
+  diff. Полный `pnpm check` прошёл: **31/31 задача** (18 из кеша), **317 unit**,
+  **138 integration/compatibility**, **43 Chromium**, **8 tarballs** и сайт.
+  Финальная сборка дополнительно прошла обе Chromium-проверки на React 18.3.1.
+  Локально macOS arm64; Windows/Linux CI не запускался.
+  Контракт: [development](../website/src/content/docs/guides/development.md#react-refresh-и-production-remotes).
+
 ## Манифест assets — 2026-12-08
 
 - Встроен `rspack-manifest-plugin` 5.2.2 со стандартными настройками:

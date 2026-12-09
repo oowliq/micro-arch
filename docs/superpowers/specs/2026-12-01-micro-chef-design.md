@@ -1,5 +1,11 @@
 # Micro Chef: архитектура MVP
 
+> Исправление 2026-12-09: development dev использует MF `loaded-first`, чтобы
+> production remote не подменял локальные shared-зависимости и React DOM.
+> Для shared без локального provider поставщики загружаются по запросу.
+> Build и production mode сохраняют `version-first`.
+> [Контракт](../../../website/src/content/docs/guides/development.md#react-refresh-и-production-remotes).
+
 > Уточнение 2026-12-08: provider объявляет `reservedOutputPaths`, сборщик
 > проверяет конечные пути assets до записи. CLI разрешает итоговый конфиг
 > один раз после command options; проверка формы остаётся перед setup.
