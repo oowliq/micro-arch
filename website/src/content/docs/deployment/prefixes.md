@@ -155,7 +155,7 @@ const helpPage = deploymentPath("/demo-help/articles/start");
 
 Этот helper добавляет только D и возвращает путь, не абсолютный URL. Он подходит для явно известного соседнего приложения. Он не вычисляет mount текущего приложения и не заменяет `appUrl` для собственного API.
 
-D читается из `<meta name="chef-deployment-prefix" content="…">` в HTML главного приложения. Значение неизменно на время жизни страницы и общее для отдельных копий runtime в remotes. Без meta `deploymentPath` выдаёт ошибку; автоматический `appUrl` и `getRuntimeConfig` от собственной компиляции meta не требуют. Для root-relative `server.publicUrl` meta нужен.
+D читается из `<meta name="chef-deployment-prefix" content="…">` в HTML главного приложения. Значение неизменно на время жизни страницы и общее для отдельных копий runtime в remotes. Без meta или его `content` используется корень `/`, как при пустом значении; некорректный явно заданный префикс остаётся ошибкой. Автоматический `appUrl` и `getRuntimeConfig` от собственной компиляции meta не требуют. Для root-relative `server.publicUrl` без meta также используется корневой стенд.
 
 Стандартный MF runtime добавляет D к root-relative manifest entry, включая вложенные remotes. Абсолютный entry не изменяется. Поэтому feature-host может намеренно загрузить remote обычного окружения, а API этого remote останется на его обычном адресе. Автоматического fallback с feature-окружения на основное нет.
 

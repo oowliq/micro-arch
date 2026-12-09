@@ -207,6 +207,16 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
           }
         });
         try {
+          if (prefix === "") {
+            await page.route("**/deep/route", async (route) => {
+              const response = await route.fetch();
+              const html = (await response.text()).replace(
+                /<meta[^>]*name="chef-deployment-prefix"[^>]*>/,
+                "",
+              );
+              await route.fulfill({ response, body: html });
+            });
+          }
           await page.goto(
             `http://127.0.0.1:${gateway.port}${prefix}/deep/route`,
           );
@@ -275,7 +285,7 @@ for (const mode of ["preview", "standalone", "dev", "preview-proxy"] as const) {
   }, 120000);
 }
 
-test("deploymentPath reads an explicit page context and preserves it for the page lifetime", async () => {
+test("deploymentPath defaults to root and preserves the page context for its lifetime", async () => {
   const secondRuntime = JSON.stringify(
     `${resolve("packages/runtime/dist/index.js")}?second-copy`,
   );
@@ -295,11 +305,17 @@ test("deploymentPath reads an explicit page context and preserves it for the pag
     running = start(project.root, ["preview"], { CHEF_DEPLOYMENT_PREFIX: "" });
     await ready(32404, running);
     browser = await chromium.launch();
-    for (const meta of [
-      "",
-      '<meta name="chef-deployment-prefix" content="/feature-42">',
-      '<meta name="chef-deployment-prefix" content="/../other">',
-    ]) {
+    for (const [meta, expectedPrefix] of [
+      ["", ""],
+      ['<meta name="chef-deployment-prefix">', ""],
+      ['<meta name="chef-deployment-prefix" content="">', ""],
+      ['<meta name="chef-deployment-prefix" content="/">', ""],
+      [
+        '<meta name="chef-deployment-prefix" content="/feature-42">',
+        "/feature-42",
+      ],
+      ['<meta name="chef-deployment-prefix" content="/../other">', null],
+    ] as const) {
       const page = await browser.newPage();
       try {
         await page.route("http://127.0.0.1:32404/", async (route) => {
@@ -314,26 +330,36 @@ test("deploymentPath reads an explicit page context and preserves it for the pag
         await page.waitForFunction(
           "typeof window.chefDeploymentPath === 'function'",
         );
-        if (meta.includes("/feature-42")) {
-          expect(
-            await page.evaluate(
-              "window.chefDeploymentPath('/api/user?q=%2F#item')",
-            ),
-          ).toBe("/feature-42/api/user?q=%2F#item");
-          await page
-            .locator('meta[name="chef-deployment-prefix"]')
-            .evaluate((meta) => meta.setAttribute("content", "/other"));
-          expect(
-            await page.evaluate("window.chefDeploymentPath('/api/user')"),
-          ).toBe("/feature-42/api/user");
-          expect(
-            await page.evaluate("window.chefLateDeploymentPath('/api/user')"),
-          ).toBe("/feature-42/api/user");
-        } else {
+        if (expectedPrefix === null) {
           await expect(
             page.evaluate("window.chefDeploymentPath('/api/user')"),
           ).rejects.toThrow();
+          continue;
         }
+
+        expect(await page.evaluate("window.chefDeploymentPath('/')")).toBe(
+          `${expectedPrefix}/`,
+        );
+        expect(
+          await page.evaluate(
+            "window.chefDeploymentPath('/api/user?q=%2F#item')",
+          ),
+        ).toBe(`${expectedPrefix}/api/user?q=%2F#item`);
+        await page.evaluate(() => {
+          document
+            .querySelector('meta[name="chef-deployment-prefix"]')
+            ?.remove();
+          const meta = document.createElement("meta");
+          meta.name = "chef-deployment-prefix";
+          meta.content = "/other";
+          document.head.append(meta);
+        });
+        expect(
+          await page.evaluate("window.chefDeploymentPath('/api/user')"),
+        ).toBe(`${expectedPrefix}/api/user`);
+        expect(
+          await page.evaluate("window.chefLateDeploymentPath('/api/user')"),
+        ).toBe(`${expectedPrefix}/api/user`);
       } finally {
         await page.close();
       }

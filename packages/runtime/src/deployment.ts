@@ -22,13 +22,7 @@ export function deploymentPath(path: string): string {
             `meta[name="${deploymentMetaName}"]`,
           );
 
-    if (!meta?.hasAttribute("content")) {
-      throw new Error(
-        "Не задан контекст стенда Micro Chef: требуется meta chef-deployment-prefix в HTML главного приложения",
-      );
-    }
-
-    deploymentPrefix = normalizeDeploymentPrefix(meta.content);
+    deploymentPrefix = normalizeDeploymentPrefix(meta?.content ?? "");
     Object.defineProperty(runtimeGlobal, deploymentPrefixKey, {
       value: deploymentPrefix,
     });
