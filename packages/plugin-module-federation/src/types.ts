@@ -5,7 +5,7 @@ import type { FederationOptions } from "./config";
 import {
   federationContainerName,
   resolveFederationRemote,
-  resolveFederationRemotes,
+  resolveFederationContainers,
 } from "./remotes";
 
 export function automaticTypesDisabled(): boolean {
@@ -37,15 +37,14 @@ export async function consumeRemoteTypes(
 
     return { name, entry: new URL(entry, typesOrigin).href };
   });
+  const containers = resolveFederationContainers(
+    `@${context.app.scope}/${context.app.name}`,
+    remotes,
+  );
   const { DTSManager } = await import("@module-federation/dts-plugin/core");
   const host = {
     context: context.root,
-    moduleFederationConfig: {
-      name: federationContainerName(
-        `@${context.app.scope}/${context.app.name}`,
-      ),
-      remotes: resolveFederationRemotes(remotes),
-    },
+    moduleFederationConfig: containers,
     abortOnError: true,
     maxRetries: 1,
     timeout: 5000,

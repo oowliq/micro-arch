@@ -2,9 +2,12 @@ import { ChefError } from "@micro-chef/core";
 import type { FederationOptions, FederationRemote } from "./config";
 import type { ResourceProxy } from "@micro-chef/server";
 
-/** Script externals require a JS identifier; hex preserves every identity byte. */
+/** Preserve legacy MF identities so mixed builds share the same snapshots. */
 export function federationContainerName(name: string): string {
-  return `chef_${Buffer.from(name, "utf8").toString("hex")}`;
+  const containerName = name.slice(1).replace(/[/-]/g, "_");
+
+  // Numeric scopes are valid Chef names, but script externals need a JS identifier.
+  return /^\d/.test(containerName) ? `_${containerName}` : containerName;
 }
 
 function remotePathSegment(name: string): string {
@@ -25,16 +28,31 @@ export function resolveFederationRemote(remote: FederationRemote): {
   return remote;
 }
 
-export function resolveFederationRemotes(
+export function resolveFederationContainers(
+  applicationName: string,
   remotes: readonly FederationRemote[] = [],
-): Record<string, string> {
-  return Object.fromEntries(
+): { name: string; remotes: Record<string, string> } {
+  const applicationContainer = federationContainerName(applicationName);
+  const containerOwners = new Map([[applicationContainer, applicationName]]);
+  const resolvedRemotes = Object.fromEntries(
     remotes.map((remote) => {
       const { name, entry } = resolveFederationRemote(remote);
+      const containerName = federationContainerName(name);
+      const owner = containerOwners.get(containerName);
 
-      return [name, `${federationContainerName(name)}@${entry}`];
+      if (owner && owner !== name) {
+        throw new ChefError(
+          `Микрофронты ${owner} и ${name} используют одинаковое имя контейнера ${containerName}. Измените scope или name одного из приложений.`,
+        );
+      }
+
+      containerOwners.set(containerName, name);
+
+      return [name, `${containerName}@${entry}`];
     }),
   );
+
+  return { name: applicationContainer, remotes: resolvedRemotes };
 }
 
 export interface ProxiedRemote extends ResourceProxy {

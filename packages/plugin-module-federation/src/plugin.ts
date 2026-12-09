@@ -5,8 +5,7 @@ import {
   type BuildConfig,
 } from "@micro-chef/plugin-rsbuild";
 import {
-  federationContainerName,
-  resolveFederationRemotes,
+  resolveFederationContainers,
   resolveFederationRemote,
   resolveProxiedRemotes,
 } from "./remotes";
@@ -74,14 +73,17 @@ export function createFederationPlugin(
         }
 
         const applicationName = `@${ctx.config.app.scope}/${ctx.config.app.name}`;
+        const containers = resolveFederationContainers(
+          applicationName,
+          proxiedRemotes ?? options.remotes,
+        );
         const development =
           ctx.command === "dev" && config.mode === "development";
         const { pluginModuleFederation, PLUGIN_NAME } =
           await import("@module-federation/rsbuild-plugin");
         const plugin = pluginModuleFederation({
-          name: federationContainerName(applicationName),
+          ...containers,
           exposes: { ...options.exposes },
-          remotes: resolveFederationRemotes(proxiedRemotes ?? options.remotes),
           shared: structuredClone(options.shared ?? {}),
           // Load local development dependencies before production remotes can provide them.
           shareStrategy: development ? "loaded-first" : "version-first",
