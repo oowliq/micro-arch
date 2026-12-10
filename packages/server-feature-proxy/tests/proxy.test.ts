@@ -41,6 +41,145 @@ function proxy(
     );
 }
 
+for (const feature of [true, false]) {
+  test(`authenticated manifests and API preserve caller cookies and Set-Cookie (feature=${feature})`, async () => {
+    const calls: string[] = [];
+    const origin = upstream((request) => {
+      const path = new URL(request.url).pathname;
+      const user = request.headers.get("authorization");
+      calls.push(`${path}:${user}`);
+      expect(request.headers.get("cookie")).toBe(`session=${user}`);
+      if (!feature && path.startsWith("/feature-42/")) {
+        return new Response(null, { status: 404 });
+      }
+      const headers = new Headers();
+      headers.append(
+        "set-cookie",
+        `rotated=${user}; Path=/; HttpOnly; SameSite=Lax`,
+      );
+      headers.append(
+        "set-cookie",
+        `scoped=${user}; Path=${feature ? "/feature-42" : ""}/demo-a; HttpOnly; Secure; SameSite=None; Priority=High`,
+      );
+      return path.endsWith("mf-manifest.json")
+        ? Response.json(manifest(user ?? "anonymous"), { headers })
+        : new Response(user, { headers });
+    });
+    const handle = proxy(origin, () => new Response(null, { status: 404 }));
+    const mount = "/feature-42/demo-shell/__chef/feature-proxy/L2RlbW8tYQ";
+    for (const user of ["Alice", "Bob", "Alice"]) {
+      const headers = { authorization: user, cookie: `session=${user}` };
+      const response = await handle(`${mount}/mf-manifest.json`, { headers });
+      expect(response?.status).toBe(200);
+      expect(await response?.json()).toMatchObject({ name: user });
+      expect(response?.headers.getSetCookie()).toEqual([
+        `rotated=${user}; Path=/; HttpOnly; SameSite=Lax`,
+        `scoped=${user}; Path=${mount}; HttpOnly; Secure; SameSite=None; Priority=High`,
+      ]);
+      const api = await handle(`${mount}/api`, { headers });
+      expect(await api?.text()).toBe(user);
+      expect(api?.headers.getSetCookie()).toHaveLength(2);
+    }
+    expect(
+      calls.filter((call) =>
+        call.startsWith("/feature-42/demo-a/mf-manifest.json"),
+      ),
+    ).toHaveLength(feature ? 3 : 1);
+  });
+}
+
+test("an unauthenticated probe neither caches a challenge nor leaks its cookies to another caller", async () => {
+  const origin = upstream(async (request) => {
+    const user = request.headers.get("authorization");
+    if (!user) {
+      await Bun.sleep(20);
+      return new Response("login", {
+        status: 401,
+        headers: {
+          "www-authenticate": "Bearer",
+          "set-cookie": "challenge=guest; Path=/",
+        },
+      });
+    }
+    return Response.json(manifest(user), {
+      headers: { "set-cookie": `session=${user}; Path=/` },
+    });
+  });
+  const handle = proxy(origin, () => new Response(null, { status: 404 }));
+  const path = "/__chef/feature-proxy/L2RlbW8tYQ/mf-manifest.json";
+  const [guest, user] = await Promise.all([
+    handle(path),
+    handle(path, { headers: { authorization: "Alice" } }),
+  ]);
+  expect(guest?.status).toBe(401);
+  expect(guest?.headers.get("www-authenticate")).toBe("Bearer");
+  expect(guest?.headers.getSetCookie()).toContain("challenge=guest; Path=/");
+  expect(await user?.json()).toMatchObject({ name: "Alice" });
+  expect(user?.headers.getSetCookie()).toEqual(["session=Alice; Path=/"]);
+});
+
+test("an initial auth redirect can log in through another replica before a source is pinned", async () => {
+  const paths: string[] = [];
+  let nonce = 0;
+  const origin = upstream((request) => {
+    const path = new URL(request.url).pathname;
+    paths.push(`${request.method} ${path}`);
+    if (path === "/feature-42/demo-a/mf-manifest.json") {
+      return new Response(null, { status: 404 });
+    }
+    if (path === "/demo-a/mf-manifest.json") {
+      return request.headers.get("cookie")?.includes("session=one")
+        ? Response.json(manifest("private"))
+        : new Response(null, {
+            status: 302,
+            headers: {
+              location: "/demo-a/login",
+              "set-cookie": `nonce=${++nonce}; Path=/demo-a; HttpOnly`,
+            },
+          });
+    }
+    if (path === "/demo-a/login") {
+      if (!request.headers.get("cookie")?.includes(`nonce=${nonce}`)) {
+        return new Response("invalid nonce", { status: 401 });
+      }
+      return new Response("logged in", {
+        headers: { "set-cookie": "session=one; Path=/demo-a; HttpOnly" },
+      });
+    }
+    return new Response(null, { status: 404 });
+  });
+  const handle = proxy(origin, () => new Response(null, { status: 404 }));
+  const mount = "/feature-42/demo-shell/__chef/feature-proxy/L2RlbW8tYQ";
+  const redirect = await handle(`${mount}/mf-manifest.json`);
+  expect(redirect?.status).toBe(302);
+  expect(redirect?.headers.get("location")).toBe(`${origin}${mount}/login`);
+  const cookies = redirect?.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";", 1)[0])
+    .join("; ");
+  const secondReplica = proxy(
+    origin,
+    () => new Response(null, { status: 404 }),
+  );
+  const login = await secondReplica(`${mount}/login`, {
+    method: "POST",
+    body: "credentials",
+    headers: { cookie: cookies ?? "" },
+  });
+  expect(await login?.text()).toBe("logged in");
+  expect(login?.headers.getSetCookie()).toEqual([
+    `session=one; Path=${mount}; HttpOnly`,
+  ]);
+  expect(paths.filter((path) => path.startsWith("POST"))).toEqual([
+    "POST /demo-a/login",
+  ]);
+  expect(nonce).toBe(1);
+  const authenticated = await handle(`${mount}/mf-manifest.json`, {
+    headers: { cookie: "session=one" },
+  });
+  expect(authenticated?.status).toBe(200);
+});
+
 test("entry gateway probes public feature then default and pins every child independently", async () => {
   const requests: string[] = [];
   const origin = upstream(async (request) => {
@@ -52,7 +191,7 @@ test("entry gateway probes public feature then default and pins every child inde
     if (url.pathname.endsWith("/mf-manifest.json")) {
       return Response.json(manifest(url.pathname));
     }
-    expect(request.headers.has("cookie")).toBe(false);
+    expect(request.headers.get("cookie")).toBe("private=1");
     return new Response(`${url.pathname}:${await request.text()}`);
   });
   const handle = proxy(origin, () => new Response("local", { status: 404 }));
@@ -84,7 +223,7 @@ test("entry gateway probes public feature then default and pins every child inde
   ]);
 });
 
-test("entry gateway rejects path escapes and serves no unselected resources", async () => {
+test("entry gateway rejects path escapes and probes manifest before an unselected API", async () => {
   let requests = 0;
   const origin = upstream(() => {
     requests++;
@@ -110,8 +249,8 @@ test("entry gateway rejects path escapes and serves no unselected resources", as
   expect(
     (await handle(`${base}L2RlbW8tYQ/api`, { method: "POST", body: "write" }))
       ?.status,
-  ).toBe(404);
-  expect(requests).toBe(0);
+  ).toBe(200);
+  expect(requests).toBe(2);
 });
 
 for (const status of [401, 403, 429, 500, 302, 200]) {
@@ -125,7 +264,7 @@ for (const status of [401, 403, 429, 500, 302, 200]) {
     const response = await handle(
       "/demo-shell/__chef/feature-proxy/L2RlbW8tYQ/mf-manifest.json",
     );
-    expect(response?.status).toBe(status >= 400 ? status : 502);
+    expect(response?.status).toBe(status === 200 ? 502 : status);
     expect(requests).toEqual(["/feature-42/demo-a/mf-manifest.json"]);
   });
 }
@@ -146,7 +285,7 @@ test("entry gateway rejects proxy loops and probes a cold HEAD with GET", async 
   expect(head?.status).toBe(200);
   expect(await head?.text()).toBe("");
   expect((await handle(path))?.status).toBe(200);
-  expect(methods).toEqual(["GET"]);
+  expect(methods).toEqual(["GET", "GET"]);
   expect(
     await (
       await handle("/demo-a/mf-manifest.json", {
@@ -294,7 +433,9 @@ test("invalid JSON, incomplete manifests and redirects are not pinned", async ()
     return Response.json(manifest("recovered"));
   });
   for (let i = 0; i < 3; i++) {
-    expect((await handle("/a/mf-manifest.json"))?.status).toBe(502);
+    expect((await handle("/a/mf-manifest.json"))?.status).toBe(
+      i === 2 ? 302 : 502,
+    );
   }
   expect((await handle("/a/mf-manifest.json"))?.status).toBe(200);
 });
@@ -365,23 +506,25 @@ test("unknown assets/API pass through; known fallback rejects traversal and loop
   ).toBe("1");
 });
 
-test("fallback does not forward credentials", async () => {
+test("fallback forwards credentials and Set-Cookie", async () => {
   const origin = upstream((request) => {
-    expect(request.headers.get("authorization")).toBeNull();
-    expect(request.headers.get("cookie")).toBeNull();
+    expect(request.headers.get("authorization")).toBe("Bearer example");
+    expect(request.headers.get("cookie")).toBe("session=one");
     return request.url.endsWith("mf-manifest.json")
       ? Response.json(manifest("default"))
       : new Response("ok", { headers: { "set-cookie": "session=test" } });
   });
   const handle = proxy(origin, () => new Response(null, { status: 404 }));
-  await handle("/feature-42/a/mf-manifest.json");
+  await handle("/feature-42/a/mf-manifest.json", {
+    headers: { cookie: "session=one", authorization: "Bearer example" },
+  });
   const response = await handle("/feature-42/a/api", {
     headers: { cookie: "session=one", authorization: "Bearer example" },
   });
-  expect(response?.headers.has("set-cookie")).toBe(false);
+  expect(response?.headers.getSetCookie()).toEqual(["session=test"]);
 });
 
-test("concurrent manifest requests share one check; pending checks are bounded", async () => {
+test("concurrent manifest responses remain private; active manifests are bounded", async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -393,7 +536,7 @@ test("concurrent manifest requests share one check; pending checks are bounded",
     await gate;
     return Response.json(manifest("feature"));
   });
-  const pending = Array.from({ length: 16 }, (_, i) =>
+  const pending = Array.from({ length: 15 }, (_, i) =>
     handle(`/app-${i}/mf-manifest.json`),
   );
   const repeated = handle("/app-0/mf-manifest.json");
@@ -481,16 +624,16 @@ for (const streaming of [false, true]) {
   });
 }
 
-test("manifest size and total snapshot budget remain bounded", async () => {
+test("manifest size and source registry remain bounded without caching response bodies", async () => {
   const oversized = proxy(
     "http://unused.test",
     () => new Response(" ".repeat(2 * 1024 * 1024 + 1)),
   );
   expect((await oversized("/large/mf-manifest.json"))?.status).toBe(502);
   const handle = proxy("http://unused.test", () =>
-    Response.json({ ...manifest("large"), padding: " ".repeat(1024 * 1024) }),
+    Response.json(manifest("bounded")),
   );
-  for (let index = 0; index < 15; index++) {
+  for (let index = 0; index < 1024; index++) {
     const response = await handle(`/app-${index}/mf-manifest.json`);
     expect(response?.status).toBe(200);
     await response?.body?.cancel();

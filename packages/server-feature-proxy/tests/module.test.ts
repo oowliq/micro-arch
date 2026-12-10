@@ -94,6 +94,12 @@ for (const mode of ["legacy", "gateway"]) {
       port: 0,
       fetch(request, server) {
         const path = new URL(request.url).pathname;
+        if (
+          request.headers.get("authorization") !== "Bearer example" ||
+          request.headers.get("cookie") !== "session=one"
+        ) {
+          return new Response("unauthorized", { status: 401 });
+        }
         if (path === "/feature-42/demo-chat/mf-manifest.json") {
           return new Response(null, { status: 404 });
         }
@@ -128,6 +134,8 @@ for (const mode of ["legacy", "gateway"]) {
     const headers = {
       "x-forwarded-host": upstream.url.host,
       "x-forwarded-proto": "http",
+      authorization: "Bearer example",
+      cookie: "session=one",
     };
     expect(
       (

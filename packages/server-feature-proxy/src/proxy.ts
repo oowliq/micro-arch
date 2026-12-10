@@ -1,4 +1,3 @@
-import { forwardingHeaders } from "@micro-chef/server";
 import type { Logger } from "@micro-chef/core";
 import { normalizeDeploymentPrefix } from "@micro-chef/runtime/internal";
 import {
@@ -8,79 +7,166 @@ import {
   type ServerRequestHandler,
 } from "@micro-chef/plugin-elysia/proxy";
 import {
-  loadManifest,
   parseManifest,
   requestLocalManifest,
   ManifestError,
   requestManifest,
 } from "./manifest";
 import { requestOrigin, withoutDeployment } from "./address";
+import { upstreamHeaders, downstreamResponse } from "./headers";
+import { createAuthRoutes, authRouteCookie } from "./auth-routes";
 import { readGatewayPath, manifestFilename, gatewayHopHeader } from "./paths";
 
 const hopHeader = "x-chef-feature-proxy";
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject encoded path separators and control characters.
 const invalidSegment = /[%\\/\u0000-\u001f\u007f]/;
 
-export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
+interface Source {
+  target?: string;
+  forward?: ReturnType<typeof createBackendTransport>;
+}
+
+interface ManifestRequest {
+  request: Request;
+  next: ServerRequestHandler;
+  origin: string;
+  mount: string;
+  publicMount: string;
+  headers: Headers;
+  signal: AbortSignal;
+  gateway?: ReturnType<typeof readGatewayPath>;
+}
+
+export function createFeatureProxy(
+  deploymentPrefix: string,
+  logger: Logger,
+  applicationPrefix = "",
+) {
   const deployment = normalizeDeploymentPrefix(deploymentPrefix);
   const shutdown = new AbortController();
   const sockets = createBackendWebSocketProxy(logger);
-  let manifestBytes = 0;
-  let pendingSelections = 0;
-  const selections = new Map<string, ReturnType<typeof selectSource>>();
+  const appPrefix = normalizeDeploymentPrefix(applicationPrefix);
+  const authRoutes = createAuthRoutes(deployment, appPrefix);
+  let pendingManifests = 0;
+  const selections = new Map<string, Promise<Source | undefined>>();
 
-  async function selectSource(
-    request: Request,
-    next: ServerRequestHandler,
-    origin: string,
-    mount: string,
-    gateway?: ReturnType<typeof readGatewayPath>,
-  ) {
-    const signal = AbortSignal.any([
-      shutdown.signal,
-      AbortSignal.timeout(30_000),
-    ]);
-    let feature: Response | undefined;
-    let target: string | undefined;
-    if (gateway) {
-      target = `${origin}${deployment}${gateway.logicalMount}`;
-      feature = await requestManifest(
-        `${target}${manifestFilename}${new URL(request.url).search}`,
-        signal,
-        gatewayHopHeader,
-      );
-    } else {
-      feature = await requestLocalManifest(request, next, signal);
-    }
-    if (!feature) {
+  async function manifestResponse(
+    context: ManifestRequest,
+    target?: string,
+  ): Promise<Response> {
+    const { request, next, headers, signal, publicMount } = context;
+    const query =
+      context.gateway && context.gateway.resource !== manifestFilename
+        ? ""
+        : new URL(request.url).search;
+    const response = target
+      ? await requestManifest(
+          `${target}${manifestFilename}${query}`,
+          signal,
+          headers,
+        )
+      : await requestLocalManifest(request, next, signal);
+    if (!response) {
       throw new ManifestError(502);
     }
-    let manifest: Awaited<ReturnType<typeof parseManifest>>;
-    if (feature.status === 404) {
-      await feature.body?.cancel();
+    let validated = response;
+    if (response.status === 200) {
+      const manifest = await parseManifest(response, signal);
+      validated = new Response(manifest.body, { headers: manifest.headers });
+    }
+    const outgoing = target
+      ? downstreamResponse(validated, target, publicMount)
+      : new Response(validated.body, {
+          status: validated.status,
+          statusText: validated.statusText,
+          headers: validated.headers,
+        });
+    outgoing.headers.set("cache-control", "no-store");
+    return outgoing;
+  }
+
+  async function selectSource(
+    context: ManifestRequest,
+  ): Promise<{ source: Source; response: Response }> {
+    const { origin, mount, signal, gateway } = context;
+    let target = gateway
+      ? `${origin}${deployment}${gateway.logicalMount}`
+      : undefined;
+    let response = await manifestResponse(context, target);
+    if (response.status === 404) {
+      const cookies = response.headers.getSetCookie();
+      await response.body?.cancel();
       target = `${origin}${gateway?.logicalMount ?? withoutDeployment(mount, deployment)}`;
-      manifest = await loadManifest(
-        `${target}${manifestFilename}${new URL(request.url).search}`,
-        signal,
-        gateway ? gatewayHopHeader : undefined,
-      );
-    } else {
-      manifest = await parseManifest(feature, signal);
+      response = await manifestResponse(context, target);
+      // A 404 may expire a session cookie; keep its headers only on this caller's response.
+      const fallbackCookies = response.headers.getSetCookie();
+      response.headers.delete("set-cookie");
+      for (const cookie of [...cookies, ...fallbackCookies]) {
+        response.headers.append("set-cookie", cookie);
+      }
     }
     signal.throwIfAborted();
-    if (manifestBytes + manifest.body.byteLength > 16 * 1024 * 1024) {
+    const source: Source = { target };
+    if (target) {
+      source.forward = createBackendTransport(
+        [{ from: mount, to: target }],
+        logger,
+        sockets.upgrade,
+        true,
+      );
+    }
+    return { source, response };
+  }
+
+  async function resolveManifest(
+    context: ManifestRequest,
+  ): Promise<{ source: Source; response: Response }> {
+    const { signal, origin, mount } = context;
+    const key = `${origin}${mount}`;
+    while (true) {
+      signal.throwIfAborted();
+      const selection = selections.get(key);
+      if (selection) {
+        const source = await selection;
+        signal.throwIfAborted();
+        if (source) {
+          return {
+            source,
+            response: await manifestResponse(context, source.target),
+          };
+        }
+        // Another caller's unauthenticated/failed probe must not decide this request.
+        continue;
+      }
+      if (selections.size >= 1024) {
+        throw new ManifestError(503);
+      }
+      const pending = selectSource(context);
+      const selected = pending.then(
+        (result) =>
+          result.response.status === 200 ? result.source : undefined,
+        () => undefined,
+      );
+      selections.set(key, selected);
+      void selected.then((source) => {
+        if (!source && selections.get(key) === selected) {
+          selections.delete(key);
+        }
+      });
+      return pending;
+    }
+  }
+
+  async function getManifest(context: ManifestRequest) {
+    if (pendingManifests >= 16) {
       throw new ManifestError(503);
     }
-    manifestBytes += manifest.body.byteLength;
-    const forward = target
-      ? createBackendTransport(
-          [{ from: mount, to: target }],
-          logger,
-          sockets.upgrade,
-          false,
-        )
-      : undefined;
-    return { manifest, forward };
+    pendingManifests++;
+    try {
+      return await resolveManifest(context);
+    } finally {
+      pendingManifests--;
+    }
   }
 
   return {
@@ -113,7 +199,11 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       if (
         !gateway &&
         (pathname.split("/").includes("__chef") ||
-          (!isManifest && selections.size === 0))
+          (!isManifest &&
+            selections.size === 0 &&
+            !new Bun.CookieMap(request.headers.get("cookie") ?? "").get(
+              authRouteCookie,
+            )))
       ) {
         return next(request);
       }
@@ -125,10 +215,13 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
           status: 400,
         });
       }
+      const authRoute = authRoutes.resolve(request, origin);
       let mount =
         gateway?.mount ??
-        (isManifest ? pathname.slice(0, -manifestFilename.length) : "");
-      if (!isManifest && !gateway) {
+        (isManifest
+          ? pathname.slice(0, -manifestFilename.length)
+          : (authRoute?.mount ?? ""));
+      if (!isManifest && !gateway && !authRoute) {
         mount = pathname;
         while (mount && !selections.has(`${origin}${mount}`)) {
           mount = mount.slice(0, mount.lastIndexOf("/"));
@@ -162,62 +255,105 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       }
       server?.timeout(request, 0);
       const key = `${origin}${mount}`;
-      let selection = selections.get(key);
-      if (!selection) {
-        if (gateway && !isManifest) {
-          return new Response("Сначала загрузите manifest микрофронта", {
-            status: 404,
-          });
-        }
-        // A cold HEAD has no body to validate; preserve its native route and defer selection to GET.
-        if (request.method === "HEAD" && !gateway) {
-          return next(request);
-        }
-        if (selections.size >= 1024 || pendingSelections >= 16) {
-          return new Response("Достигнут лимит приложений feature-прокси", {
-            status: 503,
-          });
-        }
-        pendingSelections++;
-        const source = selectSource(
-          request,
-          next,
-          origin,
-          mount,
-          gateway,
-        ).finally(() => {
-          pendingSelections--;
-        });
-        selection = source;
-        selections.set(key, source);
-        void source.catch(() => selections.delete(key));
-      }
+      const publicMount = mount.startsWith(`${deployment}/`)
+        ? mount
+        : `${deployment}${gateway ? appPrefix : ""}${mount}`;
+      const headers = upstreamHeaders(
+        request,
+        gateway ? gatewayHopHeader : hopHeader,
+      );
       try {
-        const source = await selection;
-        if (request.signal.aborted) {
-          return new Response(null, { status: 499 });
+        let source = isManifest ? undefined : await selections.get(key);
+        if (!isManifest && authRoute) {
+          source = {
+            target: authRoute.target,
+            forward: createBackendTransport(
+              [{ from: mount, to: authRoute.target }],
+              logger,
+              sockets.upgrade,
+              true,
+            ),
+          };
         }
-        if (isManifest) {
-          return new Response(
-            request.method === "HEAD" ? null : source.manifest.body.slice(),
-            { headers: source.manifest.headers },
+        let probeCookies: string[] = [];
+        if (isManifest || (gateway && !source)) {
+          if (isManifest && request.method === "HEAD" && !gateway) {
+            return next(request);
+          }
+          const result = await getManifest({
+            request,
+            next,
+            origin,
+            mount,
+            publicMount,
+            headers,
+            gateway,
+            signal: AbortSignal.any([
+              shutdown.signal,
+              AbortSignal.timeout(30_000),
+            ]),
+          });
+          const { response } = result;
+          const isAuthResponse = [301, 302, 303, 307, 308, 401, 403].includes(
+            response.status,
           );
+          if (isAuthResponse && result.source.target) {
+            const routeCookie = authRoutes.remember({
+              origin,
+              mount,
+              publicMount,
+              target: result.source.target,
+            });
+            response.headers.append("set-cookie", routeCookie);
+          } else if (response.status === 200) {
+            const expired = authRoutes.forget(request, origin);
+            if (expired) {
+              response.headers.append("set-cookie", expired);
+            }
+          }
+          if (request.signal.aborted) {
+            await response.body?.cancel();
+            return new Response(null, { status: 499 });
+          }
+          if (isManifest) {
+            if (request.method === "HEAD") {
+              await response.body?.cancel();
+              return new Response(null, {
+                status: response.status,
+                headers: response.headers,
+              });
+            }
+            return response;
+          }
+          // Login/logout may precede the first authorized manifest. Probe only
+          // the manifest; send the actual API request exactly once to that source.
+          if (response.status !== 200 && !isAuthResponse) {
+            return response;
+          }
+          source = result.source;
+          probeCookies = response.headers.getSetCookie();
+          await response.body?.cancel();
         }
-        if (!source.forward) {
+        if (!source?.forward || !source.target) {
           return next(request);
         }
-        const headers = forwardingHeaders(request.headers);
-        // Do not replay ingress headers into the upstream routing layer.
-        for (const name of [
-          "forwarded",
-          "x-forwarded-host",
-          "x-forwarded-proto",
-          "x-forwarded-for",
-        ]) {
-          headers.delete(name);
+        const response = await source.forward(request, server, headers);
+        if (!response) {
+          return response;
         }
-        headers.set(gateway ? gatewayHopHeader : hopHeader, "1");
-        return source.forward(request, server, headers);
+        const outgoing = downstreamResponse(
+          response,
+          source.target,
+          publicMount,
+        );
+        if (probeCookies.length) {
+          const responseCookies = outgoing.headers.getSetCookie();
+          outgoing.headers.delete("set-cookie");
+          for (const cookie of [...probeCookies, ...responseCookies]) {
+            outgoing.headers.append("set-cookie", cookie);
+          }
+        }
+        return outgoing;
       } catch (error) {
         let status = 502;
         if (error instanceof ManifestError) {
@@ -243,7 +379,6 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       shutdown.abort();
       sockets.close();
       selections.clear();
-      manifestBytes = 0;
     },
   };
 }

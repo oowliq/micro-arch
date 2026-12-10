@@ -1,5 +1,9 @@
 # Серверный feature-прокси без настроек
 
+> Авторизация расширена последующим согласованным
+> [контрактом](2026-12-10-feature-proxy-auth-design.md): credentials и HTTP
+> Set-Cookie проходят upstream, общий кеш ответов manifest удалён.
+
 > Расширение: [runtime и gateway точки входа](2026-12-10-feature-entry-proxy-design.md)
 > позволяют загружать вложенные МФЕ без catch-all ingress. Серверный режим ниже
 > сохраняется для совместимости.

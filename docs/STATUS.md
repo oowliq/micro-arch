@@ -1,5 +1,27 @@
 # Состояние Micro Chef
 
+## Авторизация feature-прокси — 2026-12-10
+
+- Authorization/Cookie передаются feature/default upstream для manifest,
+  ресурсов, API и подключения WebSocket. HTTP Set-Cookie возвращаются отдельно,
+  scoped Path и внутренние auth redirects переводятся на внешний gateway;
+  security/expiry/extension attributes и logout сохраняются.
+- Удалён общий кеш тел/заголовков manifest: каждый запрос проходит авторизацию
+  со своими credentials. Реестр хранит только выбранный источник.
+- Login до первого успешного manifest продолжает исходный challenge без
+  повторной пробы. Краткоживущая служебная HttpOnly routing-cookie переносима
+  между репликами, не содержит credentials и не отправляется upstream.
+  Недоверенная подсказка ограничена проверенными origin/deployment/mount и
+  двумя разрешёнными источниками; upstream авторизует каждую операцию.
+- Проверены два пользователя, HTTP/WS credentials, несколько Set-Cookie,
+  login/logout, nonce, смена реплики и изоляция родительского/дочернего mount.
+  Выполнены code-simplifier, craftsmanship-проход и независимое ревью.
+- Финальный `pnpm check`: **34/34 задачи** (24 из кеша), **385 unit**,
+  **141 integration**, **52 Chromium**, девять tarballs и сайт.
+  Локально macOS arm64, Bun 1.4.5; внешний стенд и Windows/Linux CI не запускались.
+  HTTP cookies поддерживаются; Set-Cookie из WebSocket handshake остаётся
+  ограничением общего WS-транспорта. [Контракт](FEATURE-PROXY.md).
+
 ## Вложенные МФЕ через точку входа — 2026-12-10
 
 - В `@micro-chef/server-feature-proxy` добавлен экспорт `/runtime` для

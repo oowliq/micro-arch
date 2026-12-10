@@ -19,17 +19,47 @@ test("standalone feature proxy loads nested feature → default → feature MFE,
     async fetch(request) {
       const url = new URL(request.url);
       upstreamRequests.push(`${request.method} ${url.pathname}`);
+      const cookie = request.headers.get("cookie") ?? "";
+      const user = /(?:^|; )session=(Alice|Bob)(?:;|$)/.exec(cookie)?.[1];
+      if (!user) {
+        return new Response("unauthorized", { status: 401 });
+      }
       const match = /^\/(feature-42\/)?demo-([abc])(\/.*)$/.exec(url.pathname);
       if (!match || Boolean(match[1]) !== (match[2] !== "b")) {
         return new Response("not deployed", { status: 404 });
       }
-      return fetch(
+      const name = match[2];
+      const cookiePath = `${match[1] ? "/feature-42" : ""}/demo-${name}`;
+      if (match[3] === "/api/login" || match[3] === "/api/logout") {
+        const value = match[3] === "/api/logout" ? "; Max-Age=0" : user;
+        return new Response("ok", {
+          headers: {
+            "set-cookie": `child_${name}=${value}; Path=${cookiePath}; HttpOnly; SameSite=Lax`,
+          },
+        });
+      }
+      if (match[3] === "/api" && !cookie.includes(`child_${name}=${user}`)) {
+        return new Response("missing scoped cookie", { status: 401 });
+      }
+      const response = await fetch(
         new Request(
           `http://127.0.0.1:${ports[match[2]]}${match[3]}${url.search}`,
           request,
         ),
         { redirect: "manual", decompress: false },
       );
+      if (match[3] === "/mf-manifest.json") {
+        const headers = new Headers(response.headers);
+        headers.append(
+          "set-cookie",
+          `child_${name}=${user}; Path=${cookiePath}; HttpOnly; SameSite=Lax`,
+        );
+        return new Response(response.body, {
+          status: response.status,
+          headers,
+        });
+      }
+      return response;
     },
   });
   const gateway = Bun.serve({
@@ -151,65 +181,91 @@ test("standalone feature proxy loads nested feature → default → feature MFE,
     processes.push(running);
     await ready(32660, running);
     browser = await chromium.launch();
-    const page = await browser.newPage();
-    const browserRequests: string[] = [];
-    page.on("request", (request) =>
-      browserRequests.push(new URL(request.url()).pathname),
-    );
-    await page.goto(`${gateway.url.origin}/feature-42/demo-shell/`);
-    await page.waitForFunction(
-      () => document.body.dataset.ready || document.body.dataset.error,
-      undefined,
-      { timeout: 15_000 },
-    );
-    const body = await page.locator("body").textContent();
-    expect(
-      await page.locator("body").getAttribute("data-error"),
-      body ?? "",
-    ).toBeNull();
-    const result = JSON.parse(body ?? "");
-    expect(result).toEqual(
-      ["a", "b", "c"].map((name) => ({
-        name,
-        lazy: `chunk-${name}`,
-        api: {
-          body: name,
-          q: "1",
-          source: name === "b" ? "default" : "feature",
+    for (const user of ["Alice", "Bob"]) {
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "session",
+          value: user,
+          url: gateway.url.origin,
+          httpOnly: true,
         },
-      })),
-    );
-    for (const name of ["a", "b", "c"]) {
-      expect(
-        await page.evaluate(
-          (name) =>
-            getComputedStyle(document.body)
-              .getPropertyValue(`--feature-${name}`)
-              .trim(),
-          name,
-        ),
-      ).toBe("loaded");
-    }
-    expect(
-      upstreamRequests.filter(
-        (path) => path === "GET /feature-42/demo-b/mf-manifest.json",
-      ),
-    ).toHaveLength(1);
-    expect(upstreamRequests).toContain("GET /demo-b/mf-manifest.json");
-    expect(upstreamRequests).toContain("POST /demo-b/api");
-    expect(upstreamRequests).toContain("POST /feature-42/demo-c/api");
-    expect(
-      upstreamRequests.some((path) => path === "POST /feature-42/demo-b/api"),
-    ).toBe(false);
-    expect(
-      browserRequests.some((path) =>
-        /^\/(feature-42\/)?demo-[abc]\//.test(path),
-      ),
-    ).toBe(false);
-    for (const name of ["a", "b", "c"]) {
-      expect(browserRequests).toContain(
-        `/feature-42/demo-shell/__chef/feature-proxy/${Buffer.from(`/demo-${name}`).toString("base64url")}/mf-manifest.json`,
+      ]);
+      const page = await context.newPage();
+      const browserRequests: string[] = [];
+      page.on("request", (request) =>
+        browserRequests.push(new URL(request.url()).pathname),
       );
+      await page.goto(`${gateway.url.origin}/feature-42/demo-shell/`);
+      await page.waitForFunction(
+        () => document.body.dataset.ready || document.body.dataset.error,
+        undefined,
+        { timeout: 15_000 },
+      );
+      const body = await page.locator("body").textContent();
+      expect(
+        await page.locator("body").getAttribute("data-error"),
+        body ?? "",
+      ).toBeNull();
+      const result = JSON.parse(body ?? "");
+      expect(result).toEqual(
+        ["a", "b", "c"].map((name) => ({
+          name,
+          lazy: `chunk-${name}`,
+          api: {
+            body: name,
+            q: "1",
+            source: name === "b" ? "default" : "feature",
+          },
+        })),
+      );
+      for (const name of ["a", "b", "c"]) {
+        expect(
+          await page.evaluate(
+            (name) =>
+              getComputedStyle(document.body)
+                .getPropertyValue(`--feature-${name}`)
+                .trim(),
+            name,
+          ),
+        ).toBe("loaded");
+      }
+      expect(
+        upstreamRequests.filter(
+          (path) => path === "GET /feature-42/demo-b/mf-manifest.json",
+        ),
+      ).toHaveLength(1);
+      expect(upstreamRequests).toContain("GET /demo-b/mf-manifest.json");
+      expect(upstreamRequests).toContain("POST /demo-b/api");
+      expect(upstreamRequests).toContain("POST /feature-42/demo-c/api");
+      expect(
+        upstreamRequests.some((path) => path === "POST /feature-42/demo-b/api"),
+      ).toBe(false);
+      expect(
+        browserRequests.some((path) =>
+          /^\/(feature-42\/)?demo-[abc]\//.test(path),
+        ),
+      ).toBe(false);
+      for (const name of ["a", "b", "c"]) {
+        const mount = `/feature-42/demo-shell/__chef/feature-proxy/${Buffer.from(`/demo-${name}`).toString("base64url")}`;
+        expect(browserRequests).toContain(`${mount}/mf-manifest.json`);
+        expect(
+          (await context.cookies()).find(
+            (cookie) => cookie.name === `child_${name}`,
+          ),
+        ).toMatchObject({ value: user, path: mount, httpOnly: true });
+        const status = await page.evaluate(async (mount) => {
+          await fetch(`${mount}/api/logout`, { method: "POST" });
+          const loggedOut = (await fetch(`${mount}/api`, { method: "POST" }))
+            .status;
+          await fetch(`${mount}/api/login`, { method: "POST" });
+          const loggedIn = (await fetch(`${mount}/api`, { method: "POST" }))
+            .status;
+          return { loggedOut, loggedIn };
+        }, mount);
+        expect(status).toEqual({ loggedOut: 401, loggedIn: 200 });
+      }
+      await context.close();
     }
   } finally {
     await browser?.close();
@@ -221,6 +277,118 @@ test("standalone feature proxy loads nested feature → default → feature MFE,
     for (const project of projects) {
       await project.close();
     }
+  }
+}, 120_000);
+
+test("a fresh browser completes a manifest auth redirect through the gateway", async () => {
+  const project = await fixture(
+    `export default {app:{scope:'demo',name:'login'},server:{host:'127.0.0.1',port:32665,modules:[${JSON.stringify(proxyModule)}]}};`,
+    `document.body.textContent='ready';`,
+  );
+  let running: ReturnType<typeof start> | undefined;
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  let logins = 0;
+  let nonce = 0;
+  const publicServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.startsWith("/feature-42/demo-login/")) {
+        const headers = new Headers(request.headers);
+        headers.set("x-forwarded-host", url.host);
+        headers.set("x-forwarded-proto", "http");
+        return fetch(
+          `http://127.0.0.1:32665${url.pathname.slice("/feature-42/demo-login".length)}`,
+          { headers, redirect: "manual", decompress: false },
+        );
+      }
+      if (url.pathname === "/demo-a/mf-manifest.json") {
+        if (!(request.headers.get("cookie") ?? "").includes("session=one")) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: "/demo-a/login",
+              "set-cookie": `nonce=${++nonce}; Path=/demo-a; HttpOnly`,
+            },
+          });
+        }
+        return Response.json({
+          shared: [],
+          metaData: {
+            globalName: "demo_a",
+            buildInfo: { buildVersion: "1" },
+            publicPath: "auto",
+            remoteEntry: { name: "remoteEntry.js" },
+          },
+        });
+      }
+      if (url.pathname === "/demo-a/login") {
+        if (
+          !(request.headers.get("cookie") ?? "").includes(`nonce=${nonce}`) ||
+          request.headers.get("cookie")?.includes("__chef_feature_route")
+        ) {
+          return new Response("invalid nonce", { status: 401 });
+        }
+        logins++;
+        return Response.json(
+          { login: true },
+          {
+            headers: {
+              "set-cookie": "session=one; Path=/demo-a; HttpOnly; SameSite=Lax",
+            },
+          },
+        );
+      }
+      return new Response(null, { status: 404 });
+    },
+  });
+  try {
+    const build = await start(project.root, ["build"], {
+      CHEF_TYPES_DISABLED: "true",
+    }).result();
+    expect(build.code, build.err).toBe(0);
+    running = start(project.root, ["preview"], {
+      CHEF_DEPLOYMENT_PREFIX: "/feature-42",
+      CHEF_APP_PREFIX: "/demo-login",
+    });
+    await ready(32665, running);
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.goto(`${publicServer.url.origin}/feature-42/demo-login/`);
+    const mount = "/feature-42/demo-login/__chef/feature-proxy/L2RlbW8tYQ";
+    const first = await page.evaluate(async (path) => {
+      const response = await fetch(`${path}/mf-manifest.json`);
+      return {
+        url: new URL(response.url).pathname,
+        body: await response.json(),
+      };
+    }, mount);
+    expect(first).toEqual({ url: `${mount}/login`, body: { login: true } });
+    expect(logins).toBe(1);
+    expect(nonce).toBe(1);
+    expect(
+      (await page.context().cookies()).find(
+        (cookie) => cookie.name === "session",
+      ),
+    ).toMatchObject({ value: "one", path: mount, httpOnly: true });
+    const authenticated = await page.evaluate(
+      async (path) => (await fetch(`${path}/mf-manifest.json`)).json(),
+      mount,
+    );
+    expect(authenticated.metaData.globalName).toBe("demo_a");
+    expect(
+      (await page.context().cookies()).some(
+        (cookie) => cookie.name === "__chef_feature_route",
+      ),
+    ).toBe(false);
+  } finally {
+    await browser?.close();
+    if (running) {
+      await stop(running);
+    }
+    await publicServer.stop(true);
+    await project.close();
   }
 }, 120_000);
 

@@ -272,5 +272,8 @@ HTTP/WS транспорт Elysia доступен через subpath `proxy`; �
 entries и snapshot dependencies на служебный gateway внутри mount точки входа.
 Gateway выбирает feature/default через HTTP, поэтому catch-all ingress для
 отсутствующих дочерних МФЕ не нужен. Логический mount передаётся base64url без
-encoded slash; старый серверный режим сохранён. Политика upstream без credentials.
+encoded slash; старый серверный режим сохранён. Authorization/Cookie передаются
+same-origin upstream, HTTP Set-Cookie сохраняются с сопоставлением scoped Path.
+Общий реестр хранит только источник; manifest запрашивается заново для каждого
+пользователя. [Контракт авторизации](superpowers/specs/2026-12-10-feature-proxy-auth-design.md).
 [Контракт и ограничения](FEATURE-PROXY.md).

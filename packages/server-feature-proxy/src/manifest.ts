@@ -79,22 +79,26 @@ export class ManifestError extends Error {
 export function requestManifest(
   url: string,
   signal: AbortSignal,
-  hopHeader = "x-chef-feature-proxy",
+  headers: Headers,
 ) {
+  const completeHeaders = new Headers(headers);
+  completeHeaders.set("accept-encoding", "gzip, deflate, br");
+  for (const name of [
+    "if-none-match",
+    "if-modified-since",
+    "if-match",
+    "if-unmodified-since",
+    "if-range",
+    "range",
+  ]) {
+    completeHeaders.delete(name);
+  }
   return fetch(url, {
     signal,
     decompress: false,
     redirect: "manual",
-    headers: { [hopHeader]: "1" },
+    headers: completeHeaders,
   });
-}
-
-export async function loadManifest(
-  url: string,
-  signal: AbortSignal,
-  hopHeader?: string,
-) {
-  return parseManifest(await requestManifest(url, signal, hopHeader), signal);
 }
 
 export async function parseManifest(response: Response, signal?: AbortSignal) {
@@ -129,7 +133,6 @@ export async function parseManifest(response: Response, signal?: AbortSignal) {
     "content-length",
     "etag",
     "last-modified",
-    "set-cookie",
   ]) {
     headers.delete(name);
   }

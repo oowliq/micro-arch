@@ -17,7 +17,11 @@ const featureProxyModule: ServerModule = {
     if (!deployment) {
       return;
     }
-    const proxy = createFeatureProxy(deployment, context.logger);
+    const proxy = createFeatureProxy(
+      deployment,
+      context.logger,
+      process.env.CHEF_APP_PREFIX ?? "",
+    );
     installRequestProxy(app, proxy.handle);
     app.onStop(() => proxy.close());
   },
