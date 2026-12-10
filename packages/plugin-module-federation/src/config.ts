@@ -20,4 +20,6 @@ export interface FederationOptions {
   exposes?: Record<string, string>;
   remotes?: readonly FederationRemote[];
   shared?: NativeOptions["shared"];
+  /** Runtime plugin modules resolved from the project root, after Chef's built-in plugins. */
+  runtimePlugins?: NativeOptions["runtimePlugins"];
 }

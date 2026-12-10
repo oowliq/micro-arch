@@ -259,7 +259,12 @@ test("federation false resets the section before a later object enables it", asy
       app,
       preset: {
         extends: {
-          extends: { federation: { exposes: { "./old": "./old.ts" } } },
+          extends: {
+            federation: {
+              exposes: { "./old": "./old.ts" },
+              runtimePlugins: ["./old-runtime.ts"],
+            },
+          },
           federation: false,
         },
         federation: { remotes: ["@test/remote"] },

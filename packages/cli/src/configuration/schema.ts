@@ -159,6 +159,14 @@ export const federationSchema = z.strictObject({
   typesOrigin: federationOriginSchema.optional(),
   exposes: z.record(z.string().startsWith("./"), nonEmptyString).default({}),
   remotes: remotesSchema.default([]),
+  runtimePlugins: z
+    .array(
+      z.union([
+        nonEmptyString,
+        z.tuple([nonEmptyString, z.record(z.string(), z.unknown())]),
+      ]),
+    )
+    .default([]),
   shared: z
     .union([
       z.array(z.union([nonEmptyString, sharedObjectSchema])),

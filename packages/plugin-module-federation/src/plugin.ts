@@ -11,6 +11,7 @@ import {
 } from "./remotes";
 import type { FederationOptions } from "./config";
 import { assertRuntimeNotShared } from "./shared";
+import { resolveRuntimePlugins } from "./runtime-plugins";
 
 export function createFederationPlugin(
   configuration:
@@ -93,6 +94,7 @@ export function createFederationPlugin(
             ...(development
               ? [fileURLToPath(new URL("./dev-runtime.js", import.meta.url))]
               : []),
+            ...resolveRuntimePlugins(ctx.root, options.runtimePlugins),
           ],
           dts: typesDisabled
             ? false

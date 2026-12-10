@@ -161,7 +161,12 @@ test("config applies defaults and explicit overrides without undefined erasure",
   expect(c.server).toEqual({ port: 5000, host: "localhost" });
   expect(c.app.entry).toBe(join(root, "src/index.ts"));
   expect(c.output.dir).toBe(join(root, "dist"));
-  expect(c.federation).toEqual({ exposes: {}, remotes: [], shared: {} });
+  expect(c.federation).toEqual({
+    exposes: {},
+    remotes: [],
+    shared: {},
+    runtimePlugins: [],
+  });
   expect(Object.isFrozen(c.server)).toBe(true);
 });
 test("config rejects unknown keys, invalid types, names, ports and paths", () => {
