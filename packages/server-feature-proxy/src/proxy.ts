@@ -10,13 +10,14 @@ import {
 import {
   loadManifest,
   parseManifest,
-  awaitManifestResponse,
+  requestLocalManifest,
   ManifestError,
+  requestManifest,
 } from "./manifest";
 import { requestOrigin, withoutDeployment } from "./address";
+import { readGatewayPath, manifestFilename, gatewayHopHeader } from "./paths";
 
 const hopHeader = "x-chef-feature-proxy";
-const manifestFilename = "/mf-manifest.json";
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject encoded path separators and control characters.
 const invalidSegment = /[%\\/\u0000-\u001f\u007f]/;
 
@@ -33,52 +34,35 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
     next: ServerRequestHandler,
     origin: string,
     mount: string,
+    gateway?: ReturnType<typeof readGatewayPath>,
   ) {
     const signal = AbortSignal.any([
       shutdown.signal,
       AbortSignal.timeout(30_000),
     ]);
-    const validators = new Map<string, string>();
-    for (const name of [
-      "if-none-match",
-      "if-modified-since",
-      "if-match",
-      "if-unmodified-since",
-      "if-range",
-      "range",
-    ]) {
-      const value = request.headers.get(name);
-      if (value !== null) {
-        validators.set(name, value);
-        request.headers.delete(name);
-      }
-    }
     let feature: Response | undefined;
-    try {
-      // Native Bun routes attach params to this exact Request; never clone or change its method.
-      feature = await awaitManifestResponse(next(request), signal);
-    } finally {
-      for (const [name, value] of validators) {
-        request.headers.set(name, value);
-      }
+    let target: string | undefined;
+    if (gateway) {
+      target = `${origin}${deployment}${gateway.logicalMount}`;
+      feature = await requestManifest(
+        `${target}${manifestFilename}${new URL(request.url).search}`,
+        signal,
+        gatewayHopHeader,
+      );
+    } else {
+      feature = await requestLocalManifest(request, next, signal);
     }
     if (!feature) {
       throw new ManifestError(502);
     }
-    let forward: ReturnType<typeof createBackendTransport> | undefined;
     let manifest: Awaited<ReturnType<typeof parseManifest>>;
     if (feature.status === 404) {
       await feature.body?.cancel();
-      const target = `${origin}${withoutDeployment(mount, deployment)}`;
+      target = `${origin}${gateway?.logicalMount ?? withoutDeployment(mount, deployment)}`;
       manifest = await loadManifest(
         `${target}${manifestFilename}${new URL(request.url).search}`,
         signal,
-      );
-      forward = createBackendTransport(
-        [{ from: mount, to: target }],
-        logger,
-        sockets.upgrade,
-        false,
+        gateway ? gatewayHopHeader : undefined,
       );
     } else {
       manifest = await parseManifest(feature, signal);
@@ -88,6 +72,14 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       throw new ManifestError(503);
     }
     manifestBytes += manifest.body.byteLength;
+    const forward = target
+      ? createBackendTransport(
+          [{ from: mount, to: target }],
+          logger,
+          sockets.upgrade,
+          false,
+        )
+      : undefined;
     return { manifest, forward };
   }
 
@@ -98,14 +90,30 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       server?: BackendProxyServer | null,
     ): Promise<Response | null | undefined> {
       const { pathname } = new URL(request.url);
+      if (!deployment) {
+        return next(request);
+      }
+      let gateway: ReturnType<typeof readGatewayPath>;
+      try {
+        gateway = readGatewayPath(pathname);
+      } catch {
+        return new Response("Некорректный путь микрофронта", { status: 400 });
+      }
+      // Requests to a real application must reach its native handlers, even when
+      // that application also inherits the feature module from its preset.
+      if (!gateway && request.headers.has(gatewayHopHeader)) {
+        return next(request);
+      }
       const isManifest =
-        pathname.endsWith(manifestFilename) &&
+        (gateway
+          ? gateway.resource === manifestFilename
+          : pathname.endsWith(manifestFilename)) &&
         withoutDeployment(pathname, deployment) !== manifestFilename &&
         ["GET", "HEAD"].includes(request.method);
       if (
-        !deployment ||
-        pathname.split("/").includes("__chef") ||
-        (!isManifest && selections.size === 0)
+        !gateway &&
+        (pathname.split("/").includes("__chef") ||
+          (!isManifest && selections.size === 0))
       ) {
         return next(request);
       }
@@ -117,8 +125,10 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
           status: 400,
         });
       }
-      let mount = isManifest ? pathname.slice(0, -manifestFilename.length) : "";
-      if (!isManifest) {
+      let mount =
+        gateway?.mount ??
+        (isManifest ? pathname.slice(0, -manifestFilename.length) : "");
+      if (!isManifest && !gateway) {
         mount = pathname;
         while (mount && !selections.has(`${origin}${mount}`)) {
           mount = mount.slice(0, mount.lastIndexOf("/"));
@@ -128,7 +138,7 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
         }
       }
       try {
-        for (const segment of pathname.split("/")) {
+        for (const segment of (gateway?.resource ?? pathname).split("/")) {
           const decoded = decodeURIComponent(segment);
           if (
             decoded === "." ||
@@ -141,7 +151,10 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       } catch {
         return new Response("Некорректный путь микрофронта", { status: 400 });
       }
-      if (request.headers.has(hopHeader)) {
+      if (
+        request.headers.has(hopHeader) ||
+        request.headers.has(gatewayHopHeader)
+      ) {
         return new Response("Обнаружен цикл feature-прокси", { status: 508 });
       }
       if (shutdown.signal.aborted) {
@@ -151,8 +164,13 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
       const key = `${origin}${mount}`;
       let selection = selections.get(key);
       if (!selection) {
+        if (gateway && !isManifest) {
+          return new Response("Сначала загрузите manifest микрофронта", {
+            status: 404,
+          });
+        }
         // A cold HEAD has no body to validate; preserve its native route and defer selection to GET.
-        if (request.method === "HEAD") {
+        if (request.method === "HEAD" && !gateway) {
           return next(request);
         }
         if (selections.size >= 1024 || pendingSelections >= 16) {
@@ -161,11 +179,15 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
           });
         }
         pendingSelections++;
-        const source = selectSource(request, next, origin, mount).finally(
-          () => {
-            pendingSelections--;
-          },
-        );
+        const source = selectSource(
+          request,
+          next,
+          origin,
+          mount,
+          gateway,
+        ).finally(() => {
+          pendingSelections--;
+        });
         selection = source;
         selections.set(key, source);
         void source.catch(() => selections.delete(key));
@@ -194,7 +216,7 @@ export function createFeatureProxy(deploymentPrefix: string, logger: Logger) {
         ]) {
           headers.delete(name);
         }
-        headers.set(hopHeader, "1");
+        headers.set(gateway ? gatewayHopHeader : hopHeader, "1");
         return source.forward(request, server, headers);
       } catch (error) {
         let status = 502;

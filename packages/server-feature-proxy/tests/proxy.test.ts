@@ -41,6 +41,121 @@ function proxy(
     );
 }
 
+test("entry gateway probes public feature then default and pins every child independently", async () => {
+  const requests: string[] = [];
+  const origin = upstream(async (request) => {
+    const url = new URL(request.url);
+    requests.push(`${request.method} ${url.pathname}${url.search}`);
+    if (url.pathname === "/feature-42/demo-b/mf-manifest.json") {
+      return new Response("ingress 404", { status: 404 });
+    }
+    if (url.pathname.endsWith("/mf-manifest.json")) {
+      return Response.json(manifest(url.pathname));
+    }
+    expect(request.headers.has("cookie")).toBe(false);
+    return new Response(`${url.pathname}:${await request.text()}`);
+  });
+  const handle = proxy(origin, () => new Response("local", { status: 404 }));
+  for (const name of ["a", "b", "c"]) {
+    const mount = `/feature-42/demo-shell/__chef/feature-proxy/${Buffer.from(`/demo-${name}`).toString("base64url")}`;
+    const response = await handle(`${mount}/mf-manifest.json?q=1`);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toMatchObject({
+      name: `${name === "b" ? "" : "/feature-42"}/demo-${name}/mf-manifest.json`,
+    });
+    expect(
+      await (
+        await handle(`${mount}/api`, {
+          method: "POST",
+          body: name,
+          headers: { cookie: "private=1" },
+        })
+      )?.text(),
+    ).toBe(`${name === "b" ? "" : "/feature-42"}/demo-${name}/api:${name}`);
+  }
+  expect(requests).toEqual([
+    "GET /feature-42/demo-a/mf-manifest.json?q=1",
+    "POST /feature-42/demo-a/api",
+    "GET /feature-42/demo-b/mf-manifest.json?q=1",
+    "GET /demo-b/mf-manifest.json?q=1",
+    "POST /demo-b/api",
+    "GET /feature-42/demo-c/mf-manifest.json?q=1",
+    "POST /feature-42/demo-c/api",
+  ]);
+});
+
+test("entry gateway rejects path escapes and serves no unselected resources", async () => {
+  let requests = 0;
+  const origin = upstream(() => {
+    requests++;
+    return Response.json(manifest("unexpected"));
+  });
+  const handle = proxy(origin, () => new Response("local", { status: 404 }));
+  const base = "/__chef/feature-proxy/";
+  for (const mount of [
+    "//evil.example/app",
+    "/app/../secret",
+    "/app/%2fsecret",
+    "/__chef/internal",
+    "https://evil.example/app",
+  ]) {
+    expect(
+      (
+        await handle(
+          `${base}${Buffer.from(mount).toString("base64url")}/mf-manifest.json`,
+        )
+      )?.status,
+    ).toBe(400);
+  }
+  expect(
+    (await handle(`${base}L2RlbW8tYQ/api`, { method: "POST", body: "write" }))
+      ?.status,
+  ).toBe(404);
+  expect(requests).toBe(0);
+});
+
+for (const status of [401, 403, 429, 500, 302, 200]) {
+  test(`entry gateway does not fall back for feature status ${status}`, async () => {
+    const requests: string[] = [];
+    const origin = upstream((request) => {
+      requests.push(new URL(request.url).pathname);
+      return new Response("not a manifest", { status });
+    });
+    const handle = proxy(origin, () => new Response(null, { status: 404 }));
+    const response = await handle(
+      "/demo-shell/__chef/feature-proxy/L2RlbW8tYQ/mf-manifest.json",
+    );
+    expect(response?.status).toBe(status >= 400 ? status : 502);
+    expect(requests).toEqual(["/feature-42/demo-a/mf-manifest.json"]);
+  });
+}
+
+test("entry gateway rejects proxy loops and probes a cold HEAD with GET", async () => {
+  const methods: string[] = [];
+  const origin = upstream((request) => {
+    methods.push(request.method);
+    return Response.json(manifest("feature"));
+  });
+  const handle = proxy(origin, () => new Response("local"));
+  const path = "/__chef/feature-proxy/L2RlbW8tYQ/mf-manifest.json";
+  expect(
+    (await handle(path, { headers: { "x-chef-feature-gateway": "1" } }))
+      ?.status,
+  ).toBe(508);
+  const head = await handle(path, { method: "HEAD" });
+  expect(head?.status).toBe(200);
+  expect(await head?.text()).toBe("");
+  expect((await handle(path))?.status).toBe(200);
+  expect(methods).toEqual(["GET"]);
+  expect(
+    await (
+      await handle("/demo-a/mf-manifest.json", {
+        headers: { "x-chef-feature-gateway": "1" },
+      })
+    )?.text(),
+  ).toBe("local");
+});
+
 test("no options: feature uses the existing handler; local paths and assets stay local", async () => {
   let defaults = 0;
   const origin = upstream(() => {

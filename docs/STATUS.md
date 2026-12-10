@@ -1,5 +1,30 @@
 # Состояние Micro Chef
 
+## Вложенные МФЕ через точку входа — 2026-12-10
+
+- В `@micro-chef/server-feature-proxy` добавлен экспорт `/runtime` для
+  federation.runtimePlugins. Обе части подключаются в пресете точки входа
+  через import.meta.resolve; пакет — обычная dependency пресета.
+- Runtime регистрирует глобальный плагин для будущих дочерних MF runtime,
+  направляет same-origin manifests и snapshot dependencies через служебный
+  путь точки входа. На дочках пакет не требуется; проверена MF 2.9.4.
+- Gateway делает HTTP-запрос на feature, только при 404 manifest — на обычный
+  стенд. Выбор независим по МФЕ, ресурсы/API/WS закреплены за источником.
+  Ingress достаточно маршрута для подпутей точки входа, catch-all не нужен.
+  Base64url mount не содержит encoded slash или upstream-origin.
+- Сохранён старый серверный режим, лимиты, отмена, credentials policy и
+  неактивность без deployment. Code-simplifier выделил работу с исходным
+  локальным Request и validators; выполнено независимое ревью и финальный diff.
+- Регрессия сначала воспроизвела 404 дочернего manifest при обычном ingress.
+  Chromium проверяет entry → feature A → default B → feature C без плагина
+  в дочках, preload, CSS/async chunks/API и отсутствие прямых запросов браузера
+  к дочкам. Отдельно проверены пустой префикс и `/`, HTTP/WS и ошибки upstream.
+- `pnpm check`: **34/34 задачи** (18 из кеша), **376 unit**, **141 integration**,
+  **51 Chromium**, девять tarballs и сайт. Проверен новый runtime export в
+  декларациях упакованного пакета. Локально macOS arm64, Bun 1.4.5;
+  внешний стенд, старые версии MF и Windows/Linux CI отдельно не запускались.
+  [Подключение и ограничения](FEATURE-PROXY.md).
+
 ## Серверный feature-прокси — 2026-12-10
 
 - Отдельный opt-in `@micro-chef/server-feature-proxy` подключается только через

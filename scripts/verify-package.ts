@@ -213,6 +213,8 @@ import {
 } from "@micro-chef/cli";
 
 import featureProxy from "@micro-chef/server-feature-proxy";
+import featureProxyRuntime from "@micro-chef/server-feature-proxy/runtime";
+const featureRuntimeName: string = featureProxyRuntime().name;
 import type { ServerModule } from "@micro-chef/cli/server";
 const featureProxyModule: ServerModule = featureProxy;
 import type { ServerProvider } from "@micro-chef/server";

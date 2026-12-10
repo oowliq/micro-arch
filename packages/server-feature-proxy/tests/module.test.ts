@@ -87,92 +87,96 @@ test("server module is inactive without a deployment prefix and settings", async
   );
 });
 
-test("real server proxies HTTP and WebSocket while preserving local routes", async () => {
-  const upstream = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch(request, server) {
-      const path = new URL(request.url).pathname;
-      if (path === "/feature-42/demo-chat/mf-manifest.json") {
-        return new Response(null, { status: 404 });
-      }
-      if (path === "/demo-chat/mf-manifest.json") {
-        return Response.json({
-          shared: [],
-          metaData: {
-            buildInfo: { buildVersion: "1" },
-            globalName: "demo_chat",
-            publicPath: "auto",
-            remoteEntry: { name: "remoteEntry.js", path: "", type: "global" },
-          },
-        });
-      }
-      if (path === "/demo-chat/events" && server.upgrade(request)) {
-        return;
-      }
-      return new Response(path);
-    },
-    websocket: {
-      message(socket, message) {
-        socket.send(message);
+for (const mode of ["legacy", "gateway"]) {
+  test(`real server proxies HTTP and WebSocket while preserving local routes (${mode})`, async () => {
+    const upstream = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request, server) {
+        const path = new URL(request.url).pathname;
+        if (path === "/feature-42/demo-chat/mf-manifest.json") {
+          return new Response(null, { status: 404 });
+        }
+        if (path === "/demo-chat/mf-manifest.json") {
+          return Response.json({
+            shared: [],
+            metaData: {
+              buildInfo: { buildVersion: "1" },
+              globalName: "demo_chat",
+              publicPath: "auto",
+              remoteEntry: { name: "remoteEntry.js", path: "", type: "global" },
+            },
+          });
+        }
+        if (path === "/demo-chat/events" && server.upgrade(request)) {
+          return;
+        }
+        return new Response(path);
       },
-    },
-  });
-  cleanups.push(() => upstream.stop(true));
-  const { origin, close } = await application();
-  const headers = {
-    "x-forwarded-host": upstream.url.host,
-    "x-forwarded-proto": "http",
-  };
-  expect(
-    (
-      await fetch(`${origin}/feature-42/demo-chat/mf-manifest.json`, {
-        headers,
-      })
-    ).status,
-  ).toBe(200);
-  expect(await (await fetch(`${origin}/demo-shell/local`)).text()).toBe(
-    "local",
-  );
-  expect(
-    await (
-      await fetch(`${origin}/feature-42/demo-chat/chunk.js`, { headers })
-    ).text(),
-  ).toBe("/demo-chat/chunk.js");
-  const socket = new WebSocketClient(
-    `${origin.replace("http:", "ws:")}/feature-42/demo-chat/events`,
-    { headers },
-  );
-  cleanups.push(() => socket.close());
-  const echoed = await new Promise<string>((resolve, reject) => {
-    const timeout = setTimeout(
-      () => reject(new Error("WebSocket timeout")),
-      3000,
+      websocket: {
+        message(socket, message) {
+          socket.send(message);
+        },
+      },
+    });
+    cleanups.push(() => upstream.stop(true));
+    const { origin, close } = await application();
+    const mount =
+      mode === "gateway"
+        ? "/demo-shell/__chef/feature-proxy/L2RlbW8tY2hhdA"
+        : "/feature-42/demo-chat";
+    const headers = {
+      "x-forwarded-host": upstream.url.host,
+      "x-forwarded-proto": "http",
+    };
+    expect(
+      (
+        await fetch(`${origin}${mount}/mf-manifest.json`, {
+          headers,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await (await fetch(`${origin}/demo-shell/local`)).text()).toBe(
+      "local",
     );
-    socket.onopen = () => socket.send("nested-message");
-    socket.onmessage = (event) => {
-      clearTimeout(timeout);
-      resolve(String(event.data));
-    };
-    socket.onerror = () => {
-      clearTimeout(timeout);
-      reject(new Error("WebSocket failed"));
-    };
-  });
-  expect(echoed).toBe("nested-message");
-  const closed = new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(
-      () => reject(new Error("WebSocket shutdown timeout")),
-      3000,
+    expect(
+      await (await fetch(`${origin}${mount}/chunk.js`, { headers })).text(),
+    ).toBe("/demo-chat/chunk.js");
+    const socket = new WebSocketClient(
+      `${origin.replace("http:", "ws:")}${mount}/events`,
+      { headers },
     );
-    socket.onclose = () => {
-      clearTimeout(timeout);
-      resolve();
-    };
+    cleanups.push(() => socket.close());
+    const echoed = await new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("WebSocket timeout")),
+        3000,
+      );
+      socket.onopen = () => socket.send("nested-message");
+      socket.onmessage = (event) => {
+        clearTimeout(timeout);
+        resolve(String(event.data));
+      };
+      socket.onerror = () => {
+        clearTimeout(timeout);
+        reject(new Error("WebSocket failed"));
+      };
+    });
+    expect(echoed).toBe("nested-message");
+    const closed = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("WebSocket shutdown timeout")),
+        3000,
+      );
+      socket.onclose = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+    });
+    await close();
+    await closed;
   });
-  await close();
-  await closed;
-});
+}
 
 test("manifest probe deadline is independent of the Bun connection idle timeout", async () => {
   const upstream = Bun.serve({

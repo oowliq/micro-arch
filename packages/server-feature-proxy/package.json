@@ -6,6 +6,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
     }
   },
   "files": [
@@ -16,6 +20,7 @@
     "@micro-chef/runtime": "workspace:*",
     "@micro-chef/server": "workspace:*",
     "@micro-chef/plugin-elysia": "workspace:*",
+    "@module-federation/runtime-core": "2.9.4",
     "zod": "4.6.7"
   },
   "engines": {
@@ -23,7 +28,7 @@
   },
   "license": "UNLICENSED",
   "scripts": {
-    "build": "tsdown src/index.ts --config ../../tsdown.config.ts",
+    "build": "tsdown src/index.ts src/runtime.ts --config ../../tsdown.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test tests"
   }

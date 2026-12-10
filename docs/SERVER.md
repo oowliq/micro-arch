@@ -103,8 +103,9 @@ export default defineServer({
 при запуске сервера. Help и сторонние команды серверные модули не импортируют.
 
 Отдельный пакет `@micro-chef/server-feature-proxy` предоставляет готовый
-модуль для feature → обычный стенд по 404 manifest, включая вложенные MFE.
-[Подключение и требования к ingress](FEATURE-PROXY.md).
+модуль для feature → обычный стенд по 404 manifest и `/runtime` для направления
+вложенных MFE через прокси точки входа без catch-all ingress.
+[Подключение обеих частей через пресет](FEATURE-PROXY.md).
 
 ## Lifecycle серверного модуля
 

@@ -1,5 +1,6 @@
 import { readRemoteManifest, forwardingHeaders } from "@micro-chef/server";
 import { z } from "zod";
+import type { ServerRequestHandler } from "@micro-chef/plugin-elysia/proxy";
 
 const entrySchema = z.object({
   name: z.string().min(1),
@@ -75,14 +76,25 @@ export class ManifestError extends Error {
   }
 }
 
-export async function loadManifest(url: string, signal: AbortSignal) {
-  const response = await fetch(url, {
+export function requestManifest(
+  url: string,
+  signal: AbortSignal,
+  hopHeader = "x-chef-feature-proxy",
+) {
+  return fetch(url, {
     signal,
     decompress: false,
     redirect: "manual",
-    headers: { "x-chef-feature-proxy": "1" },
+    headers: { [hopHeader]: "1" },
   });
-  return parseManifest(response, signal);
+}
+
+export async function loadManifest(
+  url: string,
+  signal: AbortSignal,
+  hopHeader?: string,
+) {
+  return parseManifest(await requestManifest(url, signal, hopHeader), signal);
 }
 
 export async function parseManifest(response: Response, signal?: AbortSignal) {
@@ -124,6 +136,36 @@ export async function parseManifest(response: Response, signal?: AbortSignal) {
   headers.set("content-type", "application/json");
   headers.set("cache-control", "no-store");
   return { body, headers };
+}
+
+/** Preserve native Bun params and restore validators even when the probe times out. */
+export async function requestLocalManifest(
+  request: Request,
+  next: ServerRequestHandler,
+  signal: AbortSignal,
+) {
+  const validators = new Map<string, string>();
+  for (const name of [
+    "if-none-match",
+    "if-modified-since",
+    "if-match",
+    "if-unmodified-since",
+    "if-range",
+    "range",
+  ]) {
+    const value = request.headers.get(name);
+    if (value !== null) {
+      validators.set(name, value);
+      request.headers.delete(name);
+    }
+  }
+  try {
+    return await awaitManifestResponse(next(request), signal);
+  } finally {
+    for (const [name, value] of validators) {
+      request.headers.set(name, value);
+    }
+  }
 }
 
 /** A local handler may ignore AbortSignal; release its waiter and discard late bodies. */

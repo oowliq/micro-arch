@@ -107,7 +107,8 @@ API используйте `appUrl`; для обращения к явно из�
 remote обычного стенда, и `appUrl` такого remote останется на обычном стенде.
 Сам клиентский runtime не выполняет fallback на обычный стенд.
 Для серверного выбора по 404 manifest доступен отдельный opt-in
-[feature-прокси](FEATURE-PROXY.md).
+[feature-прокси](FEATURE-PROXY.md). Его `/runtime` направляет same-origin
+вложенные МФЕ через служебный путь точки входа; сервер выбирает feature/default.
 
 Chef HTML содержит `<meta name="chef-deployment-prefix" content="…">` с D.
 Контекст неизменяемый и общий для страницы; смена окружения требует новой

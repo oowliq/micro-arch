@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { resolveRuntimePlugins } from "../src/runtime-plugins";
 import type { FederationOptions } from "../src/config";
 
@@ -28,17 +29,20 @@ test("runtime plugins resolve from the project without executing them or mutatin
       "./local.ts",
       ["@example/runtime", options],
       join(root, "local.ts"),
+      pathToFileURL(join(packageRoot, "index.js")).href,
     ];
 
     expect(resolveRuntimePlugins(root, plugins)).toEqual([
       join(root, "local.ts"),
       [join(packageRoot, "index.js"), options],
       join(root, "local.ts"),
+      join(packageRoot, "index.js"),
     ]);
     expect(plugins).toEqual([
       "./local.ts",
       ["@example/runtime", options],
       join(root, "local.ts"),
+      pathToFileURL(join(packageRoot, "index.js")).href,
     ]);
     expect(() => resolveRuntimePlugins(root, ["./missing.ts"])).toThrow(
       "federation.runtimePlugins.0",

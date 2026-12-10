@@ -266,5 +266,11 @@ server.modules. При CHEF_DEPLOYMENT_PREFIX выбирает feature по mani
 при 404 — обычный стенд. Выбор общий для ресурсов/API/WS одного mount и
 фиксируется на срок процесса; вложенные MFE выбираются независимо. Общий
 HTTP/WS транспорт Elysia доступен через subpath `proxy`; политика принадлежит
-новому пакету. Клиентский runtime, Core и стандартный пресет не меняются.
+новому пакету. Core и стандартный пресет не меняются.
+Экспорт `/runtime` подключается через federation.runtimePlugins точки входа.
+Он регистрируется глобально для будущих дочерних runtime, переписывает remote
+entries и snapshot dependencies на служебный gateway внутри mount точки входа.
+Gateway выбирает feature/default через HTTP, поэтому catch-all ingress для
+отсутствующих дочерних МФЕ не нужен. Логический mount передаётся base64url без
+encoded slash; старый серверный режим сохранён. Политика upstream без credentials.
 [Контракт и ограничения](FEATURE-PROXY.md).
