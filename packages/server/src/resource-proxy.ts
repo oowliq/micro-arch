@@ -84,7 +84,7 @@ export function createResourceProxyHandler(
       headers.delete("set-cookie");
 
       if (inspectManifest && upstream.ok) {
-        const body = await readManifest(upstream);
+        const body = await readRemoteManifest(upstream);
         let manifest: unknown;
         try {
           manifest = JSON.parse(new TextDecoder().decode(body));
@@ -134,15 +134,25 @@ export function createResourceProxyHandler(
   };
 }
 
-async function readManifest(
+export async function readRemoteManifest(
   response: Response,
+  signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const reader = response.body?.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
+  const cancel = () => {
+    void reader?.cancel(signal?.reason).catch(() => {});
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
+    if (signal?.aborted) {
+      cancel();
+      signal.throwIfAborted();
+    }
     while (reader) {
       const chunk = await reader.read();
+      signal?.throwIfAborted();
       if (chunk.done) {
         break;
       }
@@ -154,6 +164,7 @@ async function readManifest(
       chunks.push(chunk.value);
     }
   } finally {
+    signal?.removeEventListener("abort", cancel);
     reader?.releaseLock();
   }
   const body = new Uint8Array(length);

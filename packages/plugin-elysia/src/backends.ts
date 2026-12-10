@@ -45,6 +45,7 @@ export function createBackendTransport(
   return async (
     request: Request,
     server?: BackendProxyServer | null,
+    requestHeaders?: Headers,
   ): Promise<Response | undefined | null> => {
     const url = new URL(request.url);
     const backend = mappings.find(
@@ -66,7 +67,7 @@ export function createBackendTransport(
         : url.pathname.slice(backend.from.length);
     const target = `${backend.to}${suffix}${url.search}`;
 
-    const headers = forwardingHeaders(request.headers);
+    const headers = forwardingHeaders(requestHeaders ?? request.headers);
     headers.delete("host");
     headers.delete("content-length");
     if (!forwardCredentials) {

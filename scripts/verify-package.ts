@@ -47,6 +47,7 @@ try {
     "plugin-rsbuild",
     "plugin-module-federation",
     "plugin-openapi",
+    "server-feature-proxy",
     "cli",
   ]) {
     const dir = resolve("packages", name);
@@ -146,6 +147,7 @@ const company = definePreset({extends:createDefaultPreset({federation:false}),co
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
+  server:{modules:["@micro-chef/server-feature-proxy"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
 });`,
@@ -210,6 +212,9 @@ import {
   type ResolvedChefConfig,
 } from "@micro-chef/cli";
 
+import featureProxy from "@micro-chef/server-feature-proxy";
+import type { ServerModule } from "@micro-chef/cli/server";
+const featureProxyModule: ServerModule = featureProxy;
 import type { ServerProvider } from "@micro-chef/server";
 const preset: ChefPreset = createDefaultPreset({ federation: false });
 const transform: ChefConfigTransformer = async (config, context: ChefConfigTransformContext) => {

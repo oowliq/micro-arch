@@ -434,6 +434,24 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/server-feature-proxy:
+    dependencies:
+      '@micro-chef/core':
+        specifier: workspace:*
+        version: link:../core
+      '@micro-chef/plugin-elysia':
+        specifier: workspace:*
+        version: link:../plugin-elysia
+      '@micro-chef/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@micro-chef/server':
+        specifier: workspace:*
+        version: link:../server
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   website:
     dependencies:
       '@astrojs/markdown-remark':

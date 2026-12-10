@@ -258,3 +258,13 @@ HTTP-поля и уровни сервера принадлежат @micro-chef/
 Bun.build оставляет NODE_ENV для запуска контейнера. Framework validation
 errors очищаются от входных значений; streaming не буферизуется ради логов.
 [Контракт](LOGGING.md#формат-окружения-и-http).
+
+## Серверный feature-прокси — 2026-12-10
+
+Отдельный opt-in пакет `@micro-chef/server-feature-proxy` подключается через
+server.modules. При CHEF_DEPLOYMENT_PREFIX выбирает feature по manifest, только
+при 404 — обычный стенд. Выбор общий для ресурсов/API/WS одного mount и
+фиксируется на срок процесса; вложенные MFE выбираются независимо. Общий
+HTTP/WS транспорт Elysia доступен через subpath `proxy`; политика принадлежит
+новому пакету. Клиентский runtime, Core и стандартный пресет не меняются.
+[Контракт и ограничения](FEATURE-PROXY.md).

@@ -1,5 +1,30 @@
 # Состояние Micro Chef
 
+## Серверный feature-прокси — 2026-12-10
+
+- Отдельный opt-in `@micro-chef/server-feature-proxy` подключается только через
+  server.modules и включается при CHEF_DEPLOYMENT_PREFIX не пустом и не `/`.
+- По последнему уточнению пользователя удалены все options и origin env.
+  Штатный feature handler сначала обслуживает manifest; только при 404 модуль
+  запрашивает тот же внешний origin с удалённым начальным deployment-префиксом.
+  Ingress может уже снять D; внешний origin восстанавливается из URL и
+  доверенных X-Forwarded-Host/Proto. Mount определяется из пути manifest.
+- Вложенные MFE выбираются независимо, источник/manifest фиксируются до
+  остановки процесса. Неизвестные assets/API остаются штатному серверу.
+  HTTP/WS транспорт общий, credentials fallback выключены.
+- Выполнены code-simplifier, craftsmanship-проход и независимое ревью.
+  Регрессии воспроизвели потерю native Bun params, зависший локальный
+  handler/stream и захват всего D корневым manifest; исправления проверены.
+  Сохранены исходный Request/метод, отмена ожидания/чтения и локальные пути.
+- Финальный `pnpm check`: **34/34 задачи** (8 из кеша), **364 unit**,
+  **141 integration/compatibility**, **50 Chromium**, девять tarballs и сайт.
+  Chromium проверяет standalone host → feature A → default B → feature C,
+  CSS/async chunks/API без options и дополнительных origin env. HTTP/WS,
+  shutdown, strip ingress, conditional headers, compressed manifests и
+  изоляция origin проверены отдельно. Финальный diff проверен.
+  Локально macOS arm64, Bun 1.4.5; внешний стенд и Windows/Linux CI не запускались.
+  [Контракт и ограничения](FEATURE-PROXY.md).
+
 ## Runtime-плагины Federation — 2026-12-10
 
 - Добавлено `federation.runtimePlugins`: строки модулей и пары `[путь, options]`,
@@ -22,7 +47,7 @@
 
 ## Текущее состояние
 
-MVP реализован; восемь пакетов `@micro-chef/*` ещё не опубликованы.
+MVP реализован; девять пакетов `@micro-chef/*` ещё не опубликованы.
 CLI build/dev/preview работает на Bun, Rsbuild и MF. Конфигурация:
 `chef.config.ts`, окружение: `chef.env.ts`, сервер: `chef.server.ts`.
 Встроены create из GitLab-шаблонов, OpenAPI/Kubb, генерация типов MF,

@@ -102,6 +102,10 @@ export default defineServer({
 конфигурации команды preview сохраняется. Формат default export проверяется
 при запуске сервера. Help и сторонние команды серверные модули не импортируют.
 
+Отдельный пакет `@micro-chef/server-feature-proxy` предоставляет готовый
+модуль для feature → обычный стенд по 404 manifest, включая вложенные MFE.
+[Подключение и требования к ingress](FEATURE-PROXY.md).
+
 ## Lifecycle серверного модуля
 
 `setup` и `routes` получают Elysia и контекст `{ command, mode, logger, options }`.

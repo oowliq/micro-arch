@@ -80,3 +80,6 @@ TLS обычно завершается внешним reverse proxy. Натив
 - [Контейнеры](../containers/) — состав runtime-образа и запуск.
 - [Health и остановка](../../server/health/) — probes и время завершения.
 - [Логирование](../../operations/logging/) — NDJSON, stdout/stderr и request ID.
+
+Отдельный [feature-прокси](../feature-proxy/) выбирает обычный стенд при 404
+feature manifest, включая вложенные MFE.

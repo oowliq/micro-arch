@@ -1,0 +1,30 @@
+{
+  "name": "@micro-chef/server-feature-proxy",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@micro-chef/core": "workspace:*",
+    "@micro-chef/runtime": "workspace:*",
+    "@micro-chef/server": "workspace:*",
+    "@micro-chef/plugin-elysia": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsdown src/index.ts --config ../../tsdown.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests"
+  }
+}

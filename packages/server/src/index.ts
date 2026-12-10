@@ -19,7 +19,10 @@ export {
   type RuntimeConfigBindings,
   type RuntimeConfigSettings,
 } from "./runtime-config";
-export { createResourceProxyHandler } from "./resource-proxy";
+export {
+  createResourceProxyHandler,
+  readRemoteManifest,
+} from "./resource-proxy";
 export { createRemoteManifestRegistry } from "./remote-manifest";
 export { forwardingHeaders } from "./http-headers";
 export { serverProviderPoint, resolveServerProvider } from "./provider";

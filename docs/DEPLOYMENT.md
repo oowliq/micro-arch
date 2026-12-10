@@ -105,7 +105,9 @@ API используйте `appUrl`; для обращения к явно из�
 Стандартный MF runtime добавляет D к root-relative manifest entries, включая
 вложенные remotes. Абсолютный entry не изменяется: feature-host может загрузить
 remote обычного стенда, и `appUrl` такого remote останется на обычном стенде.
-При ошибке загрузки автоматического fallback на обычный стенд нет.
+Сам клиентский runtime не выполняет fallback на обычный стенд.
+Для серверного выбора по 404 manifest доступен отдельный opt-in
+[feature-прокси](FEATURE-PROXY.md).
 
 Chef HTML содержит `<meta name="chef-deployment-prefix" content="…">` с D.
 Контекст неизменяемый и общий для страницы; смена окружения требует новой
