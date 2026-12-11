@@ -46,3 +46,26 @@ test("authentication redirects within the remote stay behind the proxy", () => {
     expect(response.headers.get("location")).toBe(expected);
   }
 });
+
+test("source-bound routes retain cookie scope for login and resources including deletion", () => {
+  const resources = `${mount}/__chef_source/feature`;
+  for (const suffix of [
+    "value; HttpOnly; SameSite=Lax",
+    "; Max-Age=0; HttpOnly",
+  ]) {
+    const headers = new Headers();
+    headers.append("set-cookie", `session=${suffix}; Path=/demo-a`);
+    headers.append("set-cookie", `api=${suffix}; Path=/demo-a/api`);
+    const response = downstreamResponse(
+      new Response(null, { headers }),
+      target,
+      resources,
+      mount,
+    );
+    expect(response.headers.getSetCookie()).toEqual([
+      `session=${suffix}; Path=${mount}`,
+      `api=${suffix}; Path=${mount}/api`,
+      `api=${suffix}; Path=${resources}/api`,
+    ]);
+  }
+});

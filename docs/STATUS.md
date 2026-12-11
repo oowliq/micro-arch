@@ -1,5 +1,23 @@
 # Состояние Micro Chef
 
+## Повторный выбор feature без restart — 2026-12-11
+
+- Gateway заново проверяет feature при каждом GET/HEAD обычного manifest;
+  fallback только по 404. Появившийся feature виден при новой загрузке страницы.
+- Для auto publicPath ресурсы привязаны к URL с feature/default. Старые страницы
+  сохраняют источник JS/CSS/API; такие пути работают на любой реплике и не
+  переключаются по 404. Legacy server-only сохраняет прежний контракт.
+- Сохранены auth redirects, HTTP/WS credentials, root/scoped cookies и logout;
+  cookie подпути отображается на обычный и выбранный путь gateway.
+- Regression red→green: default → feature без restart, обратный переход,
+  старые URLs на другой реплике, malformed selectors и cookie deletion.
+  Chromium проверяет две одновременно открытые страницы и отложенные JS/CSS/API.
+- Выполнены code-simplifier, craftsmanship, независимое ревью и final diff.
+  `pnpm check`: **34/34 задачи** (24 из кеша), **388 unit**, **141 integration**,
+  **53 Chromium**, девять tarballs и сайт. macOS arm64, Bun 1.4.5.
+  Внешний стенд недоступен; Windows/Linux CI не запускались. Исправление не
+  опубликовано. [Контракт](FEATURE-PROXY.md).
+
 ## Авторизация feature-прокси — 2026-12-10
 
 - Authorization/Cookie передаются feature/default upstream для manifest,

@@ -147,11 +147,13 @@ for (const mode of ["legacy", "gateway"]) {
     expect(await (await fetch(`${origin}/demo-shell/local`)).text()).toBe(
       "local",
     );
+    const resources =
+      mode === "gateway" ? `${mount}/__chef_source/default` : mount;
     expect(
-      await (await fetch(`${origin}${mount}/chunk.js`, { headers })).text(),
+      await (await fetch(`${origin}${resources}/chunk.js`, { headers })).text(),
     ).toBe("/demo-chat/chunk.js");
     const socket = new WebSocketClient(
-      `${origin.replace("http:", "ws:")}${mount}/events`,
+      `${origin.replace("http:", "ws:")}${resources}/events`,
       { headers },
     );
     cleanups.push(() => socket.close());

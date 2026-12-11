@@ -101,7 +101,15 @@ export function requestManifest(
   });
 }
 
-export async function parseManifest(response: Response, signal?: AbortSignal) {
+function isManifest(value: unknown): value is z.infer<typeof manifestSchema> {
+  return manifestSchema.safeParse(value).success;
+}
+
+export async function parseManifest(
+  response: Response,
+  signal?: AbortSignal,
+  assetBase?: string,
+) {
   if (response.status !== 200) {
     await response.body?.cancel();
     const status = response.status >= 400 ? response.status : 502;
@@ -122,10 +130,19 @@ export async function parseManifest(response: Response, signal?: AbortSignal) {
       response.body.pipeThrough(new DecompressionStream(format)),
     );
   }
-  const body = await readRemoteManifest(content, signal);
+  let body = await readRemoteManifest(content, signal);
   const manifest: unknown = JSON.parse(new TextDecoder().decode(body));
-  if (!manifestSchema.safeParse(manifest).success) {
+  if (!isManifest(manifest)) {
     throw new ManifestError(502);
+  }
+  if (
+    assetBase &&
+    manifest.metaData.publicPath === "auto" &&
+    !manifest.metaData.getPublicPath
+  ) {
+    // Keep unknown manifest fields: validation narrows the original object without stripping it.
+    manifest.metaData.publicPath = assetBase;
+    body = new TextEncoder().encode(JSON.stringify(manifest));
   }
   const headers = forwardingHeaders(response.headers);
   for (const name of [

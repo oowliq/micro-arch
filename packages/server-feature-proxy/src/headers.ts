@@ -43,6 +43,7 @@ export function downstreamResponse(
   response: Response,
   target: string,
   publicMount: string,
+  cookieMount = publicMount,
 ): Response {
   const targetUrl = new URL(target);
   const targetMount = targetUrl.pathname.replace(/\/$/, "") || "/";
@@ -51,23 +52,27 @@ export function downstreamResponse(
   headers.delete("set-cookie");
   for (const cookie of cookies) {
     const path = Bun.Cookie.parse(cookie).path;
-    let rewritten = path;
-    if (path.startsWith("/") && !isWithinPath(publicMount, path)) {
-      if (isWithinPath(path, targetMount)) {
-        rewritten = publicMount + path.slice(targetMount.length);
-      } else if (isWithinPath(targetMount, path)) {
-        rewritten = publicMount;
+    let paths = [path];
+    if (path.startsWith("/") && !isWithinPath(cookieMount, path)) {
+      if (isWithinPath(targetMount, path)) {
+        paths = [cookieMount];
+      } else if (isWithinPath(path, targetMount)) {
+        const suffix = path.slice(targetMount.length);
+        // Login before manifest and source-bound API must see the same scoped cookie.
+        paths = [...new Set([cookieMount + suffix, publicMount + suffix])];
       }
     }
-    headers.append(
-      "set-cookie",
-      rewritten === path
-        ? cookie
-        : cookie.replace(
-            /(;\s*path\s*=\s*)[^;]*/gi,
-            (_attribute, prefix: string) => `${prefix}${rewritten}`,
-          ),
-    );
+    for (const rewritten of paths) {
+      headers.append(
+        "set-cookie",
+        rewritten === path
+          ? cookie
+          : cookie.replace(
+              /(;\s*path\s*=\s*)[^;]*/gi,
+              (_attribute, prefix: string) => `${prefix}${rewritten}`,
+            ),
+      );
+    }
   }
   const location = headers.get("location");
   if (

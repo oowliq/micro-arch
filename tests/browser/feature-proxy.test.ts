@@ -234,7 +234,7 @@ test("standalone feature proxy loads nested feature → default → feature MFE,
         upstreamRequests.filter(
           (path) => path === "GET /feature-42/demo-b/mf-manifest.json",
         ),
-      ).toHaveLength(1);
+      ).toHaveLength(user === "Alice" ? 1 : 2);
       expect(upstreamRequests).toContain("GET /demo-b/mf-manifest.json");
       expect(upstreamRequests).toContain("POST /demo-b/api");
       expect(upstreamRequests).toContain("POST /feature-42/demo-c/api");
@@ -254,15 +254,18 @@ test("standalone feature proxy loads nested feature → default → feature MFE,
             (cookie) => cookie.name === `child_${name}`,
           ),
         ).toMatchObject({ value: user, path: mount, httpOnly: true });
-        const status = await page.evaluate(async (mount) => {
-          await fetch(`${mount}/api/logout`, { method: "POST" });
-          const loggedOut = (await fetch(`${mount}/api`, { method: "POST" }))
-            .status;
-          await fetch(`${mount}/api/login`, { method: "POST" });
-          const loggedIn = (await fetch(`${mount}/api`, { method: "POST" }))
-            .status;
-          return { loggedOut, loggedIn };
-        }, mount);
+        const status = await page.evaluate(
+          async (mount) => {
+            await fetch(`${mount}/api/logout`, { method: "POST" });
+            const loggedOut = (await fetch(`${mount}/api`, { method: "POST" }))
+              .status;
+            await fetch(`${mount}/api/login`, { method: "POST" });
+            const loggedIn = (await fetch(`${mount}/api`, { method: "POST" }))
+              .status;
+            return { loggedOut, loggedIn };
+          },
+          `${mount}/__chef_source/${name === "b" ? "default" : "feature"}`,
+        );
         expect(status).toEqual({ loggedOut: 401, loggedIn: 200 });
       }
       await context.close();
@@ -364,7 +367,10 @@ test("a fresh browser completes a manifest auth redirect through the gateway", a
         body: await response.json(),
       };
     }, mount);
-    expect(first).toEqual({ url: `${mount}/login`, body: { login: true } });
+    expect(first).toEqual({
+      url: `${mount}/__chef_source/default/login`,
+      body: { login: true },
+    });
     expect(logins).toBe(1);
     expect(nonce).toBe(1);
     expect(
@@ -427,5 +433,156 @@ test("runtime and server gateway are inactive on the ordinary stand", async () =
       await stop(running);
     }
     await project.close();
+  }
+}, 120_000);
+
+test("a new page discovers feature while an open page keeps default lazy chunks and API", async () => {
+  const projects: Awaited<ReturnType<typeof fixture>>[] = [];
+  const processes: ReturnType<typeof start>[] = [];
+  const ports = { default: 32666, feature: 32667, host: 32668 };
+  let featureAvailable = false;
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  const gateway = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      let prefix: string;
+      let port: number;
+      if (url.pathname.startsWith("/feature-42/demo-shell/")) {
+        prefix = "/feature-42/demo-shell";
+        port = ports.host;
+      } else if (
+        url.pathname.startsWith("/feature-42/demo-layout/") &&
+        featureAvailable
+      ) {
+        prefix = "/feature-42/demo-layout";
+        port = ports.feature;
+      } else if (url.pathname.startsWith("/demo-layout/")) {
+        prefix = "/demo-layout";
+        port = ports.default;
+      } else {
+        return new Response(null, { status: 404 });
+      }
+      const headers = new Headers(request.headers);
+      headers.set("x-forwarded-host", url.host);
+      headers.set("x-forwarded-proto", "http");
+      return fetch(
+        new Request(
+          `http://127.0.0.1:${port}${url.pathname.slice(prefix.length)}${url.search}`,
+          {
+            method: request.method,
+            headers,
+            body: request.body,
+          },
+        ),
+        { redirect: "manual", decompress: false },
+      );
+    },
+  });
+  try {
+    for (const source of ["default", "feature"] as const) {
+      const project = await fixture(
+        `export default {app:{scope:'demo',name:'layout'},server:{host:'127.0.0.1',port:${ports[source]}},federation:{exposes:{'./load':'./src/index.ts'}}};`,
+        `import {appUrl} from ${runtime}; export const version=${JSON.stringify(source)};
+        export async function load(){const lazy=await import('./lazy');return {lazy:lazy.version,api:await (await fetch(appUrl('/api'))).text()};}`,
+        `export default {routes(app){return app.get('/api',()=>${JSON.stringify(source)});}};`,
+      );
+      projects.push(project);
+      await writeFile(
+        join(project.root, "src/lazy.ts"),
+        `import './lazy.css'; export const version=${JSON.stringify(source)};`,
+      );
+      await writeFile(
+        join(project.root, "src/lazy.css"),
+        `body { --loaded-source: ${source}; }`,
+      );
+      const build = await start(project.root, ["build"], {
+        CHEF_TYPES_DISABLED: "true",
+      }).result();
+      expect(build.code, build.err).toBe(0);
+      const process = start(project.root, ["preview"], {
+        CHEF_DEPLOYMENT_PREFIX: source === "feature" ? "/feature-42" : "",
+        CHEF_APP_PREFIX: "/demo-layout",
+      });
+      processes.push(process);
+      await ready(ports[source], process, "/mf-manifest.json");
+    }
+    const host = await fixture(
+      `export default {app:{scope:'demo',name:'shell'},server:{host:'127.0.0.1',port:${ports.host},modules:[${JSON.stringify(proxyModule)}]},federation:{remotes:['@demo/layout'],runtimePlugins:[${JSON.stringify(proxyRuntime)}]}};`,
+      `import('@demo/layout/load').then(m=>{window.loadLater=m.load; document.body.textContent=m.version;});`,
+    );
+    projects.push(host);
+    const build = await start(host.root, ["build"], {
+      CHEF_TYPES_DISABLED: "true",
+    }).result();
+    expect(build.code, build.err).toBe(0);
+    const process = start(host.root, ["preview"], {
+      CHEF_DEPLOYMENT_PREFIX: "/feature-42",
+      CHEF_APP_PREFIX: "/demo-shell",
+    });
+    processes.push(process);
+    await ready(ports.host, process);
+    browser = await chromium.launch();
+    const oldPage = await browser.newPage();
+    const newPage = await browser.newPage();
+    const errors: string[] = [];
+    for (const page of [oldPage, newPage]) {
+      page.on("pageerror", (error) => errors.push(error.message));
+    }
+    const url = `${gateway.url.origin}/feature-42/demo-shell/`;
+    await oldPage.goto(url);
+    await oldPage.waitForFunction(
+      () => document.body.textContent === "default",
+    );
+    featureAvailable = true;
+    await newPage.goto(url);
+    await newPage.waitForFunction(
+      () => document.body.textContent === "feature",
+    );
+    for (const [page, source] of [
+      [oldPage, "default"],
+      [newPage, "feature"],
+    ] as const) {
+      const requests: string[] = [];
+      page.on("request", (request) =>
+        requests.push(new URL(request.url()).pathname),
+      );
+      const loaded = await page.evaluate(async () => {
+        const load = (
+          window as unknown as { loadLater: () => Promise<unknown> }
+        ).loadLater;
+        return load();
+      });
+      expect(loaded).toEqual({ lazy: source, api: source });
+      expect(
+        await page.evaluate(() =>
+          getComputedStyle(document.body)
+            .getPropertyValue("--loaded-source")
+            .trim(),
+        ),
+      ).toBe(source);
+      expect(
+        requests.some((path) =>
+          path.includes(`/__chef_source/${source}/static/js/`),
+        ),
+      ).toBe(true);
+      expect(
+        requests.some((path) => path.endsWith(`/__chef_source/${source}/api`)),
+      ).toBe(true);
+      expect(
+        requests.every((path) => path.includes(`/__chef_source/${source}/`)),
+      ).toBe(true);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser?.close();
+    await gateway.stop(true);
+    for (const process of processes.reverse()) {
+      await stop(process);
+    }
+    for (const project of projects) {
+      await project.close();
+    }
   }
 }, 120_000);

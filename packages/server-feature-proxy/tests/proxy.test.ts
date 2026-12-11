@@ -71,12 +71,16 @@ for (const feature of [true, false]) {
       const headers = { authorization: user, cookie: `session=${user}` };
       const response = await handle(`${mount}/mf-manifest.json`, { headers });
       expect(response?.status).toBe(200);
-      expect(await response?.json()).toMatchObject({ name: user });
+      const payload = await response?.json();
+      expect(payload).toMatchObject({ name: user });
       expect(response?.headers.getSetCookie()).toEqual([
         `rotated=${user}; Path=/; HttpOnly; SameSite=Lax`,
         `scoped=${user}; Path=${mount}; HttpOnly; Secure; SameSite=None; Priority=High`,
       ]);
-      const api = await handle(`${mount}/api`, { headers });
+      const api = await handle(
+        new URL("api", payload.metaData.publicPath).pathname,
+        { headers },
+      );
       expect(await api?.text()).toBe(user);
       expect(api?.headers.getSetCookie()).toHaveLength(2);
     }
@@ -84,7 +88,7 @@ for (const feature of [true, false]) {
       calls.filter((call) =>
         call.startsWith("/feature-42/demo-a/mf-manifest.json"),
       ),
-    ).toHaveLength(feature ? 3 : 1);
+    ).toHaveLength(3);
   });
 }
 
@@ -152,7 +156,9 @@ test("an initial auth redirect can log in through another replica before a sourc
   const mount = "/feature-42/demo-shell/__chef/feature-proxy/L2RlbW8tYQ";
   const redirect = await handle(`${mount}/mf-manifest.json`);
   expect(redirect?.status).toBe(302);
-  expect(redirect?.headers.get("location")).toBe(`${origin}${mount}/login`);
+  expect(redirect?.headers.get("location")).toBe(
+    `${origin}${mount}/__chef_source/default/login`,
+  );
   const cookies = redirect?.headers
     .getSetCookie()
     .map((cookie) => cookie.split(";", 1)[0])
@@ -161,11 +167,14 @@ test("an initial auth redirect can log in through another replica before a sourc
     origin,
     () => new Response(null, { status: 404 }),
   );
-  const login = await secondReplica(`${mount}/login`, {
-    method: "POST",
-    body: "credentials",
-    headers: { cookie: cookies ?? "" },
-  });
+  const login = await secondReplica(
+    new URL(redirect?.headers.get("location") ?? "").pathname,
+    {
+      method: "POST",
+      body: "credentials",
+      headers: { cookie: cookies ?? "" },
+    },
+  );
   expect(await login?.text()).toBe("logged in");
   expect(login?.headers.getSetCookie()).toEqual([
     `session=one; Path=${mount}; HttpOnly`,
@@ -199,12 +208,13 @@ test("entry gateway probes public feature then default and pins every child inde
     const mount = `/feature-42/demo-shell/__chef/feature-proxy/${Buffer.from(`/demo-${name}`).toString("base64url")}`;
     const response = await handle(`${mount}/mf-manifest.json?q=1`);
     expect(response?.status).toBe(200);
-    expect(await response?.json()).toMatchObject({
+    const payload = await response?.json();
+    expect(payload).toMatchObject({
       name: `${name === "b" ? "" : "/feature-42"}/demo-${name}/mf-manifest.json`,
     });
     expect(
       await (
-        await handle(`${mount}/api`, {
+        await handle(new URL("api", payload.metaData.publicPath).pathname, {
           method: "POST",
           body: name,
           headers: { cookie: "private=1" },
@@ -642,4 +652,82 @@ test("manifest size and source registry remain bounded without caching response 
   const pinned = await handle("/app-0/mf-manifest.json");
   expect(pinned?.status).toBe(200);
   await pinned?.body?.cancel();
+});
+
+test("new gateway manifests reselect feature while previous resource URLs keep their source across replicas", async () => {
+  let featureAvailable = false;
+  const calls: string[] = [];
+  const origin = upstream((request) => {
+    const path = new URL(request.url).pathname;
+    calls.push(path);
+    const feature = path.startsWith("/feature-42/");
+    if (feature && !featureAvailable) {
+      return new Response(null, { status: 404 });
+    }
+    return path.endsWith("/mf-manifest.json")
+      ? Response.json(manifest(feature ? "feature" : "default"))
+      : new Response(feature ? "feature" : "default");
+  });
+  const handle = proxy(origin, () => new Response(null, { status: 404 }));
+  const replica = proxy(origin, () => new Response(null, { status: 404 }));
+  const mount = "/feature-42/demo-shell/__chef/feature-proxy/L2RlbW8tYQ";
+  const load = async () => {
+    const response = await handle(`${mount}/mf-manifest.json`);
+    expect(response?.status).toBe(200);
+    return response?.json();
+  };
+  const initial = await load();
+  expect(initial.name).toBe("default");
+  expect(initial.metaData.publicPath).toBe(
+    `${origin}${mount}/__chef_source/default/`,
+  );
+  featureAvailable = true;
+  const fresh = await load();
+  expect(fresh.name).toBe("feature");
+  expect(fresh.metaData.publicPath).toBe(
+    `${origin}${mount}/__chef_source/feature/`,
+  );
+  for (const resource of ["static/js/async/lazy.js", "api"]) {
+    expect(
+      await (
+        await replica(new URL(resource, initial.metaData.publicPath).pathname)
+      )?.text(),
+    ).toBe("default");
+    expect(
+      await (
+        await replica(new URL(resource, fresh.metaData.publicPath).pathname)
+      )?.text(),
+    ).toBe("feature");
+  }
+  featureAvailable = false;
+  expect((await load()).name).toBe("default");
+  const before = calls.length;
+  expect(
+    (await handle(`${mount}/__chef_source/feature/static/js/async/missing.js`))
+      ?.status,
+  ).toBe(404);
+  expect(calls.slice(before)).toEqual([
+    "/feature-42/demo-a/static/js/async/missing.js",
+  ]);
+});
+
+test("gateway source selectors reject malformed values before any upstream request", async () => {
+  let calls = 0;
+  const origin = upstream(() => {
+    calls++;
+    return Response.json(manifest("unexpected"));
+  });
+  const handle = proxy(origin, () => new Response(null, { status: 404 }));
+  for (const path of [
+    "__chef_source",
+    "__chef_source/feature",
+    "__chef_source/unknown/api",
+    "__chef_source/https:/evil.example/api",
+    "__chef_source/%66eature/api",
+  ]) {
+    expect(
+      (await handle(`/__chef/feature-proxy/L2RlbW8tYQ/${path}`))?.status,
+    ).toBe(400);
+  }
+  expect(calls).toBe(0);
 });

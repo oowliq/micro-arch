@@ -15,7 +15,12 @@ import {
 import { requestOrigin, withoutDeployment } from "./address";
 import { upstreamHeaders, downstreamResponse } from "./headers";
 import { createAuthRoutes, authRouteCookie } from "./auth-routes";
-import { readGatewayPath, manifestFilename, gatewayHopHeader } from "./paths";
+import {
+  readGatewayPath,
+  manifestFilename,
+  gatewayHopHeader,
+  sourceMount,
+} from "./paths";
 
 const hopHeader = "x-chef-feature-proxy";
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject encoded path separators and control characters.
@@ -48,7 +53,36 @@ export function createFeatureProxy(
   const appPrefix = normalizeDeploymentPrefix(applicationPrefix);
   const authRoutes = createAuthRoutes(deployment, appPrefix);
   let pendingManifests = 0;
-  const selections = new Map<string, Promise<Source | undefined>>();
+  const legacySources = new Map<string, Promise<Source | undefined>>();
+
+  function createSource(mount: string, target?: string): Source {
+    return {
+      target,
+      forward: target
+        ? createBackendTransport(
+            [{ from: mount, to: target }],
+            logger,
+            sockets.upgrade,
+            true,
+          )
+        : undefined,
+    };
+  }
+
+  function publicResourceMount(
+    context: Pick<ManifestRequest, "origin" | "publicMount" | "gateway">,
+    target?: string,
+  ) {
+    const { gateway, origin, publicMount } = context;
+    if (!gateway || !target) {
+      return publicMount;
+    }
+    const source =
+      target === `${origin}${deployment}${gateway.logicalMount}`
+        ? "feature"
+        : "default";
+    return sourceMount(publicMount, source);
+  }
 
   async function manifestResponse(
     context: ManifestRequest,
@@ -70,12 +104,17 @@ export function createFeatureProxy(
       throw new ManifestError(502);
     }
     let validated = response;
+    const assetsMount = publicResourceMount(context, target);
     if (response.status === 200) {
-      const manifest = await parseManifest(response, signal);
+      const manifest = await parseManifest(
+        response,
+        signal,
+        context.gateway ? `${context.origin}${assetsMount}/` : undefined,
+      );
       validated = new Response(manifest.body, { headers: manifest.headers });
     }
     const outgoing = target
-      ? downstreamResponse(validated, target, publicMount)
+      ? downstreamResponse(validated, target, assetsMount, publicMount)
       : new Response(validated.body, {
           status: validated.status,
           statusText: validated.statusText,
@@ -90,10 +129,10 @@ export function createFeatureProxy(
   ): Promise<{ source: Source; response: Response }> {
     const { origin, mount, signal, gateway } = context;
     let target = gateway
-      ? `${origin}${deployment}${gateway.logicalMount}`
+      ? `${origin}${gateway.source === "default" ? "" : deployment}${gateway.logicalMount}`
       : undefined;
     let response = await manifestResponse(context, target);
-    if (response.status === 404) {
+    if (response.status === 404 && !gateway?.source) {
       const cookies = response.headers.getSetCookie();
       await response.body?.cancel();
       target = `${origin}${gateway?.logicalMount ?? withoutDeployment(mount, deployment)}`;
@@ -106,26 +145,18 @@ export function createFeatureProxy(
       }
     }
     signal.throwIfAborted();
-    const source: Source = { target };
-    if (target) {
-      source.forward = createBackendTransport(
-        [{ from: mount, to: target }],
-        logger,
-        sockets.upgrade,
-        true,
-      );
-    }
+    const source = createSource(mount, target);
     return { source, response };
   }
 
-  async function resolveManifest(
+  async function resolveLegacyManifest(
     context: ManifestRequest,
   ): Promise<{ source: Source; response: Response }> {
     const { signal, origin, mount } = context;
     const key = `${origin}${mount}`;
     while (true) {
       signal.throwIfAborted();
-      const selection = selections.get(key);
+      const selection = legacySources.get(key);
       if (selection) {
         const source = await selection;
         signal.throwIfAborted();
@@ -138,7 +169,7 @@ export function createFeatureProxy(
         // Another caller's unauthenticated/failed probe must not decide this request.
         continue;
       }
-      if (selections.size >= 1024) {
+      if (legacySources.size >= 1024) {
         throw new ManifestError(503);
       }
       const pending = selectSource(context);
@@ -147,10 +178,10 @@ export function createFeatureProxy(
           result.response.status === 200 ? result.source : undefined,
         () => undefined,
       );
-      selections.set(key, selected);
+      legacySources.set(key, selected);
       void selected.then((source) => {
-        if (!source && selections.get(key) === selected) {
-          selections.delete(key);
+        if (!source && legacySources.get(key) === selected) {
+          legacySources.delete(key);
         }
       });
       return pending;
@@ -163,7 +194,10 @@ export function createFeatureProxy(
     }
     pendingManifests++;
     try {
-      return await resolveManifest(context);
+      // Gateway manifests choose afresh; immutable source URLs keep older pages on their upstream.
+      return await (context.gateway
+        ? selectSource(context)
+        : resolveLegacyManifest(context));
     } finally {
       pendingManifests--;
     }
@@ -200,7 +234,7 @@ export function createFeatureProxy(
         !gateway &&
         (pathname.split("/").includes("__chef") ||
           (!isManifest &&
-            selections.size === 0 &&
+            legacySources.size === 0 &&
             !new Bun.CookieMap(request.headers.get("cookie") ?? "").get(
               authRouteCookie,
             )))
@@ -217,13 +251,13 @@ export function createFeatureProxy(
       }
       const authRoute = authRoutes.resolve(request, origin);
       let mount =
-        gateway?.mount ??
+        gateway?.resourceMount ??
         (isManifest
           ? pathname.slice(0, -manifestFilename.length)
           : (authRoute?.mount ?? ""));
       if (!isManifest && !gateway && !authRoute) {
         mount = pathname;
-        while (mount && !selections.has(`${origin}${mount}`)) {
+        while (mount && !legacySources.has(`${origin}${mount}`)) {
           mount = mount.slice(0, mount.lastIndexOf("/"));
         }
         if (!mount) {
@@ -255,25 +289,24 @@ export function createFeatureProxy(
       }
       server?.timeout(request, 0);
       const key = `${origin}${mount}`;
-      const publicMount = mount.startsWith(`${deployment}/`)
-        ? mount
-        : `${deployment}${gateway ? appPrefix : ""}${mount}`;
+      const logicalMount = gateway?.mount ?? mount;
+      const publicMount = logicalMount.startsWith(`${deployment}/`)
+        ? logicalMount
+        : `${deployment}${gateway ? appPrefix : ""}${logicalMount}`;
       const headers = upstreamHeaders(
         request,
         gateway ? gatewayHopHeader : hopHeader,
       );
       try {
-        let source = isManifest ? undefined : await selections.get(key);
-        if (!isManifest && authRoute) {
-          source = {
-            target: authRoute.target,
-            forward: createBackendTransport(
-              [{ from: mount, to: authRoute.target }],
-              logger,
-              sockets.upgrade,
-              true,
-            ),
-          };
+        let source =
+          isManifest || gateway ? undefined : await legacySources.get(key);
+        if (!isManifest && gateway?.source) {
+          source = createSource(
+            mount,
+            `${origin}${gateway.source === "feature" ? deployment : ""}${gateway.logicalMount}`,
+          );
+        } else if (!isManifest && authRoute) {
+          source = createSource(mount, authRoute.target);
         }
         let probeCookies: string[] = [];
         if (isManifest || (gateway && !source)) {
@@ -300,7 +333,7 @@ export function createFeatureProxy(
           if (isAuthResponse && result.source.target) {
             const routeCookie = authRoutes.remember({
               origin,
-              mount,
+              mount: logicalMount,
               publicMount,
               target: result.source.target,
             });
@@ -344,6 +377,7 @@ export function createFeatureProxy(
         const outgoing = downstreamResponse(
           response,
           source.target,
+          publicResourceMount({ origin, gateway, publicMount }, source.target),
           publicMount,
         );
         if (probeCookies.length) {
@@ -378,7 +412,7 @@ export function createFeatureProxy(
     close() {
       shutdown.abort();
       sockets.close();
-      selections.clear();
+      legacySources.clear();
     },
   };
 }

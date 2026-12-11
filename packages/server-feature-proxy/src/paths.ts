@@ -3,6 +3,12 @@ import { normalizeDeploymentPrefix } from "@micro-chef/runtime/internal";
 export const featureProxyPath = "/__chef/feature-proxy/";
 export const manifestFilename = "/mf-manifest.json";
 export const gatewayHopHeader = "x-chef-feature-gateway";
+export type GatewaySource = "feature" | "default";
+const sourcePath = "/__chef_source/";
+
+export function sourceMount(mount: string, source: GatewaySource): string {
+  return `${mount}${sourcePath}${source}`;
+}
 
 /** Keep encoded slashes out of ingress paths; mounts contain only validated ASCII. */
 export function encodeMount(mount: string): string {
@@ -30,9 +36,25 @@ export function readGatewayPath(pathname: string) {
   ) {
     throw new Error("Некорректный путь микрофронта");
   }
+  const mount = pathname.slice(0, mountEnd);
+  let resource = pathname.slice(mountEnd);
+  let resourceMount = mount;
+  let source: GatewaySource | undefined;
+  if (resource === "/__chef_source" || resource.startsWith(sourcePath)) {
+    const end = resource.indexOf("/", sourcePath.length);
+    const selected = resource.slice(sourcePath.length, end);
+    if (end === -1 || (selected !== "feature" && selected !== "default")) {
+      throw new Error("Некорректный источник микрофронта");
+    }
+    source = selected;
+    resourceMount = sourceMount(mount, source);
+    resource = resource.slice(end);
+  }
   return {
     logicalMount,
-    mount: pathname.slice(0, mountEnd),
-    resource: pathname.slice(mountEnd),
+    mount,
+    resourceMount,
+    resource,
+    source,
   };
 }

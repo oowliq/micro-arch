@@ -277,3 +277,10 @@ same-origin upstream, HTTP Set-Cookie сохраняются с сопостав
 Общий реестр хранит только источник; manifest запрашивается заново для каждого
 пользователя. [Контракт авторизации](superpowers/specs/2026-12-10-feature-proxy-auth-design.md).
 [Контракт и ограничения](FEATURE-PROXY.md).
+
+### Повторный выбор feature — 2026-12-11
+
+Gateway manifest повторяет feature-first при каждой новой загрузке. Для auto
+publicPath ресурсы привязаны к source-bound URL, а не к общему выбору процесса.
+Старые страницы сохраняют свой upstream, новые видят появившийся feature без
+restart. Legacy server-only не меняется. [Контракт](superpowers/specs/2026-12-11-feature-proxy-reselection-design.md).
