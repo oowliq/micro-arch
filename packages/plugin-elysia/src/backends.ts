@@ -3,6 +3,10 @@ import type { BackendProxy } from "./types";
 import type { ResponseHeaderPolicy } from "./response-headers";
 import type { BackendUpgrade, BackendProxyServer } from "./backend-websocket";
 import {
+  awaitBackendTarget,
+  type BackendTargetResolver,
+} from "./backend-target";
+import {
   normalizeBackends,
   forwardingHeaders,
   requestLogFields,
@@ -19,6 +23,7 @@ export function createBackendHandler(
   upgrade?: BackendUpgrade,
   forwardCredentials = true,
   responseHeaders?: ResponseHeaderPolicy,
+  resolveTarget?: BackendTargetResolver,
 ) {
   return createBackendTransport(
     normalizeBackends(backends),
@@ -26,6 +31,7 @@ export function createBackendHandler(
     upgrade,
     forwardCredentials,
     responseHeaders,
+    resolveTarget,
   );
 }
 
@@ -36,6 +42,7 @@ export function createBackendTransport(
   upgrade?: BackendUpgrade,
   forwardCredentials = true,
   responseHeaders?: ResponseHeaderPolicy,
+  resolveTarget?: BackendTargetResolver,
 ) {
   const mappings = [...backends].sort(
     (left, right) => right.from.length - left.from.length,
@@ -65,7 +72,7 @@ export function createBackendTransport(
       backend.from === "/"
         ? url.pathname
         : url.pathname.slice(backend.from.length);
-    const target = `${backend.to}${suffix}${url.search}`;
+    let target = `${backend.to}${suffix}${url.search}`;
 
     const headers = forwardingHeaders(requestHeaders ?? request.headers);
     headers.delete("host");
@@ -76,21 +83,32 @@ export function createBackendTransport(
       headers.delete("proxy-authorization");
     }
 
-    if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
-      if (!upgrade || !server || request.method !== "GET") {
-        return new Response("Некорректный WebSocket-запрос", { status: 400 });
-      }
-
-      return (await upgrade(request, target, server, headers)) ?? null;
+    const websocket =
+      request.headers.get("upgrade")?.toLowerCase() === "websocket";
+    if (websocket && (!upgrade || !server || request.method !== "GET")) {
+      return new Response("Некорректный WebSocket-запрос", { status: 400 });
     }
 
-    // The deadline covers upstream headers, never the lifetime of a response stream.
+    // The deadline covers resolution and HTTP headers, never a response stream's lifetime.
     const timeout = new AbortController();
     const deadline = setTimeout(() => timeout.abort(), 30_000);
     deadline.unref();
     server?.timeout(request, 0);
 
     try {
+      const signal = AbortSignal.any([request.signal, timeout.signal]);
+      signal.throwIfAborted();
+      if (resolveTarget) {
+        target = await awaitBackendTarget(
+          resolveTarget(target, signal),
+          signal,
+        );
+      }
+      if (websocket && upgrade && server) {
+        return (
+          (await upgrade(request, target, server, headers, signal)) ?? null
+        );
+      }
       const response = await fetch(target, {
         method: request.method,
         headers,
@@ -98,7 +116,7 @@ export function createBackendTransport(
           request.method === "GET" || request.method === "HEAD"
             ? undefined
             : request.body,
-        signal: AbortSignal.any([request.signal, timeout.signal]),
+        signal,
         redirect: "manual",
         decompress: false,
       });

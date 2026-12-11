@@ -5,6 +5,8 @@ import type { BackendProxyServer } from "./backend-websocket";
 export { createBackendTransport } from "./backends";
 export { createBackendWebSocketProxy } from "./backend-websocket";
 export type { BackendProxyServer } from "./backend-websocket";
+export { installBackendTargetResolver } from "./backend-target";
+export type { BackendTargetResolver } from "./backend-target";
 
 export type ServerRequestHandler = (
   request: Request,

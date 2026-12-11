@@ -105,11 +105,14 @@ export default defineServer({
 Отдельный пакет `@micro-chef/server-feature-proxy` предоставляет готовый
 модуль для feature → обычный стенд по 404 manifest и `/runtime` для направления
 вложенных MFE через прокси точки входа без catch-all ingress.
-[Подключение обеих частей через пресет](FEATURE-PROXY.md).
+При `target: kubernetes` этот же модуль выбирает feature Service для backend
+по DNS перед отправкой запроса.
+[Подключение через пресет](FEATURE-PROXY.md).
 
 ## Lifecycle серверного модуля
 
-`setup` и `routes` получают Elysia и контекст `{ command, mode, logger, options }`.
+`setup` и `routes` получают Elysia и контекст `{ command, target, mode, logger, options }`.
+`target` приходит из build metadata в production и из команды в dev.
 Допускается async-функция, возврат расширенного приложения либо изменение
 переданного экземпляра без возврата. `listen`/`stop` выполняет Chef.
 

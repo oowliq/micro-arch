@@ -370,6 +370,7 @@ async function initializeBackend(
         },
         context: {
           command: "dev",
+          target: context.target,
           mode: context.mode,
           logger: context.logger,
           logLevel:

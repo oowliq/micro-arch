@@ -1,3 +1,4 @@
+import { getBackendTargetResolver } from "./backend-target";
 import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
 import {
   readAppPrefix,
@@ -49,19 +50,21 @@ export async function startDevelopment(
     application,
     basePath,
   );
-  const proxy = createBackendHandler(
-    backends,
-    context.logger,
-    websockets.upgrade,
-    true,
-    responseHeaders,
-  );
+
   const app = await createApplication(
     configuration,
     context,
     csp,
     basePath,
     responseHeaders,
+  );
+  const proxy = createBackendHandler(
+    backends,
+    context.logger,
+    websockets.upgrade,
+    true,
+    responseHeaders,
+    getBackendTargetResolver(app),
   );
   const lifecycle = createServerLifecycle(
     app,

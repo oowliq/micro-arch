@@ -37,6 +37,45 @@ export default definePreset({
 исключений нет. Корень пакета экспортирует ServerModule, `/runtime` — фабрику
 MF-плагина. Это разные контракты, оба подключаются явно.
 
+## Backend Service в Kubernetes
+
+Тот же серверный модуль автоматически выбирает feature backend для
+`backends[]`, когда приложение собрано с `--target kubernetes` и при запуске
+задан непустой `CHEF_DEPLOYMENT_PREFIX`, отличный от `/`. В dev используется
+его `--target`. Новые options, runtime-плагин для API и изменения трансформера
+не нужны: `backends[].to` сохраняет обычный адрес сервиса.
+
+При `CHEF_DEPLOYMENT_PREFIX=/feature-42` адрес
+`http://demo-api.products:8080/v1` проверяется как
+`demo-api-feature-42.products.svc.cluster.local`. Есть DNS A или AAAA — запрос
+отправляется на `http://demo-api-feature-42.products:8080/v1`; если обе записи
+отсутствуют — на исходный адрес. Суффикс добавляется только к имени Service;
+namespace, порт, путь и query сохраняются. Явно заданный адрес с этим суффиксом
+используется без повторного добавления или fallback.
+
+Namespace и cluster domain определяются из DNS search Pod (`/etc/resolv.conf`).
+Поддерживаются `service`, `service.<текущий namespace>`, `service.namespace.svc`
+и полный `service.namespace.svc.<cluster domain>`. Для другого namespace
+используйте форму `.svc`. Внешние FQDN, IP и localhost не изменяются.
+Без DNS-контекста Pod короткие имена не переназначаются; полные `.svc` имена
+распознаются. Deployment должен быть одним допустимым DNS label. Если итоговое
+имя Service превышает 63 символа, используется обычный backend.
+
+Проверка происходит до отправки тела HTTP или WebSocket handshake. Статусы
+API 404/5xx и ошибки соединения **не вызывают повтор запроса** на обычный backend.
+DNS timeout/SERVFAIL также не означают отсутствие Service и возвращают ошибку
+прокси. DNS подтверждает существование Service, но не readiness его endpoints.
+Запрос, Cookie/Authorization и HTTP Set-Cookie проходят штатным backend
+транспортом; дополнительного переписывания cookie Path или Location нет.
+
+Chef объединяет только одновременные DNS-проверки одного имени и не сохраняет
+завершённый выбор. Новый Service подхватывается последующими запросами без
+перезапуска, с учётом кеширования DNS инфраструктурой/runtime. Проверка DNS
+ограничена timeout 2 секунды, при остановке сервера запросы DNS отменяются.
+Локальные server routes имеют приоритет. Механизм действует на `backends[]`
+того Chef-сервера, где подключён модуль; gateway к дочернему MFE сам по себе
+не изменяет backend-конфигурацию дочернего сервера.
+
 ## Вложенные МФЕ без изменения ingress
 
 Runtime-плагин направляет same-origin `mf-manifest.json` на служебный путь

@@ -1,11 +1,16 @@
 import { ChefError } from "@micro-chef/core";
 import { normalizeDeploymentPrefix } from "@micro-chef/runtime/internal";
-import { installRequestProxy } from "@micro-chef/plugin-elysia/proxy";
+import {
+  installBackendTargetResolver,
+  installRequestProxy,
+} from "@micro-chef/plugin-elysia/proxy";
 import type { ServerModule } from "@micro-chef/plugin-elysia/server";
 import { createFeatureProxy } from "./proxy";
+import { createFeatureBackends } from "./backends";
+import { readKubernetesDns } from "./kubernetes";
 
 const featureProxyModule: ServerModule = {
-  setup(app, context) {
+  async setup(app, context) {
     let deployment: string;
     try {
       deployment = normalizeDeploymentPrefix(
@@ -16,6 +21,14 @@ const featureProxyModule: ServerModule = {
     }
     if (!deployment) {
       return;
+    }
+    if (context.target === "kubernetes") {
+      const backends = createFeatureBackends(
+        deployment,
+        await readKubernetesDns(),
+      );
+      installBackendTargetResolver(app, backends.resolve);
+      app.onStop(() => backends.close());
     }
     const proxy = createFeatureProxy(
       deployment,

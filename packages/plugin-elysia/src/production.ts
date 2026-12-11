@@ -1,3 +1,4 @@
+import { getBackendTargetResolver } from "./backend-target";
 import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
 import { readAppPrefix, readDeploymentPrefix } from "./deployment";
 import {
@@ -95,13 +96,7 @@ async function startProductionServer(
     logger,
     websockets.upgrade,
   );
-  const proxy = createBackendHandler(
-    metadata.backends,
-    logger,
-    websockets.upgrade,
-    true,
-    responseHeaders,
-  );
+
   const resources = createResourceProxyHandler(
     metadata.resourceProxies,
     logger,
@@ -110,6 +105,7 @@ async function startProductionServer(
     configuration,
     {
       command,
+      target: metadata.target,
       mode: metadata.mode,
       logger,
       logLevel: metadata.logLevel,
@@ -118,6 +114,14 @@ async function startProductionServer(
     metadata.csp,
     metadata.base,
     responseHeaders,
+  );
+  const proxy = createBackendHandler(
+    metadata.backends,
+    logger,
+    websockets.upgrade,
+    true,
+    responseHeaders,
+    getBackendTargetResolver(app),
   );
   const lifecycle = createServerLifecycle(
     app,

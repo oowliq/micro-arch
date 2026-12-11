@@ -56,6 +56,7 @@ export type ServerLogLevel = "silent" | "error" | "warn" | "info" | "verbose";
 
 export interface ServerContext {
   readonly command: "dev" | "preview" | "start";
+  readonly target?: string;
   readonly mode: string;
   readonly logger: Logger;
   readonly logLevel?: ServerLogLevel;

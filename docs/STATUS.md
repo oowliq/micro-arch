@@ -1,5 +1,30 @@
 # Состояние Micro Chef
 
+## Feature backend по Kubernetes DNS — 2026-12-11
+
+- Корневой модуль `@micro-chef/server-feature-proxy` автоматически включает
+  выбор backend при `target: kubernetes` и непустом deployment prefix.
+  Пресет и трансформер не требуют новых настроек; обычные `backends[].to`
+  остаются в build metadata. `ServerContext.target` передаётся в dev/production.
+- Суффикс добавляется к Service name перед namespace. DNS-контекст берётся из
+  search Pod; поддерживаются короткие имена текущего namespace и формы `.svc`.
+  Внешние FQDN/IP, абсолютные короткие DNS-имена и уже feature-адреса сохраняются.
+- До отправки HTTP/WS выполняется A/AAAA-проверка. Только отсутствие записей
+  выбирает обычный backend; DNS/HTTP/сетевые ошибки не повторяют API-запрос.
+  Одновременные пробы объединяются, завершённый выбор не кешируется Chef;
+  изменения видны без restart с учётом DNS TTL инфраструктуры/runtime.
+- Сохранены streaming, Cookie/Authorization/HTTP Set-Cookie и приоритет local
+  routes. DNS и WS handshake учитывают deadline; disconnect/stop освобождают
+  ожидания. Механизм действует на backends того сервера, где подключён модуль.
+- Проверены настоящий локальный DNS (NXDOMAIN → A, SERVFAIL, cancel), IPv6,
+  потоковый POST без replay, WS credentials/deadline, preset в dev/production.
+  Выполнены code-simplifier, craftsmanship, независимое ревью; оба замечания
+  ревью закрыты через RED→GREEN (абсолютные DNS-имена и общий WS deadline).
+- Финальный `pnpm check`: **34/34 задачи** (20 из кеша), **404 unit**,
+  **143 integration**, **53 Chromium**, девять tarballs и сайт.
+  macOS arm64, Bun 1.4.5. Реальный Kubernetes и Windows/Linux CI не проверены;
+  изменения не опубликованы. [Контракт и ограничения](FEATURE-PROXY.md).
+
 ## Повторный выбор feature без restart — 2026-12-11
 
 - Gateway заново проверяет feature при каждом GET/HEAD обычного manifest;

@@ -22,6 +22,7 @@ export type BackendUpgrade = (
   target: string,
   server: BackendProxyServer,
   headers?: Headers,
+  handshakeSignal?: AbortSignal,
 ) => Promise<Response | undefined>;
 
 const bufferLimit = 1024 * 1024;
@@ -43,9 +44,17 @@ export function createBackendWebSocketProxy(logger: Logger) {
     target,
     server,
     requestHeaders,
+    handshakeSignal = request.signal,
   ) => {
+    const signal = AbortSignal.any([request.signal, handshakeSignal]);
     if (closed || request.signal.aborted) {
       return new Response("Backend недоступен", { status: 502 });
+    }
+
+    if (signal.aborted) {
+      return new Response("Превышено время подключения к WebSocket backend", {
+        status: 504,
+      });
     }
 
     let upstream: Bun.WebSocket;
@@ -95,15 +104,16 @@ export function createBackendWebSocketProxy(logger: Logger) {
       let upgraded = false;
       const finishHandshake = (response?: Response) => {
         clearTimeout(timeout);
-        request.signal.removeEventListener("abort", cancel);
+        signal.removeEventListener("abort", abortHandshake);
         resolve(response);
       };
-      const cancel = () => {
-        finishHandshake(new Response("Backend недоступен", { status: 502 }));
+      const cancel = (status = 502) => {
+        finishHandshake(new Response("Backend недоступен", { status }));
         upstream.terminate();
         downstream?.terminate();
         connections.delete(cancel);
       };
+      const abortHandshake = () => cancel(request.signal.aborted ? 499 : 504);
       const fail = (status: number) => {
         logger.error(
           status === 504
@@ -119,7 +129,7 @@ export function createBackendWebSocketProxy(logger: Logger) {
       const timeout = setTimeout(() => fail(504), 30_000);
 
       connections.add(cancel);
-      request.signal.addEventListener("abort", cancel, { once: true });
+      signal.addEventListener("abort", abortHandshake, { once: true });
 
       const send = (socket: BackendSocket, message: string | ArrayBuffer) => {
         socket.send(message);
@@ -129,6 +139,10 @@ export function createBackendWebSocketProxy(logger: Logger) {
       };
 
       upstream.onopen = () => {
+        if (signal.aborted) {
+          abortHandshake();
+          return;
+        }
         const headers = new Headers();
 
         if (upstream.protocol) {
@@ -194,6 +208,9 @@ export function createBackendWebSocketProxy(logger: Logger) {
         connections.delete(cancel);
       };
       upstream.onerror = () => fail(502);
+      if (signal.aborted) {
+        abortHandshake();
+      }
     });
   };
 

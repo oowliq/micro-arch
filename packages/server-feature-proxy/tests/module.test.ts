@@ -240,3 +240,43 @@ test("native manifest routes preserve Bun params and the original HEAD method", 
   expect(head.status).toBe(204);
   expect(head.headers.get("x-app")).toBe("head-only");
 });
+
+test("backend resolver is installed only for a Kubernetes target with deployment prefix", async () => {
+  const { installBackendTargetResolver } =
+    await import("@micro-chef/plugin-elysia/proxy");
+  const previous = process.env.CHEF_DEPLOYMENT_PREFIX;
+  try {
+    for (const [prefix, target, active] of [
+      ["/feature-42", "kubernetes", true],
+      ["/feature-42", "standalone", false],
+      ["/feature-42", undefined, false],
+      ["/", "kubernetes", false],
+      ["", "kubernetes", false],
+    ] as const) {
+      process.env.CHEF_DEPLOYMENT_PREFIX = prefix;
+      const app = await createApplication(featureProxy, {
+        command: "start",
+        mode: "production",
+        logger,
+        options: {},
+        target,
+      });
+      const install = () =>
+        installBackendTargetResolver(app, (target) => target);
+      if (active) {
+        expect(install).toThrow("уже зарегистрирован");
+      } else {
+        expect(install).not.toThrow();
+      }
+      for (const hook of app.event.stop ?? []) {
+        await hook.fn(app);
+      }
+    }
+  } finally {
+    if (previous === undefined) {
+      delete process.env.CHEF_DEPLOYMENT_PREFIX;
+    } else {
+      process.env.CHEF_DEPLOYMENT_PREFIX = previous;
+    }
+  }
+});

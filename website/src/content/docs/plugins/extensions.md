@@ -166,7 +166,7 @@ interface ServerHandle {
 
 `build` получает `root`, `configFile`, `outputDirectory` и `settings`. Settings содержит адрес, `base`, `mode`, CORS origins, заголовки, CSP, `backends`, JSON options, modules, remote/resource proxy metadata, immutable assets и описание runtime config. Поля `application`, `target`, `logLevel`, `silent` помогают сохранить серверный контекст запуска. Провайдер отвечает за формат артефакта, разрешение своих серверных модулей и production bootstrap.
 
-`startDev` получает `root`, `server`, серверный `context`, `bridge`, `websocketPath` и дополнительные `base`, `backends`, `resourceProxies`, `csp`. `ServerContext` содержит команду `dev`, режим, logger, logLevel и JSON options. Отдельный `DevelopmentBridge` не требует импорта Rsbuild:
+`startDev` получает `root`, `server`, серверный `context`, `bridge`, `websocketPath` и дополнительные `base`, `backends`, `resourceProxies`, `csp`. `ServerContext` содержит команду `dev`, target, режим, logger, logLevel и JSON options. Отдельный `DevelopmentBridge` не требует импорта Rsbuild:
 
 ```ts
 interface DevelopmentBridge {
