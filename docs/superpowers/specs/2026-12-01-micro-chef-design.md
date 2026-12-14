@@ -1,5 +1,12 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-14: opt-in `@micro-chef/plugin-tanstack-router`
+> подключает официальный Rspack plugin в build/dev при наличии
+> `@tanstack/react-router` в зависимостях приложения. Генерация дерева и
+> code splitting настраиваются фабрикой и tsr.config.json; пути принадлежат
+> root приложения. Core и стандартный пресет не меняются.
+> [Контракт](../../../website/src/content/docs/plugins/tanstack-router.md).
+
 > Исправление 2026-12-14: `appUrl` нового remote учитывает dev-прокси старого
 > локального host с `__MAIN_MFE_BASE_PATH`, без Chef meta/bootstrap. API другого
 > origin идёт на loopback origin страницы под legacy-префиксом и mount remote.

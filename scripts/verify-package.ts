@@ -48,6 +48,7 @@ try {
     "plugin-module-federation",
     "plugin-openapi",
     "plugin-tailwind",
+    "plugin-tanstack-router",
     "server-feature-proxy",
     "cli",
   ]) {
@@ -72,7 +73,12 @@ try {
       name: "package-smoke",
       private: true,
       type: "module",
-      dependencies: { ...dependencies, react: "19.3.1", "react-dom": "19.3.1" },
+      dependencies: {
+        ...dependencies,
+        react: "19.3.1",
+        "react-dom": "19.3.1",
+        "@tanstack/react-router": "1.171.0",
+      },
       devDependencies: { typescript: "7.0.2" },
     }),
   );
@@ -125,7 +131,15 @@ try {
     );
   }
 
-  await mkdir(join(consumer, "src"));
+  await mkdir(join(consumer, "src/routes"), { recursive: true });
+  await writeFile(
+    join(consumer, "src/routes/__root.ts"),
+    'import { createRootRoute } from "@tanstack/react-router"; export const Route = createRootRoute();',
+  );
+  await writeFile(
+    join(consumer, "src/routes/index.ts"),
+    'import { createFileRoute } from "@tanstack/react-router"; export const Route = createFileRoute("/")({ component: () => "packaged-router-page" });',
+  );
   await writeFile(
     join(consumer, "tailwind.config.cjs"),
     "module.exports = { content: ['./src/**/*.tsx'], theme: { extend: { spacing: { chef: '37px' } } } };",
@@ -140,7 +154,7 @@ try {
   );
   await writeFile(
     join(consumer, "src/index.tsx"),
-    'import "./tailwind.css"; import styles from "./app.module.scss"; import { appUrl, deploymentPath, getRuntimeConfig } from "@micro-chef/runtime"; document.documentElement.dataset.runtime = getRuntimeConfig().apiUrl; import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p className={styles.content}>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
+    'import { createRouter } from "@tanstack/react-router"; import { routeTree } from "./routeTree.gen"; document.documentElement.dataset.router = createRouter({ routeTree }).routeTree.id; import "./tailwind.css"; import styles from "./app.module.scss"; import { appUrl, deploymentPath, getRuntimeConfig } from "@micro-chef/runtime"; document.documentElement.dataset.runtime = getRuntimeConfig().apiUrl; import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p className={styles.content}>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -151,13 +165,14 @@ try {
     join(consumer, "chef.config.ts"),
     `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
 import { createTailwindPlugin } from '@micro-chef/plugin-tailwind';
+import { createTanStackRouterPlugin } from '@micro-chef/plugin-tanstack-router';
 const company = definePreset({extends:createDefaultPreset({federation:false}),configTransformers:[async config => ({
     ...config,backends:[{from:'/api',to:'http://127.0.0.1:8080'}]
   })]});
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
-  plugins:[createTailwindPlugin()],
+  plugins:[createTailwindPlugin(), createTanStackRouterPlugin()],
   server:{modules:["@micro-chef/server-feature-proxy"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
@@ -187,6 +202,10 @@ export default defineServer({ routes(app, context) {
     ).includes("content"),
     "Установленный CLI должен генерировать типы Sass Modules",
   );
+  assert(
+    await Bun.file(join(consumer, "src/routeTree.gen.ts")).exists(),
+    "Установленный TanStack Router-плагин должен генерировать дерево маршрутов",
+  );
   const cssDirectory = join(consumer, "dist/static/css");
   const styles = (
     await Promise.all(
@@ -203,7 +222,9 @@ export default defineServer({ routes(app, context) {
   const js = join(consumer, "dist/static/js");
   const output = (
     await Promise.all(
-      (await readdir(js)).map((n) => readFile(join(js, n), "utf8")),
+      (await readdir(js, { recursive: true }))
+        .filter((name) => name.endsWith(".js"))
+        .map((name) => readFile(join(js, name), "utf8")),
     )
   ).join("");
 
@@ -236,6 +257,9 @@ import {
   type ResolvedChefConfig,
 } from "@micro-chef/cli";
 
+import { createTanStackRouterPlugin, type TanStackRouterOptions } from "@micro-chef/plugin-tanstack-router";
+const routerOptions: TanStackRouterOptions = { autoCodeSplitting: false };
+const routerPlugin = createTanStackRouterPlugin(routerOptions);
 import featureProxy from "@micro-chef/server-feature-proxy";
 import featureProxyRuntime from "@micro-chef/server-feature-proxy/runtime";
 const featureRuntimeName: string = featureProxyRuntime().name;

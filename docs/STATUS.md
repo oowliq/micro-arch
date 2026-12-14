@@ -1,5 +1,23 @@
 # Состояние Micro Chef
 
+## TanStack Router — 2026-12-14
+
+- Добавлен отдельный `@micro-chef/plugin-tanstack-router` с фабрикой
+  `createTanStackRouterPlugin()`. Подключается явно в plugins приложения/пресета,
+  активируется в build/dev по прямой зависимости `@tanstack/react-router`.
+- Bundler plugin поставляется внутри пакета; генерация и code splitting ленивые.
+  Поддержаны tsr.config.json, приоритет опций фабрики и пути от root приложения.
+  Стандартный пресет, Core и ChefConfig не изменены.
+- Проверены build с `--root`, отдельные чанки компонентов, генерация новых
+  маршрутов в dev, отключение splitting, JavaScript-дерево и ленивый help.
+  Выполнены code-simplifier, финальный craftsmanship-проход и ревью diff.
+- `pnpm check`: **40/40 задач** (33 из кеша), **427 unit**, **150 integration**,
+  **54 Chromium**, установка одиннадцати tarballs и проверка сайта.
+  Tarball smoke собирает приложение с роутером и проверяет публичные типы
+  плагина. Локально macOS arm64, Bun 1.4.5; Windows/Linux CI не запускались.
+  Пакеты не опубликованы.
+  [Подключение](../website/src/content/docs/plugins/tanstack-router.md).
+
 ## Новый remote в старом локальном host — 2026-12-14
 
 - `appUrl` учитывает старый dev-прокси при loopback origin страницы и строковом

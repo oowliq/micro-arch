@@ -1,5 +1,12 @@
 # Переработка инфраструктуры Micro Chef
 
+Расширение 2026-12-14: отдельный `@micro-chef/plugin-tanstack-router`
+регистрирует contributor в `rsbuildConfigPoint`. В build/dev он подключает
+Rspack-адаптер TanStack при прямой зависимости `@tanstack/react-router` в
+package.json приложения. Setup синхронный; генератор загружается лениво.
+Core, ChefConfig и стандартный пресет не меняются.
+[Подключение](../website/src/content/docs/plugins/tanstack-router.md).
+
 Расширение 2026-12-14: отдельный `@micro-chef/plugin-tailwind` с Tailwind CSS 3
 и PostCSS регистрирует contributor в `rsbuildConfigPoint`. Он активен только
 для build/dev при наличии `tailwind.config.*` в root приложения. Setup
