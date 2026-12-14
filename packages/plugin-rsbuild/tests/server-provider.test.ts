@@ -40,6 +40,11 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
       rsbuild: {
         configure(config) {
           config.logLevel = "silent";
+          config.server = {
+            ...config.server,
+            cors: { origin: ["https://apps.test"] },
+            headers: { ...config.server?.headers, "X-Values": ["one", "two"] },
+          };
           config.output ??= {};
           config.output.distPath = { js: "server" };
         },
@@ -53,8 +58,15 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
         id: "custom:server",
         reservedOutputPaths: ["custom-server"],
 
+        async resolveBuildInputs(root) {
+          calls.push("resolve inputs");
+          return [join(root, "custom-server.ts")];
+        },
+
         async build(input) {
           calls.push("build");
+          expect(input.inputFiles).toEqual([join(root, "custom-server.ts")]);
+          expect(input.publicAssets).toContain("index.html");
           expect(
             await Bun.file(join(input.outputDirectory, "index.html")).exists(),
           ).toBe(true);
@@ -69,10 +81,15 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
           expect(input.settings.csp?.value).not.toContain("unsafe-inline");
           expect(input.configFile).toBe(join(root, "custom.config.ts"));
           expect(input.settings).toMatchObject({
+            application: "@test/provider",
+            backends: config.backends,
             base: "/app",
+            origins: ["https://apps.test"],
+            headers: { "X-Values": "one, two" },
             host: "127.0.0.1",
             port: 4321,
             mode: "production",
+            logLevel: "silent",
             silent: true,
           });
         },
@@ -81,6 +98,7 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
           calls.push("dev");
           expect(input.server).toEqual({ host: "127.0.0.1", port: 4322 });
           expect(input.context.command).toBe("dev");
+          expect(input.websocketPath).toBe("/app/rsbuild-hmr");
           expect(input.csp?.value).toContain(
             "style-src 'self' 'unsafe-inline'",
           );
@@ -151,6 +169,7 @@ test("Rsbuild delegates build, dev and preview to a replacement provider", async
     }
 
     expect(calls).toEqual([
+      "resolve inputs",
       "build",
       "dev",
       "close dev",

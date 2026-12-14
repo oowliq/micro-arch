@@ -1,4 +1,9 @@
 import { ChefError } from "@micro-chef/core";
+import {
+  federationContainerName,
+  isRemoteProxyManifest,
+  remoteServerPath,
+} from "@micro-chef/runtime/internal";
 import { z } from "zod";
 import type { ResourceProxy } from "./types";
 
@@ -37,10 +42,9 @@ export function createRemoteManifestRegistry(
   basePath = "",
 ) {
   const remotes = [...declared];
-  const localContainer = application.slice(1).replace(/[/-]/g, "_");
   const localNames = new Set([
     application,
-    /^\d/.test(localContainer) ? `_${localContainer}` : localContainer,
+    federationContainerName(application),
   ]);
   const base = basePath.replace(/\/$/, "");
   const explicitRemotes = [...declared].sort(
@@ -99,17 +103,9 @@ export function createRemoteManifestRegistry(
       const upstream = new URL(entry, parent.upstream);
       const publicPath = new URL(".", upstream).pathname.replace(/\/$/, "");
       // Another dev server owns these routes, but we must still observe their manifests.
-      if (
-        /\/__chef\/(?:apps\/[^/]+\/assets|remotes\/[^/]+)\/[^/]+\.json$/.test(
-          upstream.pathname,
-        )
-      ) {
+      if (isRemoteProxyManifest(upstream.pathname)) {
         const owner = new URL(".", parent.upstream);
-        // appResourceUrl resolves a nested dev entry through the owner's server mount.
-        owner.pathname = owner.pathname.replace(
-          /(\/__chef\/apps\/[^/]+\/)assets\/$/,
-          "$1server/",
-        );
+        owner.pathname = remoteServerPath(owner.pathname);
         manifestAdditions.push(new URL(entry.slice(1), owner));
         continue;
       }

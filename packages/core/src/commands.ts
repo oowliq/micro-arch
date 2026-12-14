@@ -40,6 +40,7 @@ export interface CommandDefinition<
   }>;
 }
 
+/** Default reservations for callers using Core without the CLI. */
 export const globalFlags = new Set([
   "root",
   "config",

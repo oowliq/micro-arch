@@ -1,24 +1,12 @@
 import { localizeHelp } from "./localization";
-import { Command, Option } from "commander";
+import { Command } from "commander";
 import type { CommandDefinition } from "@micro-chef/core";
+import { createGlobalParser, reservedGlobalFlags } from "./bootstrap";
 import { createCommandParser } from "./options";
-import { chefTargets } from "../configuration/types";
 
 function createHelpProgram(): Command {
-  return new Command("chef")
-    .helpOption("-h, --help", "Показать справку")
+  return createGlobalParser()
     .description("Micro Chef — инструменты для микрофронтендов")
-    .option("--root <каталог>", "Корневой каталог проекта")
-    .option("--config <файл>", "Файл конфигурации относительно root")
-    .option("--mode <имя>", "Режим окружения")
-    .addOption(
-      new Option("--target <имя>", "Назначение сборки")
-        .choices(chefTargets)
-        .default("standalone"),
-    )
-    .option("--debug", "Показать подробности ошибок")
-    .option("--project", "Загрузить плагины проекта для справки")
-    .option("-v, --version", "Показать версию")
     .addHelpText(
       "after",
       "\nКоманды плагинов: chef help --project (исполняет конфигурацию проекта).\nПосле изменения конфигурации перезапустите Chef.",
@@ -48,12 +36,14 @@ export function commandHelp(definition: CommandDefinition): string {
     .description(definition.description)
     .helpInformation();
 
-  return localizeHelp(
-    `${help}\nОбщие параметры: --root --config --mode --target --help --debug\n`,
-  );
+  return localizeHelp(`${help}\nОбщие параметры: ${commandFlags}\n`);
 }
 
 const program = createHelpProgram();
+const commandFlags = reservedGlobalFlags
+  .filter((name) => name !== "project" && name !== "version")
+  .map((name) => `--${name}`)
+  .join(" ");
 
 program.command("build").description("Собрать проект для production");
 program.command("dev").description("Запустить сервер разработки");

@@ -1,4 +1,5 @@
 import { ChefError } from "./errors";
+import { globalFlags } from "./commands";
 import { registerCommand, type RegisteredCommand } from "./command-registry";
 import type { ExtensionPoint, Contributor } from "./extensions";
 import type { Hook, HookName } from "./hooks";
@@ -6,8 +7,10 @@ import type { PluginAPI } from "./plugin-types";
 
 export function createRegistry(
   reservedCommandOwners: ReadonlyMap<string, string> = new Map(),
+  additionalReservedFlags: Iterable<string> = [],
 ) {
   let sealed = false;
+  const reservedFlags = new Set([...globalFlags, ...additionalReservedFlags]);
   const commands = new Map<string, RegisteredCommand>();
   const contributions = new Map<
     string,
@@ -39,7 +42,6 @@ export function createRegistry(
         throw new ChefError(
           cause instanceof ChefError ? `${message}: ${cause.message}` : message,
           cause instanceof ChefError ? cause.exitCode : 1,
-          { cause },
         );
       }
     }
@@ -56,7 +58,13 @@ export function createRegistry(
         commands: {
           register(definition) {
             ensureRegistrationOpen();
-            registerCommand(commands, owner, definition, reservedCommandOwners);
+            registerCommand(
+              commands,
+              owner,
+              definition,
+              reservedCommandOwners,
+              reservedFlags,
+            );
           },
         },
         extensions: {

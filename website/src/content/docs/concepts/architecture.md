@@ -18,7 +18,14 @@ Micro Chef объединяет конфигурацию приложения, �
 | `@micro-chef/plugin-elysia`            | Реализация провайдера на Elysia, серверные модули, dev-мост и production-артефакт                                                               |
 | `@micro-chef/plugin-module-federation` | Управляемая интеграция Module Federation, команда `types`, remote entry, получение типов и регистрация remote-прокси                            |
 | `@micro-chef/plugin-openapi`           | Генерация типов, Fetch-клиентов и дополнительных интеграций через Kubb                                                                          |
+| `@micro-chef/plugin-tailwind`          | Подключение Tailwind CSS 3 при наличии конфигурации в приложении                                                                                |
+| `@micro-chef/plugin-tanstack-router`   | Генерация маршрутов и разделение кода для приложений с TanStack Router                                                                          |
+| `@micro-chef/server-feature-proxy`     | Выбор источника микрофронтов на feature-стенде и выбор backend в Kubernetes                                                                     |
 | `@micro-chef/runtime`                  | Браузерные `appUrl`, `deploymentPath` и синхронный `getRuntimeConfig`                                                                           |
+
+Сборщик, браузер и сервер используют единые правила для имён контейнеров
+и внутренних путей микрофронтов. Они находятся в `@micro-chef/runtime/internal`.
+Приложения используют публичные функции из `@micro-chef/runtime`.
 
 Core не импортирует CLI-парсер, Rsbuild, Module Federation или Elysia. Например, Core проверяет конфликт имён команд, но конкретные резервы `build`, `dev`, `preview` и `create` получает от CLI. Аналогично Core знает, как последовательно применить extension point, но ничего не знает о HTTP или форме Rsbuild-конфига.
 
@@ -100,7 +107,7 @@ chef.config.ts + preset + окружение
 
 ## Где проходит серверная граница
 
-Rsbuild backend обращается к `ServerProvider` с тремя операциями: собрать серверный артефакт, запустить dev-сервер и запустить готовый артефакт для preview. Он не импортирует Elysia и не знает формат `chef.server.ts`.
+Серверный провайдер отвечает за серверную часть build, dev и preview. Перед очисткой output сборщик запрашивает у провайдера список входных файлов, чтобы защитить их от удаления. После компиляции он передаёт провайдеру список публичных файлов текущей сборки. Rsbuild backend не импортирует Elysia и не знает формат `chef.server.ts`.
 
 В dev сборщик предоставляет middleware и WebSocket-мост. Провайдер объединяет их с серверными маршрутами и backend-прокси на адресе приложения. В production провайдер сохраняет необходимые настройки и код серверных модулей в артефакте. При preview он читает этот артефакт, а не пересобирает клиент.
 

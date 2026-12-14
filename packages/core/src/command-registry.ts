@@ -1,9 +1,5 @@
 import { ChefError } from "./errors";
-import {
-  globalFlags,
-  type CommandDefinition,
-  type OptionDefinitions,
-} from "./commands";
+import type { CommandDefinition, OptionDefinitions } from "./commands";
 
 export interface RegisteredCommand {
   owner: string;
@@ -19,6 +15,7 @@ export function registerCommand<
   owner: string,
   command: CommandDefinition<Definitions, Configuration>,
   reservedCommandOwners: ReadonlyMap<string, string>,
+  reservedFlags: ReadonlySet<string>,
 ): void {
   const names = [command.name, ...(command.aliases ?? [])];
 
@@ -50,7 +47,7 @@ export function registerCommand<
   }
 
   for (const [name, option] of Object.entries(command.options)) {
-    if (globalFlags.has(name) || !/^[a-z][a-z0-9-]*$/.test(name)) {
+    if (reservedFlags.has(name) || !/^[a-z][a-z0-9-]*$/.test(name)) {
       throw new ChefError(
         `Зарезервированный или недопустимый параметр ${name} (${owner})`,
       );

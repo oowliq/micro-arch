@@ -3,6 +3,10 @@ import type { ResourceProxy } from "./types";
 import { requestLogFields } from "./request-logging";
 import { forwardingHeaders } from "./http-headers";
 
+const resourceTimeoutMs = 30_000;
+const maxManifestMiB = 2;
+const maxManifestBytes = maxManifestMiB * 1024 * 1024;
+
 export function createResourceProxyHandler(
   mappings: readonly ResourceProxy[] = [],
   logger: Logger,
@@ -47,7 +51,7 @@ export function createResourceProxyHandler(
       });
     }
 
-    const timeout = AbortSignal.timeout(30_000);
+    const timeout = AbortSignal.timeout(resourceTimeoutMs);
 
     try {
       const target = new URL(".", remote.upstream);
@@ -157,9 +161,11 @@ export async function readRemoteManifest(
         break;
       }
       length += chunk.value.byteLength;
-      if (length > 2 * 1024 * 1024) {
+      if (length > maxManifestBytes) {
         await reader.cancel();
-        throw new ChefError("Манифест микрофронта превышает 2 MiB");
+        throw new ChefError(
+          `Манифест микрофронта превышает ${maxManifestMiB} MiB`,
+        );
       }
       chunks.push(chunk.value);
     }

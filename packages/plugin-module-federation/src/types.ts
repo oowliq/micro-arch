@@ -1,12 +1,14 @@
 import { join } from "node:path";
 import { ChefError, type CommandContext } from "@micro-chef/core";
+import { federationContainerName } from "@micro-chef/runtime/internal";
 import type { BuildConfig } from "@micro-chef/plugin-rsbuild";
 import type { FederationOptions } from "./config";
 import {
-  federationContainerName,
   resolveFederationRemote,
   resolveFederationContainers,
 } from "./remotes";
+
+const remoteTypesTimeoutMs = 5_000;
 
 export function automaticTypesDisabled(): boolean {
   return ["1", "true"].includes(
@@ -47,7 +49,7 @@ export async function consumeRemoteTypes(
     moduleFederationConfig: containers,
     abortOnError: true,
     maxRetries: 1,
-    timeout: 5000,
+    timeout: remoteTypesTimeoutMs,
   };
   const manager = new DTSManager({ host });
 

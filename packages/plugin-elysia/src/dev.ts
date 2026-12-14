@@ -7,7 +7,11 @@ import {
 } from "./deployment";
 import { filterServerLogger, type ResourceProxy } from "@micro-chef/server";
 import { createServer } from "node:http";
-import type { DevelopmentBridge, CspHeader } from "@micro-chef/server";
+import type {
+  DevelopmentBridge,
+  CspHeader,
+  ServerDevelopmentInput,
+} from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
 import { createBackendHandler, forwardingHeaders } from "./backends";
 import { createApplication } from "./application";
@@ -22,7 +26,10 @@ import type {
   ServerModule,
 } from "./types";
 
-export async function startDevelopment(
+const maxQueuedHmrMessages = 32;
+
+/** Retain the positional /dev entry point for callers that supply their own bridge. */
+export function startDevelopment(
   options: ServerConfiguration,
   context: ServerContext,
   bridge: DevelopmentBridge,
@@ -33,6 +40,36 @@ export async function startDevelopment(
   basePath = "",
   resourceProxies: readonly ResourceProxy[] = [],
   application = "",
+) {
+  return startDevelopmentServer(
+    {
+      server: options,
+      context,
+      bridge,
+      websocketPath,
+      backends,
+      csp,
+      base: basePath,
+      resourceProxies,
+      application,
+    },
+    configuration,
+  );
+}
+
+export async function startDevelopmentServer(
+  {
+    server: options,
+    context,
+    bridge,
+    websocketPath,
+    backends,
+    csp,
+    base: basePath = "",
+    resourceProxies = [],
+    application = "",
+  }: Omit<ServerDevelopmentInput, "root">,
+  configuration?: ServerModule | ServerModule[],
 ) {
   context = {
     ...context,
@@ -57,14 +94,6 @@ export async function startDevelopment(
     csp,
     basePath,
     responseHeaders,
-  );
-  const proxy = createBackendHandler(
-    backends,
-    context.logger,
-    websockets.upgrade,
-    true,
-    responseHeaders,
-    getBackendTargetResolver(app),
   );
   const lifecycle = createServerLifecycle(
     app,
@@ -119,6 +148,14 @@ export async function startDevelopment(
   };
 
   try {
+    const proxy = createBackendHandler(
+      backends,
+      context.logger,
+      websockets.upgrade,
+      true,
+      responseHeaders,
+      getBackendTargetResolver(app),
+    );
     bridge.connectWebSocket({ server: internal });
     await new Promise<void>((resolve, reject) => {
       internal.once("error", reject);
@@ -179,7 +216,7 @@ export async function startDevelopment(
 
         if (upstream.socket.readyState === WebSocket.OPEN) {
           upstream.socket.send(data);
-        } else if (upstream.queue.length < 32) {
+        } else if (upstream.queue.length < maxQueuedHmrMessages) {
           upstream.queue.push(data);
         } else {
           ws.close(1009, "Слишком много сообщений");
@@ -266,6 +303,9 @@ export async function startDevelopment(
   } catch (cause) {
     await close(true);
 
+    if (cause instanceof ChefError) {
+      throw cause;
+    }
     throw new ChefError(
       `Не удалось запустить Elysia на ${options.host}:${options.port}`,
       1,

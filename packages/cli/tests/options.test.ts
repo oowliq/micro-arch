@@ -34,6 +34,18 @@ test("rejects unknown missing invalid duplicated and positional options", () => 
   }
 });
 
+test("duplicate detection counts flags without treating their values as options", () => {
+  expect(
+    parseCommandOptions(["--name", "--verbose", "--verbose"], defs),
+  ).toMatchObject({
+    name: "--verbose",
+    verbose: true,
+  });
+  expect(() =>
+    parseCommandOptions(["--name=x", "--no-verbose", "--verbose"], defs),
+  ).toThrow(/повторно --verbose/);
+});
+
 test("preserves kebab-case keys and absent boolean options", () => {
   const definitions = {
     "out-dir": { type: "string" },

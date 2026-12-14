@@ -151,6 +151,10 @@ export function withServerProvider(provider: ServerProvider) {
 interface ServerProvider {
   readonly id: string;
   readonly reservedOutputPaths?: readonly string[];
+  resolveBuildInputs?(
+    root: string,
+    server: ServerConfiguration,
+  ): Promise<readonly string[]>;
   build(input: ServerBuildInput): Promise<void>;
   startDev(input: ServerDevelopmentInput): Promise<ServerHandle>;
   preview(input: ServerPreviewInput): Promise<ServerHandle>;
@@ -164,7 +168,9 @@ interface ServerHandle {
 
 `reservedOutputPaths` содержит относительные пути внутри output, принадлежащие провайдеру. Frontend assets не должны пересекаться с ними. Elysia резервирует свой серверный каталог; альтернативный провайдер должен явно описать собственные артефакты.
 
-`build` получает `root`, `configFile`, `outputDirectory` и `settings`. Settings содержит адрес, `base`, `mode`, CORS origins, заголовки, CSP, `backends`, JSON options, modules, remote/resource proxy metadata, immutable assets и описание runtime config. Поля `application`, `target`, `logLevel`, `silent` помогают сохранить серверный контекст запуска. Провайдер отвечает за формат артефакта, разрешение своих серверных модулей и production bootstrap.
+В `resolveBuildInputs` провайдер может вернуть пути к исходным файлам сервера. Сборщик проверит их до очистки output и передаст в `build` через `input.inputFiles`. Для раздачи статики используйте `input.publicAssets`. Это список относительных путей текущей сборки, включая файлы из `public/`. При отключённой очистке каталог может содержать и старые артефакты.
+
+`build` также получает `root`, `configFile`, `outputDirectory` и `settings`. Settings содержит адрес, `base`, `mode`, CORS origins, заголовки, CSP, `backends`, JSON options, modules, remote/resource proxy metadata, immutable assets и описание runtime config. Поля `application`, `target`, `logLevel`, `silent` помогают сохранить серверный контекст запуска. Провайдер отвечает за формат артефакта, разрешение своих серверных модулей и production bootstrap.
 
 `startDev` получает `root`, `server`, серверный `context`, `bridge`, `websocketPath` и дополнительные `base`, `backends`, `resourceProxies`, `csp`. `ServerContext` содержит команду `dev`, target, режим, logger, logLevel и JSON options. Отдельный `DevelopmentBridge` не требует импорта Rsbuild:
 
@@ -188,4 +194,4 @@ interface DevelopmentBridge {
 
 ## Диагностика contributors
 
-Ошибка contributor оборачивается в `ChefError` с id точки и владельцем. Если исходная ошибка была `ChefError`, сохраняются её сообщение и exitCode; другая ошибка получает общий текст расширения и код 1 с cause. Не включайте секреты в пользовательские сообщения. Если точка принимает внешние данные, её владелец должен отдельно проверить результат: статический generic не заменяет runtime-валидацию.
+При ошибке contributor Chef указывает id точки и владельца. Для `ChefError` сохраняются сообщение и exitCode. Остальные ошибки получают общий текст расширения и код 1. Исходная цепочка `cause` скрыта даже с `--debug`. Не включайте секреты в пользовательские сообщения. Если точка принимает внешние данные, её владелец должен отдельно проверить результат во время исполнения.

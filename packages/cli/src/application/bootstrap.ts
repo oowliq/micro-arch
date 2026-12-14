@@ -2,6 +2,7 @@ import { commandLineError } from "./localization";
 import { Command, Option } from "commander";
 import { ChefError } from "@micro-chef/core";
 import { chefTargets, type ChefTarget } from "../configuration/types";
+import { rejectRepeatedFlags } from "./options";
 
 interface GlobalOptions {
   target: ChefTarget;
@@ -14,35 +15,36 @@ interface GlobalOptions {
   project?: boolean;
 }
 
+const globalOptions = [
+  new Option("--root <каталог>", "Корневой каталог проекта"),
+  new Option("--config <файл>", "Файл конфигурации относительно root"),
+  new Option("--mode <имя>", "Режим окружения"),
+  new Option("--target <имя>", "Назначение сборки")
+    .choices(chefTargets)
+    .default("standalone"),
+  new Option("--debug", "Показать подробности ошибок"),
+  new Option("--project", "Загрузить плагины проекта для справки"),
+  new Option("-v, --version", "Показать версию"),
+  new Option("-h, --help", "Показать справку"),
+];
+
+export const reservedGlobalFlags = globalOptions.map((option) => option.name());
+
+export function createGlobalParser(): Command {
+  const parser = new Command("chef").helpOption(false);
+  for (const option of globalOptions) {
+    parser.addOption(option);
+  }
+  return parser;
+}
+
 /** Parse only globals; project-specific options remain untouched until plugin setup. */
 export function bootstrap(argv: readonly string[]) {
-  const parser = new Command("chef")
-    .helpOption(false)
+  const parser = createGlobalParser()
     .allowUnknownOption()
     .exitOverride()
-    .configureOutput({ writeErr() {}, writeOut() {} })
-    .option("--root <directory>")
-    .option("--config <file>")
-    .option("--mode <name>")
-    .addOption(
-      new Option("--target <name>").choices(chefTargets).default("standalone"),
-    )
-    .option("-h, --help")
-    .option("-v, --version")
-    .option("--debug")
-    .option("--project");
-
-  const seen = new Set<string>();
-
-  for (const option of parser.options) {
-    parser.on(`option:${option.name()}`, () => {
-      if (seen.has(option.name())) {
-        throw new ChefError(`Параметр указан повторно --${option.name()}`);
-      }
-
-      seen.add(option.name());
-    });
-  }
+    .configureOutput({ writeErr() {}, writeOut() {} });
+  rejectRepeatedFlags(parser);
 
   try {
     const { operands, unknown } = parser.parseOptions([...argv]);

@@ -27,16 +27,14 @@ const featureProxyModule: ServerModule = {
         deployment,
         await readKubernetesDns(),
       );
-      installBackendTargetResolver(app, backends.resolve);
-      app.onStop(() => backends.close());
+      installBackendTargetResolver(app, backends.resolve, backends.close);
     }
     const proxy = createFeatureProxy(
       deployment,
       context.logger,
       process.env.CHEF_APP_PREFIX ?? "",
     );
-    installRequestProxy(app, proxy.handle);
-    app.onStop(() => proxy.close());
+    installRequestProxy(app, proxy.handle, proxy.close);
   },
 };
 

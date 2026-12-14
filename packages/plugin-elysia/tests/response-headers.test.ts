@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createResponseHeaderPolicy } from "../src/response-headers";
 import { createApplication } from "../src/application";
 import { createAssetHandler } from "../src/static";
+import { installRequestProxy } from "../src/proxy";
 
 const context = {
   command: "dev" as const,
@@ -13,6 +14,41 @@ const context = {
   options: {},
   logger: { info() {}, warn() {}, error() {} },
 };
+
+test.each([false, true])(
+  "mounting an Elysia plugin preserves proxy, logging, headers and managed CSP=%j",
+  async (managed) => {
+    const csp = {
+      name: "Content-Security-Policy" as const,
+      value: "script-src 'self'",
+    };
+    const app = await createApplication(
+      {
+        setup(root) {
+          installRequestProxy(root, async () => new Response("proxied"));
+        },
+      },
+      context,
+      managed ? csp : undefined,
+      "",
+      createResponseHeaderPolicy({
+        "X-Policy": { value: "active", inherit: true },
+        [csp.name]: { value: "img-src 'none'", inherit: true },
+      }),
+    );
+    app.use(
+      new Elysia().wrap((handle) => (request: Request) => handle(request)),
+    );
+
+    const response = await app.handle(new Request("http://localhost/"));
+    expect(await response.text()).toBe("proxied");
+    expect(response.headers.has("x-request-id")).toBe(true);
+    expect(response.headers.get("x-policy")).toBe("active");
+    expect(response.headers.get(csp.name)).toBe(
+      managed ? "img-src 'none', script-src 'self'" : "img-src 'none'",
+    );
+  },
+);
 
 test("null removes outgoing request ID while access logs retain the internal ID", async () => {
   const ids: unknown[] = [];

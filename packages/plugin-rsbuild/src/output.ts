@@ -1,4 +1,4 @@
-import { lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import {
   basename,
   dirname,
@@ -8,7 +8,7 @@ import {
   sep,
 } from "node:path";
 import { ChefError } from "@micro-chef/core";
-import type { Rspack } from "@rsbuild/core";
+import type { NormalizedConfig, Rspack } from "@rsbuild/core";
 
 const protectedProjectDirectories = new Set([
   ".git",
@@ -103,6 +103,87 @@ export function validateOutputDirectory(
       "Некорректный output.dir: каталог содержит исходный entry",
     );
   }
+}
+
+export function validateBuildInputs(
+  root: string,
+  output: string,
+  inputs: readonly string[],
+): void {
+  const realOutput = resolveCanonicalPath(output);
+  for (const input of inputs) {
+    const path = resolve(root, input);
+    if (
+      containsPath(output, path) ||
+      containsPath(realOutput, resolveCanonicalPath(path))
+    ) {
+      throw new ChefError(
+        "Некорректный output.dir: каталог содержит конфигурацию или исходный файл сервера",
+      );
+    }
+  }
+}
+
+async function publicDirectoryFiles(cwd: string, ignore: string[]) {
+  const { glob } = await import("tinyglobby");
+  const files = await glob("**/*", { cwd, dot: true });
+  if (!ignore.length) {
+    return files;
+  }
+
+  // Match Rsbuild's copy filter: negations apply to the ignored set, and
+  // skipping an entire directory also skips all its descendants.
+  const ignored = new Set(
+    await glob(ignore, { cwd, dot: true, onlyFiles: false }),
+  );
+  return files.filter((file) => {
+    for (
+      let slash = file.indexOf("/");
+      slash !== -1;
+      slash = file.indexOf("/", slash + 1)
+    ) {
+      if (ignored.has(file.slice(0, slash + 1))) {
+        return false;
+      }
+    }
+    return !ignored.has(file);
+  });
+}
+
+/** Rsbuild copies publicDir independently of Rspack's compilation assets. */
+export async function collectPublicFiles(
+  config: NormalizedConfig,
+  output: string,
+  reservedPaths?: readonly string[],
+): Promise<Set<string>> {
+  const realOutput = resolveCanonicalPath(output);
+  const files = new Set<string>();
+  for (const environment of Object.values(config.environments)) {
+    for (const { name, copyOnBuild, ignore } of environment.server.publicDir) {
+      if (
+        copyOnBuild === false ||
+        (copyOnBuild !== true && environment.output.target === "node") ||
+        !existsSync(name)
+      ) {
+        continue;
+      }
+      const source = realpathSync(name);
+      if (
+        containsPath(output, name) ||
+        containsPath(realOutput, source) ||
+        containsPath(source, realOutput)
+      ) {
+        throw new ChefError(
+          "Некорректный output.dir: каталог сборки пересекается с server.publicDir",
+        );
+      }
+      for (const file of await publicDirectoryFiles(name, ignore)) {
+        files.add(file);
+      }
+    }
+  }
+  validateOutputAssets(output, [...files], reservedPaths);
+  return files;
 }
 
 function validateRelativeAssetPath(name: string): void {

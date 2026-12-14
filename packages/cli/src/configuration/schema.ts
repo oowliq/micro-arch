@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   backendsSchema,
   runtimeConfigSchema,
-  serverOptionsSchema,
+  serverOptionsSchema as jsonOptionsSchema,
   cspSchema,
   serverHeadersSchema,
   responseHeadersSchema,
@@ -161,10 +161,7 @@ export const federationSchema = z.strictObject({
   remotes: remotesSchema.default([]),
   runtimePlugins: z
     .array(
-      z.union([
-        nonEmptyString,
-        z.tuple([nonEmptyString, z.record(z.string(), z.unknown())]),
-      ]),
+      z.union([nonEmptyString, z.tuple([nonEmptyString, jsonOptionsSchema])]),
     )
     .default([]),
   shared: z
@@ -233,6 +230,17 @@ const publicUrlSchema = nonEmptyString.refine(
   },
 );
 
+const serverAddressSchema = z.strictObject({
+  port: z.number().int().min(1).max(65535).default(3000),
+  host: nonEmptyString.default("localhost"),
+});
+
+const serverOptions = {
+  options: jsonOptionsSchema.optional(),
+  headers: serverHeadersSchema.optional(),
+  modules: z.array(nonEmptyString).optional(),
+};
+
 export const chefConfigSchema = z.strictObject({
   runtimeConfig: runtimeConfigSchema.optional(),
   security: z.strictObject({ csp: cspSchema.optional() }).prefault({}),
@@ -252,20 +260,12 @@ export const chefConfigSchema = z.strictObject({
   }),
   server: z
     .strictObject({
-      port: z.number().int().min(1).max(65535).default(3000),
-      host: nonEmptyString.default("localhost"),
+      ...serverAddressSchema.shape,
       publicUrl: publicUrlSchema.optional(),
-      options: serverOptionsSchema.optional(),
-      headers: serverHeadersSchema.optional(),
-      modules: z.array(nonEmptyString).optional(),
+      ...serverOptions,
     })
     .prefault({}),
-  dev: z
-    .strictObject({
-      host: nonEmptyString.default("localhost"),
-      port: z.number().int().min(1).max(65535).default(3000),
-    })
-    .prefault({}),
+  dev: serverAddressSchema.prefault({}),
   output: z
     .strictObject({
       dir: nonEmptyString.default("dist"),
@@ -281,15 +281,15 @@ export const chefConfigSchema = z.strictObject({
     .prefault({}),
 });
 
+const serverAddressInputSchema = z.strictObject({
+  port: z.number().optional(),
+  host: z.string().optional(),
+});
+
 // Check the public shape before plugin setup; strings may still contain templates.
 export const chefConfigValuesSchema = z.strictObject({
   ...chefConfigSchema.shape,
-  dev: z
-    .strictObject({
-      host: z.string().optional(),
-      port: z.number().optional(),
-    })
-    .optional(),
+  dev: serverAddressInputSchema.optional(),
   security: z.strictObject({ csp: cspSchema.optional() }).optional(),
   basePath: z.string().optional(),
   app: z
@@ -312,12 +312,9 @@ export const chefConfigValuesSchema = z.strictObject({
     .optional(),
   server: z
     .strictObject({
-      port: z.number().optional(),
-      host: z.string().optional(),
+      ...serverAddressInputSchema.shape,
       publicUrl: z.string().optional(),
-      options: serverOptionsSchema.optional(),
-      headers: serverHeadersSchema.optional(),
-      modules: z.array(nonEmptyString).optional(),
+      ...serverOptions,
     })
     .optional(),
   output: z

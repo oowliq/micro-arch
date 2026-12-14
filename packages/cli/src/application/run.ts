@@ -11,7 +11,8 @@ import {
   type Registry,
   type Logger,
 } from "@micro-chef/core";
-import { bootstrap } from "./bootstrap";
+import { rsbuildPluginId } from "@micro-chef/plugin-rsbuild";
+import { bootstrap, reservedGlobalFlags } from "./bootstrap";
 import { parseCommandOptions } from "./options";
 import { globalHelp, projectHelp, commandHelp } from "./help";
 import { installSignals } from "./signals";
@@ -23,12 +24,11 @@ import type {
   ChefConfigTransformContext,
 } from "../configuration/types";
 
-const buildCommandOwner = "chef:rsbuild";
 const reservedCommandOwners = new Map([
   ["create", "chef:cli"],
-  ["build", buildCommandOwner],
-  ["dev", buildCommandOwner],
-  ["preview", buildCommandOwner],
+  ["build", rsbuildPluginId],
+  ["dev", rsbuildPluginId],
+  ["preview", rsbuildPluginId],
 ]);
 
 export interface CliServices<
@@ -63,13 +63,12 @@ function setupPlugins(
         throw new ChefError("setup должен выполняться синхронно");
       }
     } catch (cause) {
+      // Only Chef diagnostics are public. Production logging follows nested causes.
       if (cause instanceof ChefError) {
-        throw cause;
+        throw new ChefError(cause.message, cause.exitCode);
       }
 
-      throw new ChefError(`Не удалось настроить плагин: ${plugin.id}`, 2, {
-        cause,
-      });
+      throw new ChefError(`Не удалось настроить плагин: ${plugin.id}`);
     }
   }
 
@@ -160,7 +159,7 @@ export async function runCli<
       signal: signals.signal,
       logger,
     });
-    const registry = createRegistry(reservedCommandOwners);
+    const registry = createRegistry(reservedCommandOwners, reservedGlobalFlags);
     setupPlugins(services.plugins(input), registry);
     const registered = registry.commands.get(command);
     const showingHelp = globals.help || command === "help";
@@ -168,7 +167,7 @@ export async function runCli<
       registered && !showingHelp
         ? parseCommandOptions(args, registered.definition.options)
         : {};
-    const overrides = registered?.owner === buildCommandOwner ? options : {};
+    const overrides = registered?.owner === rsbuildPluginId ? options : {};
     const config = services.resolve(input, overrides, context);
 
     if (command === "help" && globals.project) {

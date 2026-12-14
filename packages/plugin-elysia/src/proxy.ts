@@ -1,6 +1,8 @@
 import { ChefError } from "@micro-chef/core";
 import type { AnyElysia } from "elysia";
 import type { BackendProxyServer } from "./backend-websocket";
+import { registerProxy } from "./proxy-registration";
+import { wrapRequest } from "./elysia-adapter";
 
 export { createBackendTransport } from "./backends";
 export { createBackendWebSocketProxy } from "./backend-websocket";
@@ -22,14 +24,16 @@ export type ServerRequestProxy = (
 export function installRequestProxy(
   app: AnyElysia,
   proxy: ServerRequestProxy,
+  close?: () => void | Promise<void>,
 ): void {
+  const registration = registerProxy(app, close);
   if (!app.config.aot) {
     throw new ChefError("Серверный прокси требует AOT-компиляции Elysia");
   }
-  // Keep the pinned Elysia wrap adaptation beside the existing response boundary.
-  app.wrap((handle) => async (request: Request) => {
+  registration.requestProxy = true;
+  wrapRequest(app, (handle) => async (request) => {
     const next: ServerRequestHandler = async (input) => {
-      const response: unknown = await handle(input);
+      const response = await handle(input);
       return response instanceof Response ? response : undefined;
     };
     return (await proxy(request, next, app.server)) ?? undefined;

@@ -1,9 +1,11 @@
 import { definePlugin, type OptionDefinitions } from "@micro-chef/core";
 import type { BuildConfig } from "./config";
 
+export const rsbuildPluginId = "chef:rsbuild";
+
 export function createRsbuildPlugin() {
   return definePlugin({
-    id: "chef:rsbuild",
+    id: rsbuildPluginId,
     apiVersion: 1,
 
     setup(api) {

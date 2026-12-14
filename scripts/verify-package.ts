@@ -291,7 +291,12 @@ const explicitElysia = defineConfig({
 });
 const provider: ServerProvider = {
   id: "consumer:server",
-  async build(input) { const directory: string = input.outputDirectory; },
+  async resolveBuildInputs() { return []; },
+  async build(input) {
+    const directory: string = input.outputDirectory;
+    const sources: readonly string[] | undefined = input.inputFiles;
+    const assets: readonly string[] = input.publicAssets;
+  },
   async startDev(input) {
     const port: number = input.server.port;
     return { async close() {} };

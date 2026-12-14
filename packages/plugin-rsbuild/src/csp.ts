@@ -1,3 +1,4 @@
+import { defaultHmrPath } from "./hmr";
 import { ChefError } from "@micro-chef/core";
 import { createCspHeader, cspSchema, type CspHeader } from "@micro-chef/server";
 import type { BuildContext, RsbuildConfig } from "./config";
@@ -57,7 +58,7 @@ function getHmrWebSocketUrl(
   }
 
   // CSP separates directives/policies before decoding source paths.
-  url.pathname = (client?.path || "/rsbuild-hmr")
+  url.pathname = (client?.path || defaultHmrPath)
     .replaceAll(";", "%3B")
     .replaceAll(",", "%2C");
 

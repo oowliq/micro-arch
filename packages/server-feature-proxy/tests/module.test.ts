@@ -2,6 +2,10 @@ import { request as httpRequest } from "node:http";
 import { afterEach, expect, test } from "bun:test";
 import { createChefLogger } from "../../core/src/index";
 import { createApplication } from "../../plugin-elysia/src/application";
+import {
+  getBackendTargetResolver,
+  type BackendTargetResolver,
+} from "../../plugin-elysia/src/backend-target";
 import { createServerLifecycle } from "../../plugin-elysia/src/lifecycle";
 import featureProxy from "../src/index";
 import { WebSocketClient } from "../../plugin-elysia/src/websocket-client";
@@ -85,6 +89,47 @@ test("server module is inactive without a deployment prefix and settings", async
   expect(await (await fetch(`${origin}/demo-shell/local`)).text()).toBe(
     "local",
   );
+});
+
+test("a later setup failure closes the feature resolver installed through the package entry point", async () => {
+  const previous = process.env.CHEF_DEPLOYMENT_PREFIX;
+  process.env.CHEF_DEPLOYMENT_PREFIX = "/feature-42";
+  let resolver: BackendTargetResolver | undefined;
+  const failure = new Error("failed setup");
+  try {
+    await expect(
+      createApplication(
+        [
+          featureProxy,
+          {
+            setup(app) {
+              resolver = getBackendTargetResolver(app);
+              throw failure;
+            },
+          },
+        ],
+        {
+          command: "start",
+          mode: "production",
+          target: "kubernetes",
+          options: {},
+          logger,
+        },
+      ),
+    ).rejects.toBe(failure);
+    if (!resolver) {
+      throw new Error("Missing feature resolver");
+    }
+    await expect(
+      resolver("http://localhost", new AbortController().signal),
+    ).rejects.toThrow("остановлен");
+  } finally {
+    if (previous === undefined) {
+      delete process.env.CHEF_DEPLOYMENT_PREFIX;
+    } else {
+      process.env.CHEF_DEPLOYMENT_PREFIX = previous;
+    }
+  }
 });
 
 for (const mode of ["legacy", "gateway"]) {
@@ -268,9 +313,7 @@ test("backend resolver is installed only for a Kubernetes target with deployment
       } else {
         expect(install).not.toThrow();
       }
-      for (const hook of app.event.stop ?? []) {
-        await hook.fn(app);
-      }
+      await createServerLifecycle(app, logger).close();
     }
   } finally {
     if (previous === undefined) {

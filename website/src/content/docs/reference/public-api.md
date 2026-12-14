@@ -98,7 +98,7 @@ Core экспортирует весь общий plugin/session контрак�
 | Ошибки       | `ChefError`                                                                                                    |
 | Логи         | `createChefLogger`, `supportsLogColor`, `Logger`, `ChefLogger`, `LoggerOptions`, `LogFields`, `captureConsole` |
 
-`resolvePlugins(plugins)` проверяет метаданные и возвращает стабильный топологический порядок. Он не вызывает setup. `createRegistry(reservedCommandOwners?)` создаёт registry с таблицами команд, hooks и contributions; `api(owner)` выдаёт ограниченный интерфейс плагина, `seal()` завершает регистрацию. Для обычного Chef-плагина создавать registry не нужно: им владеет CLI.
+`resolvePlugins(plugins)` проверяет метаданные и возвращает стабильный топологический порядок. Он не вызывает setup. `createRegistry(reservedCommandOwners?, additionalReservedFlags?)` создаёт реестр команд, hooks и contributions. Второй аргумент дополняет зарезервированные имена из `globalFlags`. Передавайте имена без `--`. Метод `api(owner)` выдаёт ограниченный интерфейс плагина, `seal()` завершает регистрацию. В обычном проекте реестр создаёт CLI.
 
 `createSession(input)` получает root/config/mode/app/signal/logger/registry, возвращает `context`, `execute(handler)` и `dispose()`. Execute вызывает hooks и гарантирует LIFO cleanup. Сессия не парсит аргументы, не загружает конфиг и не управляет process signals. Если вы строите отдельный runner поверх Core, эти обязанности остаются у runner.
 
@@ -108,7 +108,7 @@ Core экспортирует весь общий plugin/session контрак�
 
 ## `@micro-chef/plugin-rsbuild`
 
-Публичные значения: `createRsbuildPlugin()`, `rsbuildConfigPoint`, `validateOutputDirectory`. Публичные типы: `RsbuildOptions`, `BuildConfig`, `BuildContext`, `ContributionContext`, `NativeValidator`, `RsbuildConfig`.
+Пакет экспортирует `createRsbuildPlugin()`, `rsbuildPluginId`, `rsbuildConfigPoint`, `validateOutputDirectory` и типы `RsbuildOptions`, `BuildConfig`, `BuildContext`, `ContributionContext`, `NativeValidator`, `RsbuildConfig`.
 
 `createRsbuildPlugin()` не принимает registry или mutable overrides. Его setup регистрирует build/dev/preview, а доступ к extension executor сохраняется в замыкании. `RsbuildOptions` сейчас содержит `configure(config, context)`, допускающий `undefined`, объект или Promise: при `undefined` сохраняется изменённый входной объект, при возврате объекта он становится следующим конфигом.
 
@@ -117,6 +117,8 @@ Core экспортирует весь общий plugin/session контрак�
 `validateOutputDirectory(root, directory, entry?)` проверяет допустимость каталога вывода относительно проекта и entry. Экспорт нужен инфраструктурной интеграции; он не создаёт каталог и не выполняет сборку. `composeConfig`, `createBackend` и отдельные command handlers не экспортируются корневой точкой пакета.
 
 ## `@micro-chef/server`
+
+До очистки каталога сборки провайдер может объявить исходники в `resolveBuildInputs(root, server)`. Метод `build(input)` получает эти пути в `input.inputFiles` и список публичных файлов текущей сборки в `input.publicAssets`. Пути публичных файлов отсчитываются от `input.outputDirectory`.
 
 Главные типы: `ServerProvider`, `ServerHandle`, `DevelopmentBridge`, `ServerBuildInput`, `ServerBuildSettings`, `ServerDevelopmentInput`, `ServerPreviewInput`, `ProductionOverrides`, `ServerAddress`, `ServerOptions`, `ServerConfiguration`, `ServerContext`, `ServerOptionsData`, `ServerValue`, `ServerLogLevel`, `BackendProxy`, `ResourceProxy`, `RemoteConnection`.
 
@@ -143,18 +145,19 @@ Server options — JSON-совместимые данные: строки, чи�
 
 Дополнительные package entry points:
 
-| Путь                                   | Значения                                                                                  |
-| -------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `@micro-chef/plugin-elysia/server`     | `defineServer` и типы `ServerModule`, `ServerContext`, `ServerOptionsData`, `ServerValue` |
-| `@micro-chef/plugin-elysia/dev`        | `startDevelopment`                                                                        |
-| `@micro-chef/plugin-elysia/build`      | `buildProduction`                                                                         |
-| `@micro-chef/plugin-elysia/production` | `startProduction`, `runStandalone`, тип `ProductionOverrides`                             |
+| Путь                                   | Значения                                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `@micro-chef/plugin-elysia/server`     | `defineServer` и типы `ServerModule`, `ServerContext`, `ServerOptionsData`, `ServerValue`                      |
+| `@micro-chef/plugin-elysia/dev`        | `startDevelopmentServer`, `startDevelopment`                                                                   |
+| `@micro-chef/plugin-elysia/proxy`      | `installRequestProxy`, `installBackendTargetResolver`, `createBackendTransport`, `createBackendWebSocketProxy` |
+| `@micro-chef/plugin-elysia/build`      | `buildProduction`                                                                                              |
+| `@micro-chef/plugin-elysia/production` | `startProduction`, `runStandalone`, тип `ProductionOverrides`                                                  |
 
 Dev/build/production entry points обслуживают реализацию провайдера и серверный артефакт. Прикладной код обычно не вызывает их напрямую: фабрика `createElysiaPlugin` обеспечивает правильную ленивую загрузку и сборку входных параметров. Для конфигурации модуля предпочтителен фасад `@micro-chef/cli/server`.
 
 ## Federation и OpenAPI
 
-`@micro-chef/plugin-module-federation` экспортирует `createFederationPlugin` и типы `FederationOptions`, `FederationRemote`. Factory принимает объект FederationOptions либо функцию `(config: BuildConfig) => FederationOptions`. Она регистрирует `chef:federation`, требует `chef:rsbuild`, добавляет `types` и Rsbuild contributor. В обычном проекте достаточно поля `federation`: стандартный пресет создаёт factory сам. См. [Module Federation](../../federation/overview/).
+`@micro-chef/plugin-module-federation` экспортирует `createFederationPlugin`, `federationPluginId` и типы `FederationOptions`, `FederationRemote`. Фабрика принимает объект FederationOptions либо функцию `(config: BuildConfig) => FederationOptions`. Она регистрирует `chef:federation`, требует `chef:rsbuild`, добавляет `types` и Rsbuild contributor. В обычном проекте достаточно поля `federation`. Стандартный пресет вызывает фабрику сам. См. [Module Federation](../../federation/overview/).
 
 `@micro-chef/plugin-openapi` экспортирует только `createOpenApiPlugin` и `OpenApiOptions`. Внутренние `generateOpenApi`, `detectGenerators`, Kubb adapter и output helpers не входят в корневой API. Пользователь управляет генерацией через подключённый плагин и команду `openapi`. См. [полное руководство](../../plugins/openapi/).
 

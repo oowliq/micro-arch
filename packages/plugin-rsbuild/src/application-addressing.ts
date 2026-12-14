@@ -1,5 +1,8 @@
 import type { RsbuildPlugin, Rspack } from "@rsbuild/core";
-import { mainMfeBasePathAttribute } from "@micro-chef/runtime/internal";
+import {
+  assetAttribute,
+  mainMfeBasePathAttribute,
+} from "@micro-chef/runtime/internal";
 
 const mainMfeBootstrapAsset = "__chef/main-mfe-base-path.js";
 const mainMfeBootstrapSource = `window.__MAIN_MFE_BASE_PATH = document.currentScript.getAttribute("${mainMfeBasePathAttribute}");`;
@@ -38,7 +41,7 @@ export function createApplicationAddressingPlugin(
           tag: "script",
           attrs: {
             src: `${base}/${mainMfeBootstrapAsset}`,
-            "data-chef-asset": true,
+            [assetAttribute]: true,
             [mainMfeBasePathAttribute]: "/",
           },
         });
@@ -60,7 +63,7 @@ export function createApplicationAddressingPlugin(
           }
           const filename = value.slice(base.length + 1).split(/[?#]/, 1)[0];
           if (compilation.getAsset(filename)) {
-            tag.attrs = { ...tag.attrs, "data-chef-asset": true };
+            tag.attrs = { ...tag.attrs, [assetAttribute]: true };
           }
         }
         return tags;

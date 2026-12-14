@@ -1,4 +1,5 @@
 import {
+  assetAttribute,
   deploymentMetaName,
   mainMfeBasePathAttribute,
   normalizeDeploymentPrefix,
@@ -77,7 +78,7 @@ export function transformDeploymentHtml(
         element.setAttribute(mainMfeBasePathAttribute, prefix || "/");
       },
     })
-    .on("script[data-chef-asset][src], link[data-chef-asset][href]", {
+    .on(`script[${assetAttribute}][src], link[${assetAttribute}][href]`, {
       element(element) {
         const attribute = element.tagName === "script" ? "src" : "href";
         const path = element.getAttribute(attribute);

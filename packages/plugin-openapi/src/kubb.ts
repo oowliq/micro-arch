@@ -5,6 +5,8 @@ import { pluginFetch } from "@kubb/plugin-fetch";
 import type { CommandContext } from "@micro-chef/core";
 import type { BackendProxy } from "@micro-chef/server";
 
+const generationTimeoutMs = 30_000;
+
 export async function generateBackend(
   target: { backend: BackendProxy; schema: string; output: string },
   generators: { faker: boolean; reactQuery: boolean; msw: boolean },
@@ -72,7 +74,12 @@ export async function generateBackend(
       },
       plugins,
     },
-    { signal: AbortSignal.any([context.signal, AbortSignal.timeout(30_000)]) },
+    {
+      signal: AbortSignal.any([
+        context.signal,
+        AbortSignal.timeout(generationTimeoutMs),
+      ]),
+    },
   );
 
   try {

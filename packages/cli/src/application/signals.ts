@@ -1,3 +1,5 @@
+const cliExitTimeoutMs = 7_000;
+
 export function installSignals() {
   const controller = new AbortController();
   let code: number | undefined;
@@ -9,7 +11,7 @@ export function installSignals() {
     code = signal === "SIGINT" ? 130 : 143;
     controller.abort(new Error(signal));
     // Keep this unrefed deadline after disposal: detached request code can retain handles.
-    const timer = setTimeout(() => process.exit(code), 7000);
+    const timer = setTimeout(() => process.exit(code), cliExitTimeoutMs);
     timer.unref();
   };
   const interrupt = () => stop("SIGINT");

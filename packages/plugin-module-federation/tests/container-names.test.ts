@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  federationContainerName,
-  resolveFederationContainers,
-} from "../src/remotes";
+import { federationContainerName } from "@micro-chef/runtime/internal";
+import { resolveFederationContainers } from "../src/remotes";
 
 test("container names preserve the legacy identity, replacing every hyphen", () => {
   expect(federationContainerName("@demo/layout")).toBe("demo_layout");

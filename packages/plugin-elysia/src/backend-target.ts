@@ -1,28 +1,29 @@
 import type { AnyElysia } from "elysia";
 import { ChefError } from "@micro-chef/core";
+import { getProxyRegistration, registerProxy } from "./proxy-registration";
 
 export type BackendTargetResolver = (
   target: string,
   signal: AbortSignal,
 ) => string | Promise<string>;
 
-const resolvers = new WeakMap<AnyElysia, BackendTargetResolver>();
-
 /** Applies only to configured backends, after local routes have had priority. */
 export function installBackendTargetResolver(
   app: AnyElysia,
   resolver: BackendTargetResolver,
+  close?: () => void | Promise<void>,
 ): void {
-  if (resolvers.has(app)) {
+  const registration = registerProxy(app, close);
+  if (registration.resolver) {
     throw new ChefError("Resolver адресов backend уже зарегистрирован");
   }
-  resolvers.set(app, resolver);
+  registration.resolver = resolver;
 }
 
 export function getBackendTargetResolver(
   app: AnyElysia,
 ): BackendTargetResolver | undefined {
-  return resolvers.get(app);
+  return getProxyRegistration(app)?.resolver;
 }
 
 /** A resolver may share a DNS query; abort this caller without cancelling other callers. */

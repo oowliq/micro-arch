@@ -7,39 +7,25 @@ export function createElysiaPlugin(): ChefPlugin {
     id: "chef:elysia",
     reservedOutputPaths: [serverOutputDirectory],
 
-    async build({ root, configFile, outputDirectory, settings }) {
-      const { buildProduction } = await import("./build");
-
-      await buildProduction(root, outputDirectory, settings, configFile);
+    async resolveBuildInputs(root, server) {
+      const { findServerModules } = await import("./server-module");
+      return findServerModules(root, server.modules);
     },
 
-    async startDev({
-      root,
-      server,
-      context,
-      bridge,
-      websocketPath,
-      backends,
-      csp,
-      base,
-      resourceProxies,
-      application,
-    }) {
+    async build({ root, outputDirectory, settings, configFile, ...files }) {
+      const { buildProduction } = await import("./build");
+
+      await buildProduction(root, outputDirectory, settings, configFile, files);
+    },
+
+    async startDev(input) {
       const { loadServerModules } = await import("./server-module");
-      const configuration = await loadServerModules(root, server.modules);
-      const { startDevelopment } = await import("./dev");
-      const running = await startDevelopment(
-        server,
-        context,
-        bridge,
-        websocketPath,
-        backends,
-        configuration,
-        csp,
-        base,
-        resourceProxies,
-        application,
+      const configuration = await loadServerModules(
+        input.root,
+        input.server.modules,
       );
+      const { startDevelopmentServer } = await import("./dev");
+      const running = await startDevelopmentServer(input, configuration);
 
       return {
         close: running.close,
@@ -62,7 +48,7 @@ export function createElysiaPlugin(): ChefPlugin {
   };
 
   return definePlugin({
-    id: "chef:elysia",
+    id: provider.id,
     apiVersion: 1,
 
     setup(api) {

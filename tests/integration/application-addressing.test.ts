@@ -63,3 +63,35 @@ test("shared application runtime is rejected before compilation including native
     }
   }
 });
+
+test("a native plugin with unreadable shared settings reports an incompatible Federation version", async () => {
+  const project = await fixture(`
+    import { PLUGIN_NAME } from ${JSON.stringify(resolve("packages/plugin-module-federation/node_modules/@module-federation/rsbuild-plugin/dist/index.js"))};
+    export default {
+      app: { scope: "demo", name: "compatibility" },
+      rsbuild: {
+        configure(config) {
+          config.plugins.push({
+            name: "incompatible-federation",
+            setup(api) {
+              api.onBeforeCreateCompiler(({ bundlerConfigs }) => {
+                for (const native of bundlerConfigs) {
+                  const plugin = native.plugins.find(plugin => plugin?.name === PLUGIN_NAME);
+                  delete plugin._options;
+                }
+              });
+            },
+          });
+        },
+      },
+    };
+  `);
+  try {
+    const result = await start(project.root, ["build"]).result();
+    expect(result.code, result.err).toBe(2);
+    expect(result.err).toContain("Несовместимая версия Module Federation");
+    expect(result.err).toContain("federation.shared");
+  } finally {
+    await project.close();
+  }
+});

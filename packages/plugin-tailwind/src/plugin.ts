@@ -1,7 +1,10 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { definePlugin } from "@micro-chef/core";
-import { rsbuildConfigPoint } from "@micro-chef/plugin-rsbuild";
+import {
+  rsbuildConfigPoint,
+  rsbuildPluginId,
+} from "@micro-chef/plugin-rsbuild";
 
 const configNames = [
   "tailwind.config.js",
@@ -16,7 +19,7 @@ export function createTailwindPlugin() {
   return definePlugin({
     id: "chef:tailwind",
     apiVersion: 1,
-    requires: ["chef:rsbuild"],
+    requires: [rsbuildPluginId],
 
     setup(api) {
       api.extensions.contribute(rsbuildConfigPoint, async (config, context) => {

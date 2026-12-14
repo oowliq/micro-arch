@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { ChefError, definePlugin } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
+  rsbuildPluginId,
   type BuildConfig,
 } from "@micro-chef/plugin-rsbuild";
 import {
@@ -12,6 +13,9 @@ import {
 import type { FederationOptions } from "./config";
 import { assertRuntimeNotShared } from "./shared";
 import { resolveRuntimePlugins } from "./runtime-plugins";
+import { createFederationValidator } from "./native-federation";
+
+export const federationPluginId = "chef:federation";
 
 export function createFederationPlugin(
   configuration:
@@ -21,9 +25,9 @@ export function createFederationPlugin(
     typeof configuration === "function" ? configuration(config) : configuration;
 
   return definePlugin({
-    id: "chef:federation",
+    id: federationPluginId,
     apiVersion: 1,
-    requires: ["chef:rsbuild"],
+    requires: [rsbuildPluginId],
 
     setup(api) {
       api.commands.register<Record<string, never>, BuildConfig>({
@@ -109,43 +113,10 @@ export function createFederationPlugin(
           dev: false,
         });
 
-        ctx.protectPlugin(plugin, (configs) => {
-          for (const native of configs) {
-            const federation =
-              native.plugins?.filter(
-                (nativePlugin) =>
-                  nativePlugin &&
-                  typeof nativePlugin === "object" &&
-                  "name" in nativePlugin &&
-                  nativePlugin.name === PLUGIN_NAME,
-              ) ?? [];
-
-            if (
-              federation.length !== 1 ||
-              native.output?.uniqueName !== applicationName
-            ) {
-              throw new ChefError(
-                "Нативный плагин удалил, продублировал или переименовал управляемую федерацию",
-              );
-            }
-            for (const nativePlugin of federation) {
-              if (
-                nativePlugin &&
-                typeof nativePlugin === "object" &&
-                "_options" in nativePlugin
-              ) {
-                const settings = nativePlugin._options;
-                if (
-                  settings &&
-                  typeof settings === "object" &&
-                  "shared" in settings
-                ) {
-                  assertRuntimeNotShared(settings.shared);
-                }
-              }
-            }
-          }
-        });
+        ctx.protectPlugin(
+          plugin,
+          createFederationValidator(applicationName, PLUGIN_NAME),
+        );
 
         const typeConsumer: typeof plugin = {
           name: "chef:federation-types",

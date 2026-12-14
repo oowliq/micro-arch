@@ -1,4 +1,5 @@
 import { deploymentPath } from "./deployment";
+import { isReadOnlyRemotePath, remoteServerPath } from "./federation";
 import {
   deploymentMetaName,
   mainMfeBasePathAttribute,
@@ -74,18 +75,12 @@ export function resolveAppUrl(path: string, context: AppAddress): string {
 
   address.pathname = `${address.pathname.replace(/\/+$/, "")}/`;
   if (context.publicUrl === undefined) {
-    if (
-      !context.resource &&
-      /\/__chef\/remotes\/[^/]+\//.test(address.pathname)
-    ) {
+    if (!context.resource && isReadOnlyRemotePath(address.pathname)) {
       throw new Error(
         "Для API remote включите serverProxy или задайте server.publicUrl",
       );
     }
-    address.pathname = address.pathname.replace(
-      /(\/__chef\/apps\/[^/]+\/)assets\/$/,
-      "$1server/",
-    );
+    address.pathname = remoteServerPath(address.pathname);
 
     if (
       !context.resource &&

@@ -56,6 +56,37 @@ test("runtime plugins reject invalid references and tuples without printing opti
   }
 });
 
+test("runtime options require JSON before cloning presets and after each transformer", async () => {
+  const cycle: Record<string, unknown> = {};
+  cycle.self = cycle;
+  for (const value of [
+    cycle,
+    () => 1,
+    1n,
+    undefined,
+    NaN,
+    Infinity,
+    -0,
+    new Date(),
+    { [Symbol("key")]: 1 },
+    JSON.parse('{"__proto__":1}'),
+  ]) {
+    const federation = {
+      runtimePlugins: [
+        ["./runtime.ts", { nested: { value, label: "private-sentinel" } }],
+      ],
+    };
+    for (const input of [
+      { app, preset: { federation } },
+      { app, configTransformers: [() => ({ app, federation })] },
+    ]) {
+      const prepared = prepareChefConfig(input, context);
+      await expect(prepared).rejects.toThrow("federation.runtimePlugins.0.1");
+      await expect(prepared).rejects.not.toThrow("private-sentinel");
+    }
+  }
+});
+
 test("runtime plugin lists inherit, replace and clear without mutating preset options", async () => {
   const preset = definePreset({
     extends: { federation: { runtimePlugins: ["./parent.ts"] } },

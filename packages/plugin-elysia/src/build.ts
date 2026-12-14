@@ -13,6 +13,7 @@ import { ChefError } from "@micro-chef/core";
 import {
   normalizeServerOptions,
   normalizeRuntimeConfig,
+  type ServerBuildInput,
 } from "@micro-chef/server";
 import { findServerModules } from "./server-module";
 import type { ProductionMetadata } from "./types";
@@ -25,13 +26,15 @@ export async function buildProduction(
   directory: string,
   settings: Omit<ProductionMetadata, "files">,
   projectConfigFile = resolve(root, "chef.config.ts"),
+  buildFiles?: Pick<ServerBuildInput, "inputFiles" | "publicAssets">,
 ) {
   createResponseHeaderPolicy(
     settings.responseHeaders,
     settings.backends,
   ).validateCsp(settings.csp);
   const { modules, ...runtimeSettings } = settings;
-  const serverModuleFiles = await findServerModules(root, modules);
+  const serverModuleFiles =
+    buildFiles?.inputFiles ?? (await findServerModules(root, modules));
   const projectConfigPath = await realpath(projectConfigFile).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") {
@@ -57,22 +60,13 @@ export async function buildProduction(
     );
   }
 
-  const entries = await readdir(directory, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  const files = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => {
-      const full = join(entry.parentPath, entry.name);
-
-      return full.slice(directory.length + 1).replaceAll("\\", "/");
-    })
-    .filter(
-      (name) =>
-        !name.startsWith(`${serverOutputDirectory}/`) &&
-        !name.split("/").some((part) => part.startsWith(".")),
-    );
+  const publicAssets =
+    buildFiles?.publicAssets ?? (await listPreparedAssets(directory));
+  const files = publicAssets.filter(
+    (name) =>
+      !name.startsWith(`${serverOutputDirectory}/`) &&
+      !name.split("/").some((part) => part.startsWith(".")),
+  );
   const metadata: ProductionMetadata = {
     ...runtimeSettings,
     runtimeConfig: settings.runtimeConfig
@@ -168,4 +162,18 @@ if (import.meta.main) { await runStandalone(() => start()); }
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
+}
+
+/** Direct callers can supply a prepared directory without a compiler inventory. */
+async function listPreparedAssets(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const full = join(entry.parentPath, entry.name);
+      return full.slice(directory.length + 1).replaceAll("\\", "/");
+    });
 }

@@ -6,6 +6,28 @@ import {
   type Options,
 } from "@micro-chef/core";
 
+export function rejectRepeatedFlags(
+  parser: Command,
+  repeatable?: string,
+): void {
+  const seen = new Set<string>();
+  for (const option of parser.options) {
+    const name = option.name();
+    // Generated --no-flag aliases write to the same key as --flag.
+    const key = option.negate ? option.attributeName() : name;
+    if (key === repeatable) {
+      continue;
+    }
+
+    parser.on(`option:${name}`, () => {
+      if (seen.has(key)) {
+        throw new ChefError(`Параметр указан повторно --${key}`);
+      }
+      seen.add(key);
+    });
+  }
+}
+
 /** Preserve exact Chef keys, including explicitly declared names beginning with no-. */
 class ChefOption extends Option {
   constructor(
@@ -75,37 +97,11 @@ export function createCommandParser(definitions: OptionDefinitions): Command {
   return command;
 }
 
-/** Commander permits repeated options; Chef deliberately rejects ambiguous invocations. */
-function rejectDuplicateOptions(
-  args: readonly string[],
-  definitions: OptionDefinitions,
-): void {
-  const seen = new Set<string>();
-
-  for (const argument of args) {
-    if (!argument.startsWith("--")) {
-      continue;
-    }
-
-    let name = argument.slice(2).split("=")[0] ?? "";
-
-    if (name.startsWith("no-") && !definitions[name]) {
-      name = name.slice(3);
-    }
-
-    if (seen.has(name)) {
-      throw new ChefError(`Параметр указан повторно --${name}`);
-    }
-
-    seen.add(name);
-  }
-}
-
 export function parseCommandOptions<
   const Definitions extends OptionDefinitions,
 >(args: readonly string[], definitions: Definitions): Options<Definitions> {
-  rejectDuplicateOptions(args, definitions);
   const parser = createCommandParser(definitions);
+  rejectRepeatedFlags(parser);
 
   try {
     parser.parse([...args], { from: "user" });

@@ -17,6 +17,8 @@ export {
   requestLogFields,
 } from "@micro-chef/server";
 
+const backendResponseTimeoutMs = 30_000;
+
 export function createBackendHandler(
   backends: readonly BackendProxy[] | undefined,
   logger: Logger,
@@ -91,7 +93,10 @@ export function createBackendTransport(
 
     // The deadline covers resolution and HTTP headers, never a response stream's lifetime.
     const timeout = new AbortController();
-    const deadline = setTimeout(() => timeout.abort(), 30_000);
+    const deadline = setTimeout(
+      () => timeout.abort(),
+      backendResponseTimeoutMs,
+    );
     deadline.unref();
     server?.timeout(request, 0);
 

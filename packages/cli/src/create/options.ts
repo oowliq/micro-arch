@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { ChefError } from "@micro-chef/core";
 import { commandLineError, localizeHelp } from "../application/localization";
+import { rejectRepeatedFlags } from "../application/options";
 
 export interface CreateOptions {
   directory: string;
@@ -34,19 +35,7 @@ function createParser(): Command {
     .allowExcessArguments(false)
     .exitOverride()
     .configureOutput({ writeErr() {}, writeOut() {} });
-  const seen = new Set<string>();
-
-  for (const option of parser.options) {
-    if (option.name() === "set") {
-      continue;
-    }
-    parser.on(`option:${option.name()}`, () => {
-      if (seen.has(option.name())) {
-        throw new ChefError(`Параметр указан повторно --${option.name()}`);
-      }
-      seen.add(option.name());
-    });
-  }
+  rejectRepeatedFlags(parser, "set");
   return parser;
 }
 

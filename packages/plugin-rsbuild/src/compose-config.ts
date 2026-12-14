@@ -28,6 +28,8 @@ async function flattenPlugins(
   return resolvedPlugins;
 }
 
+export type PreparedConfig = Awaited<ReturnType<typeof prepareConfig>>;
+
 export async function prepareConfig(context: BuildContext) {
   const { extensions, overrides, ...publicContext } = context;
   const protectedPlugins: RsbuildPlugin[] = [];

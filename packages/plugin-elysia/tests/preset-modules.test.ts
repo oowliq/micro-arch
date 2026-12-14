@@ -13,6 +13,11 @@ import { pathToFileURL } from "node:url";
 import { Elysia } from "elysia";
 import { findServerModules, loadServerModules } from "../src/server-module";
 import { createApplication } from "../src/application";
+import { createServerLifecycle } from "../src/lifecycle";
+import {
+  installBackendTargetResolver,
+  installRequestProxy,
+} from "../src/proxy";
 import type { ServerModule } from "../src/types";
 
 const context = {
@@ -21,6 +26,156 @@ const context = {
   options: { label: "shared" },
   logger: { info() {}, warn() {}, error() {} },
 };
+
+test("root replacement warns only about earlier setups on the current root", async () => {
+  const warnings: string[] = [];
+  const app = await createApplication(
+    [
+      { routes: (app) => app.get("/first", () => "first") },
+      { setup: () => new Elysia() },
+      { setup: (app) => app.get("/previous", () => "old") },
+      { setup: () => new Elysia().get("/current", () => "current") },
+    ],
+    {
+      ...context,
+      logger: {
+        ...context.logger,
+        warn(message) {
+          warnings.push(message);
+        },
+      },
+    },
+  );
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain("№4");
+  expect(warnings[0]).toContain("№2, №3");
+  for (const path of ["/first", "/current"]) {
+    expect(
+      (await app.handle(new Request(`http://localhost${path}`))).status,
+    ).toBe(200);
+  }
+});
+
+test.each(["resolver", "proxy"])(
+  "root replacement cannot discard a required %s",
+  async (registration) => {
+    const closed: string[] = [];
+    await expect(
+      createApplication(
+        [
+          {
+            setup(app) {
+              const close = () => {
+                closed.push(registration);
+              };
+              if (registration === "resolver") {
+                installBackendTargetResolver(app, (url) => url, close);
+              } else {
+                installRequestProxy(
+                  app,
+                  (request, next) => next(request),
+                  close,
+                );
+              }
+            },
+          },
+          { setup: () => new Elysia() },
+        ],
+        context,
+      ),
+    ).rejects.toThrow(/№2.*№1.*(backend|прокси)/);
+    expect(closed).toEqual([registration]);
+  },
+);
+
+test.each(["resolver", "proxy"])(
+  "isolated routes cannot silently lose a %s registration",
+  async (registration) => {
+    let releases = 0;
+    const close = () => {
+      releases++;
+    };
+    await expect(
+      createApplication(
+        {
+          routes(app) {
+            if (registration === "resolver") {
+              installBackendTargetResolver(app, (url) => url, close);
+              return new Elysia();
+            }
+            installRequestProxy(app, (request, next) => next(request), close);
+            return app;
+          },
+        },
+        context,
+      ),
+    ).rejects.toThrow(/routes.*setup/);
+    expect(releases).toBe(1);
+  },
+);
+
+test("server shutdown waits for asynchronous proxy cleanup exactly once", async () => {
+  let releases = 0;
+  const app = await createApplication(
+    {
+      setup(app) {
+        installBackendTargetResolver(
+          app,
+          (url) => url,
+          async () => {
+            await Bun.sleep(20);
+            releases++;
+          },
+        );
+      },
+    },
+    context,
+  );
+  const lifecycle = createServerLifecycle(app, context.logger);
+  app.listen({ hostname: "127.0.0.1", port: 0 });
+  await Promise.all([lifecycle.close(), lifecycle.close()]);
+  expect(releases).toBe(1);
+});
+
+test("failed setup releases only owned proxy resources in reverse order, preserving the primary error", async () => {
+  const closed: string[] = [];
+  const failure = new Error("setup-failed");
+  await expect(
+    createApplication(
+      [
+        {
+          setup(app) {
+            app.onStop(() => {
+              closed.push("user");
+            });
+            installBackendTargetResolver(
+              app,
+              (url) => url,
+              () => {
+                closed.push("resolver");
+              },
+            );
+            installRequestProxy(
+              app,
+              (request, next) => next(request),
+              () => {
+                closed.push("proxy");
+                throw new Error("close-failed");
+              },
+            );
+          },
+        },
+        {
+          setup() {
+            throw failure;
+          },
+        },
+      ],
+      context,
+    ),
+  ).rejects.toBe(failure);
+  expect(closed).toEqual(["proxy", "resolver"]);
+});
 
 test("module references resolve package import exports, relative paths and file URLs before the local module", async () => {
   const root = await mkdtemp(join(tmpdir(), "chef preset modules "));

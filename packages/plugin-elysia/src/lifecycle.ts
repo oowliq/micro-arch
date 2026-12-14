@@ -4,7 +4,13 @@ import { websocket } from "elysia/ws";
 import type { ServerWebSocket, WebSocketHandler } from "bun";
 import type { CspHeader } from "@micro-chef/server";
 import { createHealthChecks } from "./health";
+import {
+  getProxyRegistration,
+  releaseProxyResources,
+} from "./proxy-registration";
 import type { ResponseHeaderPolicy } from "./response-headers";
+
+const connectionDrainTimeoutMs = 5_000;
 
 // Elysia 1.4.32 bundles older Bun types; the dispatcher uses the same runtime sockets.
 const dispatcher = websocket as unknown as WebSocketHandler<unknown>;
@@ -27,6 +33,7 @@ export function createServerLifecycle(
   const stop = async (force: boolean) => {
     const server = app.server;
     if (!server) {
+      await releaseProxyResources(app, logger);
       return;
     }
 
@@ -35,13 +42,18 @@ export function createServerLifecycle(
     }
     const timeout = setTimeout(() => {
       void server.stop(true);
-    }, 5000);
+    }, connectionDrainTimeoutMs);
     try {
       await app.stop(force);
+    } catch (error) {
+      await releaseProxyResources(app, logger);
+      throw error;
     } finally {
       clearTimeout(timeout);
       sockets.clear();
     }
+    // Elysia invokes stop hooks without awaiting their promises.
+    await getProxyRegistration(app)?.resources.disposeAsync();
   };
 
   return {

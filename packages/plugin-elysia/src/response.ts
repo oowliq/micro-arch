@@ -1,12 +1,22 @@
 import type { AnyElysia } from "elysia";
 import { ChefError } from "@micro-chef/core";
+import type { CspHeader } from "@micro-chef/server";
+import { appendCsp } from "./csp";
+import type { ResponseHeaderPolicy } from "./response-headers";
+import { wrapRequest } from "./elysia-adapter";
 
-/** Pinned Elysia response boundary: also covers early returns, errors and literal routes. */
-export function wrapResponse(
+/** A single wrapper keeps both policies active when Elysia deduplicates plugins. */
+export function installResponsePolicies(
   app: AnyElysia,
-  setting: string,
-  transform: (request: Request, response: Response) => Response,
+  headers: ResponseHeaderPolicy | undefined,
+  csp: CspHeader | undefined,
 ): void {
+  if (!headers?.enabled && !csp) {
+    return;
+  }
+  const setting = headers?.enabled
+    ? "server.headers / backends.headers"
+    : "security.csp";
   if (!app.config.aot) {
     throw new ChefError(
       `${setting} требует AOT-компиляции Elysia: уберите aot: false и ELYSIA_AOT=false`,
@@ -23,13 +33,17 @@ export function wrapResponse(
     );
   }
 
-  // wrap is internal upstream; HTTP and HMR compatibility tests guard this pinned integration.
-  app.wrap((handle) => async (request: Request) => {
-    const response: unknown = await handle(request);
+  wrapRequest(app, (handle) => async (request) => {
+    const response = await handle(request);
     // Successful WebSocket upgrades have no HTTP Response to decorate.
-    return response instanceof Response
-      ? transform(request, response)
-      : response;
+    if (!(response instanceof Response)) {
+      return response;
+    }
+
+    const outgoing = headers ? headers.apply(request, response) : response;
+    return csp
+      ? updateResponseHeaders(outgoing, (values) => appendCsp(values, csp))
+      : outgoing;
   });
 }
 

@@ -6,6 +6,8 @@ import {
   type KubernetesDns,
 } from "./kubernetes";
 
+const dnsQueryTimeoutMs = 2_000;
+
 interface ServiceDnsResolver {
   resolve4(hostname: string): Promise<string[]>;
   resolve6(hostname: string): Promise<string[]>;
@@ -49,7 +51,10 @@ async function serviceExists(
 export function createFeatureBackends(
   deployment: string,
   dns?: KubernetesDns,
-  resolver: ServiceDnsResolver = new Resolver({ timeout: 2_000, tries: 1 }),
+  resolver: ServiceDnsResolver = new Resolver({
+    timeout: dnsQueryTimeoutMs,
+    tries: 1,
+  }),
 ) {
   const suffix = deployment.replace(/^\//, "");
   if (!isDnsLabel(suffix)) {

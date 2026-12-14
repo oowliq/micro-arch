@@ -90,6 +90,27 @@ test("registry detects alias conflicts, reserves configured names, and seals", (
   r.seal();
   expect(() => a.hooks.register("beforeCommand", async () => {})).toThrow();
 });
+test("additional global flags extend the default reservations for one registry", () => {
+  const flags = new Set(["trace"]);
+  const registry = createRegistry(undefined, flags);
+  flags.clear();
+  const command = (option: string) => ({
+    name: "inspect",
+    description: "inspect",
+    options: { [option]: { type: "boolean" as const } },
+    load: async () => ({ run: async () => {} }),
+  });
+
+  for (const name of ["trace", "mode"]) {
+    expect(() =>
+      registry.api("custom").commands.register(command(name)),
+    ).toThrow(`Зарезервированный или недопустимый параметр ${name}`);
+  }
+  const other = createRegistry();
+  other.api("custom").commands.register(command("trace"));
+  expect(other.commands.has("inspect")).toBe(true);
+});
+
 test("extensions use stable id and run in registration order", async () => {
   const r = createRegistry();
 
@@ -267,16 +288,19 @@ test("extension errors retain actionable Chef diagnostics without exposing arbit
     const registry = createRegistry();
     const point = extensionPoint<number>("test:diagnostic");
     registry.api("test:plugin").extensions.contribute(point, () => {
+      const cause = new Error("private-sentinel");
       throw known
-        ? new ChefError("Укажите federation.devOrigin", 2)
-        : new Error("private-sentinel");
+        ? new ChefError("Укажите federation.devOrigin", 2, { cause })
+        : cause;
     });
     registry.seal();
-    await expect(registry.apply(point, 0, undefined)).rejects.toMatchObject({
+    const application = registry.apply(point, 0, undefined);
+    await expect(application).rejects.toMatchObject({
       message: known
         ? "Ошибка расширения test:diagnostic (плагин test:plugin): Укажите federation.devOrigin"
         : "Ошибка расширения test:diagnostic (плагин test:plugin)",
       exitCode: known ? 2 : 1,
     });
+    await expect(application).rejects.not.toHaveProperty("cause");
   }
 });

@@ -8,6 +8,8 @@ import {
 } from "@micro-chef/server";
 import { embedRuntimeConfig } from "../src/runtime-config";
 import { createAssetHandler } from "../src/static";
+import { startProduction } from "../src/production";
+import { installBackendTargetResolver } from "../src/backend-target";
 import type { ProductionMetadata } from "../src/types";
 import { prepareStaticAssets } from "../src/static-assets";
 import { gunzipSync } from "node:zlib";
@@ -157,6 +159,42 @@ test("prepared JS snapshots env, overrides immutable caching and leaves the orig
     } else {
       process.env.CHEF_UNIT_RUNTIME_TITLE = previous;
     }
+    await fixture.close();
+  }
+});
+
+test("failed asset preparation closes setup resources before listen without running user stop hooks", async () => {
+  const fixture = await assetsFixture();
+  const closed: string[] = [];
+  try {
+    await expect(
+      startProduction(
+        {
+          setup(app) {
+            app.onStop(() => {
+              closed.push("user");
+            });
+            installBackendTargetResolver(
+              app,
+              (url) => url,
+              () => {
+                closed.push("resolver");
+              },
+            );
+          },
+        },
+        {
+          ...fixture.metadata,
+          runtimeConfig: {
+            assets: ["entry.js"],
+            variables: { title: "CHEF_UNIT_RUNTIME_MISSING" },
+          },
+        },
+        fixture.directory,
+      ),
+    ).rejects.toThrow("title");
+    expect(closed).toEqual(["resolver"]);
+  } finally {
     await fixture.close();
   }
 });

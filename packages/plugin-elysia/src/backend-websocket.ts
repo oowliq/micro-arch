@@ -25,7 +25,8 @@ export type BackendUpgrade = (
   handshakeSignal?: AbortSignal,
 ) => Promise<Response | undefined>;
 
-const bufferLimit = 1024 * 1024;
+const handshakeTimeoutMs = 30_000;
+const maxBufferedBytes = 1024 * 1024;
 
 function relayCloseCode(code: number) {
   if (code === 1005) {
@@ -126,14 +127,14 @@ export function createBackendWebSocketProxy(logger: Logger) {
         upstream.terminate();
         connections.delete(cancel);
       };
-      const timeout = setTimeout(() => fail(504), 30_000);
+      const timeout = setTimeout(() => fail(504), handshakeTimeoutMs);
 
       connections.add(cancel);
       signal.addEventListener("abort", abortHandshake, { once: true });
 
       const send = (socket: BackendSocket, message: string | ArrayBuffer) => {
         socket.send(message);
-        if (socket.getBufferedAmount() > bufferLimit) {
+        if (socket.getBufferedAmount() > maxBufferedBytes) {
           cancel();
         }
       };
@@ -165,7 +166,7 @@ export function createBackendWebSocketProxy(logger: Logger) {
               }
 
               upstream.send(message);
-              if (upstream.bufferedAmount > bufferLimit) {
+              if (upstream.bufferedAmount > maxBufferedBytes) {
                 cancel();
               }
             },
@@ -192,7 +193,7 @@ export function createBackendWebSocketProxy(logger: Logger) {
           typeof event.data === "string"
             ? Buffer.byteLength(event.data)
             : event.data.byteLength;
-        if (queuedBytes > bufferLimit) {
+        if (queuedBytes > maxBufferedBytes) {
           cancel();
           return;
         }

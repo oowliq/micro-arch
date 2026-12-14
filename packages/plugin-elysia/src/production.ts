@@ -25,6 +25,8 @@ import type { ProductionMetadata, ServerModule } from "./types";
 
 export type { ProductionOverrides } from "@micro-chef/server";
 
+const serverExitTimeoutMs = 7_000;
+
 export async function startProduction(
   configuration:
     | ServerModule
@@ -115,51 +117,51 @@ async function startProductionServer(
     metadata.base,
     responseHeaders,
   );
-  const proxy = createBackendHandler(
-    metadata.backends,
-    logger,
-    websockets.upgrade,
-    true,
-    responseHeaders,
-    getBackendTargetResolver(app),
-  );
   const lifecycle = createServerLifecycle(
     app,
     logger,
     metadata.csp,
     responseHeaders,
   );
-  const assets = await createAssetHandler(
-    directory,
-    metadata,
-    deploymentPrefix,
-    appPrefix,
-  );
-
-  app.all(
-    "*",
-    async ({ request, server }) => {
-      const remote = await remoteServers(request, server);
-      if (remote !== undefined) {
-        return remote ?? undefined;
-      }
-      const resource = await resources(request);
-      if (resource) {
-        return resource;
-      }
-
-      const proxied = await proxy(request, server);
-      if (proxied !== undefined) {
-        return proxied ?? undefined;
-      }
-      return assets(request);
-    },
-    {
-      parse: "none",
-    },
-  );
-
   try {
+    const proxy = createBackendHandler(
+      metadata.backends,
+      logger,
+      websockets.upgrade,
+      true,
+      responseHeaders,
+      getBackendTargetResolver(app),
+    );
+    const assets = await createAssetHandler(
+      directory,
+      metadata,
+      deploymentPrefix,
+      appPrefix,
+    );
+
+    app.all(
+      "*",
+      async ({ request, server }) => {
+        const remote = await remoteServers(request, server);
+        if (remote !== undefined) {
+          return remote ?? undefined;
+        }
+        const resource = await resources(request);
+        if (resource) {
+          return resource;
+        }
+
+        const proxied = await proxy(request, server);
+        if (proxied !== undefined) {
+          return proxied ?? undefined;
+        }
+        return assets(request);
+      },
+      {
+        parse: "none",
+      },
+    );
+
     app.listen({
       hostname: host,
       port,
@@ -171,6 +173,9 @@ async function startProductionServer(
     websockets.close();
     await lifecycle.close(true);
 
+    if (cause instanceof ChefError) {
+      throw cause;
+    }
     throw new ChefError(`Не удалось запустить Elysia на ${host}:${port}`, 1, {
       cause,
     });
@@ -243,7 +248,7 @@ export async function runStandalone(
 
       closing = true;
       // Keep this unrefed deadline after cleanup: detached request code can retain handles.
-      const timeout = setTimeout(() => process.exit(code), 7000);
+      const timeout = setTimeout(() => process.exit(code), serverExitTimeoutMs);
 
       timeout.unref();
 

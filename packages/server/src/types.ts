@@ -110,6 +110,10 @@ export interface ServerBuildInput {
   readonly root: string;
   readonly configFile: string;
   readonly outputDirectory: string;
+  /** Provider inputs resolved before the compiler cleans its output directory. */
+  readonly inputFiles?: readonly string[];
+  /** Output-relative paths produced by this build, including copied public files. */
+  readonly publicAssets: readonly string[];
   readonly settings: ServerBuildSettings;
 }
 
@@ -144,6 +148,10 @@ export interface ServerProvider {
   readonly id: string;
   /** Relative output paths owned by this provider; frontend files must not overlap them. */
   readonly reservedOutputPaths?: readonly string[];
+  resolveBuildInputs?(
+    root: string,
+    server: ServerConfiguration,
+  ): Promise<readonly string[]>;
   build(input: ServerBuildInput): Promise<void>;
   startDev(input: ServerDevelopmentInput): Promise<ServerHandle>;
   preview(input: ServerPreviewInput): Promise<ServerHandle>;

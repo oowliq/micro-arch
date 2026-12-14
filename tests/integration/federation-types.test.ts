@@ -69,9 +69,13 @@ test("standalone types generates declarations while preserving output and overri
 }, 30000);
 
 test("build publishes types and consumers download scoped declarations using typesOrigin", async () => {
+  const port = 31973;
+  const origin = `http://127.0.0.1:${port}`;
   const producer = await fixture(
     `export default {
     app: { scope: "test", name: "producer" },
+    basePath: "/test-producer",
+    server: { host: "127.0.0.1", port: ${port} },
     federation: { exposes: { "./value": "./src/index.ts" } }
   }`,
     "export const value = (name: string): string => name;",
@@ -83,29 +87,22 @@ test("build publishes types and consumers download scoped declarations using typ
   }`,
     'import { value } from "@test/producer/value"; const greeting: string = value("world");',
   );
-  let server: ReturnType<typeof Bun.serve> | undefined;
+  let preview: ReturnType<typeof start> | undefined;
 
   try {
     await addTypeScript(producer.root);
     await addTypeScript(consumer.root);
     const built = await start(producer.root, ["build"]).result();
     expect(built).toMatchObject({ code: 0 });
-    const manifest = await Bun.file(
-      join(producer.root, "dist/mf-manifest.json"),
+    preview = start(producer.root, ["preview"]);
+    await ready(port, preview, "/test-producer/");
+    const manifest = await (
+      await fetch(`${origin}/test-producer/mf-manifest.json`)
     ).json();
     expect(manifest.metaData.types.zip).toBe("@mf-types.zip");
-    server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch(request) {
-        const name = new URL(request.url).pathname.split("/").at(-1);
-        return new Response(Bun.file(join(producer.root, "dist", name ?? "")));
-      },
-    });
-    await writeFile(
-      join(consumer.root, ".env"),
-      `TYPES_ORIGIN=http://127.0.0.1:${server.port}\n`,
-    );
+    const declarations = await fetch(`${origin}/test-producer/@mf-types.d.ts`);
+    expect(await declarations.text()).toContain("value");
+    await writeFile(join(consumer.root, ".env"), `TYPES_ORIGIN=${origin}\n`);
     const downloaded = await start(consumer.root, ["types"]).result();
     expect(downloaded).toMatchObject({ code: 0 });
     expect(
@@ -149,7 +146,9 @@ test("build publishes types and consumers download scoped declarations using typ
       ).exists(),
     ).toBe(true);
   } finally {
-    server?.stop(true);
+    if (preview) {
+      await stop(preview);
+    }
     await consumer.close();
     await producer.close();
   }

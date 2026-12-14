@@ -419,6 +419,9 @@ importers:
       rspack-manifest-plugin:
         specifier: 5.2.2
         version: 5.2.2(@rspack/core@2.3.5(@module-federation/runtime-tools@2.9.4)(@swc/helpers@0.5.24))
+      tinyglobby:
+        specifier: 0.2.17
+        version: 0.2.17
 
   packages/plugin-tailwind:
     dependencies:
@@ -461,6 +464,9 @@ importers:
       '@micro-chef/core':
         specifier: workspace:*
         version: link:../core
+      '@micro-chef/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       cli-table3:
         specifier: 0.6.5
         version: 0.6.5

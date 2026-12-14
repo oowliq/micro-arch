@@ -26,9 +26,8 @@ export async function loadConfig<T>(
     return typeof mod.default === "function"
       ? await mod.default(context)
       : mod.default;
-  } catch (cause) {
-    throw new ChefError(`Не удалось загрузить конфигурацию: ${path}`, 2, {
-      cause,
-    });
+  } catch {
+    // Both module evaluation and the factory may embed environment values in errors.
+    throw new ChefError(`Не удалось загрузить конфигурацию: ${path}`);
   }
 }

@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ChefError, definePlugin } from "@micro-chef/core";
-import { rsbuildConfigPoint } from "@micro-chef/plugin-rsbuild";
+import {
+  rsbuildConfigPoint,
+  rsbuildPluginId,
+} from "@micro-chef/plugin-rsbuild";
 import type { Config } from "@tanstack/router-plugin";
 import { z } from "zod";
 
@@ -51,7 +54,7 @@ export function createTanStackRouterPlugin(
   return definePlugin({
     id: "chef:tanstack-router",
     apiVersion: 1,
-    requires: ["chef:rsbuild"],
+    requires: [rsbuildPluginId],
 
     setup(api) {
       api.extensions.contribute(rsbuildConfigPoint, async (config, context) => {

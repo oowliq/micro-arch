@@ -1,14 +1,10 @@
 import { ChefError } from "@micro-chef/core";
+import {
+  federationContainerName,
+  remoteProxyPaths,
+} from "@micro-chef/runtime/internal";
 import type { FederationOptions, FederationRemote } from "./config";
 import type { ResourceProxy } from "@micro-chef/server";
-
-/** Preserve legacy MF identities so mixed builds share the same snapshots. */
-export function federationContainerName(name: string): string {
-  const containerName = name.slice(1).replace(/[/-]/g, "_");
-
-  // Numeric scopes are valid Chef names, but script externals need a JS identifier.
-  return /^\d/.test(containerName) ? `_${containerName}` : containerName;
-}
 
 function remotePathSegment(name: string): string {
   return name.slice(1).replace("/", "-");
@@ -78,11 +74,11 @@ export function resolveProxiedRemotes(
     const upstream = new URL(entry, options.devOrigin);
     const serverOptions =
       typeof remote === "string" ? undefined : remote.serverProxy;
-    const serverProxyEnabled = command === "dev" || serverOptions !== undefined;
-    const appPrefix = `/__chef/apps/${remotePathSegment(name)}/`;
-    const prefix = serverProxyEnabled
-      ? `${appPrefix}assets/`
-      : `/__chef/remotes/${remotePathSegment(name)}/`;
+    const segment = remotePathSegment(name);
+    const { assets: prefix, server: serverPrefix } = remoteProxyPaths(
+      segment,
+      command === "dev" || serverOptions !== undefined,
+    );
 
     if (prefixes.has(prefix)) {
       throw new ChefError(
@@ -95,8 +91,7 @@ export function resolveProxiedRemotes(
     let publicPath: string | undefined;
     if (command === "dev") {
       publicPath =
-        new URL(".", upstream).pathname.replace(/\/$/, "") ||
-        `/${remotePathSegment(name)}`;
+        new URL(".", upstream).pathname.replace(/\/$/, "") || `/${segment}`;
       if (publicPaths.has(publicPath)) {
         throw new ChefError(
           `Remote ${name} использует уже занятый публичный путь ${publicPath}`,
@@ -113,10 +108,10 @@ export function resolveProxiedRemotes(
       name,
       upstream: upstream.href,
       prefix,
-      ...(serverProxyEnabled
+      ...(serverPrefix
         ? {
             server: {
-              prefix: `${appPrefix}server/`,
+              prefix: serverPrefix,
               ...(publicPath ? { publicPath } : {}),
               credentials: serverOptions?.credentials ?? command === "dev",
             },

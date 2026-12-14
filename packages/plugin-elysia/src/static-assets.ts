@@ -12,6 +12,8 @@ export interface StaticAssetMetadata {
   encodings?: Partial<Record<AssetEncoding, { path: string; etag: string }>>;
 }
 
+const minCompressibleBytes = 1024;
+const maxCompressibleBytes = 16 * 1024 * 1024;
 const compressBrotli = promisify(brotliCompress);
 const compressGzip = promisify(gzip);
 const compressibleType =
@@ -30,8 +32,8 @@ export async function compressAsset(
   file: Blob,
 ): Promise<Partial<Record<AssetEncoding, Blob>>> {
   if (
-    file.size < 1024 ||
-    file.size > 16 * 1024 * 1024 ||
+    file.size < minCompressibleBytes ||
+    file.size > maxCompressibleBytes ||
     !compressibleType.test(file.type)
   ) {
     return {};

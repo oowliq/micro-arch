@@ -12,34 +12,36 @@ import {
   ManifestError,
   requestManifest,
 } from "./manifest";
-import { requestOrigin, withoutDeployment } from "./address";
-import { upstreamHeaders, downstreamResponse } from "./headers";
-import { createAuthRoutes, authRouteCookie } from "./auth-routes";
-import {
-  readGatewayPath,
-  manifestFilename,
-  gatewayHopHeader,
-  sourceMount,
-} from "./paths";
+import { withoutDeployment } from "./address";
+import { downstreamResponse } from "./headers";
+import { createAuthRoutes } from "./auth-routes";
+import { manifestFilename, sourceMount } from "./paths";
+import { resolveProxyRoute, type ProxyRoute } from "./proxy-route";
 
-const hopHeader = "x-chef-feature-proxy";
-// biome-ignore lint/suspicious/noControlCharactersInRegex: Reject encoded path separators and control characters.
-const invalidSegment = /[%\\/\u0000-\u001f\u007f]/;
+const maxLegacySources = 1024;
+const maxPendingManifests = 16;
+const manifestTimeoutMs = 30_000;
 
 interface Source {
   target?: string;
   forward?: ReturnType<typeof createBackendTransport>;
 }
 
-interface ManifestRequest {
+interface ManifestRequest extends ProxyRoute {
   request: Request;
   next: ServerRequestHandler;
-  origin: string;
-  mount: string;
-  publicMount: string;
-  headers: Headers;
   signal: AbortSignal;
-  gateway?: ReturnType<typeof readGatewayPath>;
+}
+
+function prependCookies(response: Response, cookies: string[]) {
+  if (!cookies.length) {
+    return;
+  }
+  const current = response.headers.getSetCookie();
+  response.headers.delete("set-cookie");
+  for (const cookie of [...cookies, ...current]) {
+    response.headers.append("set-cookie", cookie);
+  }
 }
 
 export function createFeatureProxy(
@@ -52,8 +54,10 @@ export function createFeatureProxy(
   const sockets = createBackendWebSocketProxy(logger);
   const appPrefix = normalizeDeploymentPrefix(applicationPrefix);
   const authRoutes = createAuthRoutes(deployment, appPrefix);
-  let pendingManifests = 0;
   const legacySources = new Map<string, Promise<Source | undefined>>();
+
+  const routing = { deployment, appPrefix, authRoutes, legacySources };
+  let pendingManifests = 0;
 
   function createSource(mount: string, target?: string): Source {
     return {
@@ -69,10 +73,15 @@ export function createFeatureProxy(
     };
   }
 
-  function publicResourceMount(
-    context: Pick<ManifestRequest, "origin" | "publicMount" | "gateway">,
-    target?: string,
+  function gatewayTarget(
+    origin: string,
+    gateway: NonNullable<ProxyRoute["gateway"]>,
   ) {
+    const prefix = gateway.source === "default" ? "" : deployment;
+    return `${origin}${prefix}${gateway.logicalMount}`;
+  }
+
+  function publicResourceMount(context: ProxyRoute, target?: string) {
     const { gateway, origin, publicMount } = context;
     if (!gateway || !target) {
       return publicMount;
@@ -128,9 +137,7 @@ export function createFeatureProxy(
     context: ManifestRequest,
   ): Promise<{ source: Source; response: Response }> {
     const { origin, mount, signal, gateway } = context;
-    let target = gateway
-      ? `${origin}${gateway.source === "default" ? "" : deployment}${gateway.logicalMount}`
-      : undefined;
+    let target = gateway ? gatewayTarget(origin, gateway) : undefined;
     let response = await manifestResponse(context, target);
     if (response.status === 404 && !gateway?.source) {
       const cookies = response.headers.getSetCookie();
@@ -138,11 +145,7 @@ export function createFeatureProxy(
       target = `${origin}${gateway?.logicalMount ?? withoutDeployment(mount, deployment)}`;
       response = await manifestResponse(context, target);
       // A 404 may expire a session cookie; keep its headers only on this caller's response.
-      const fallbackCookies = response.headers.getSetCookie();
-      response.headers.delete("set-cookie");
-      for (const cookie of [...cookies, ...fallbackCookies]) {
-        response.headers.append("set-cookie", cookie);
-      }
+      prependCookies(response, cookies);
     }
     signal.throwIfAborted();
     const source = createSource(mount, target);
@@ -169,7 +172,7 @@ export function createFeatureProxy(
         // Another caller's unauthenticated/failed probe must not decide this request.
         continue;
       }
-      if (legacySources.size >= 1024) {
+      if (legacySources.size >= maxLegacySources) {
         throw new ManifestError(503);
       }
       const pending = selectSource(context);
@@ -189,7 +192,7 @@ export function createFeatureProxy(
   }
 
   async function getManifest(context: ManifestRequest) {
-    if (pendingManifests >= 16) {
+    if (pendingManifests >= maxPendingManifests) {
       throw new ManifestError(503);
     }
     pendingManifests++;
@@ -203,169 +206,107 @@ export function createFeatureProxy(
     }
   }
 
+  async function resolveResourceSource(
+    route: ProxyRoute,
+  ): Promise<Source | undefined> {
+    const { gateway, origin, mount, authTarget } = route;
+    if (gateway?.source) {
+      return createSource(mount, gatewayTarget(origin, gateway));
+    }
+    const legacy = gateway
+      ? undefined
+      : await legacySources.get(origin + mount);
+    return authTarget ? createSource(mount, authTarget) : legacy;
+  }
+
+  async function probeManifest(
+    route: ProxyRoute,
+    request: Request,
+    next: ServerRequestHandler,
+  ): Promise<Response | { source: Source; cookies: string[] }> {
+    const { origin, mount, publicMount, gateway, isManifest } = route;
+    const { source, response } = await getManifest({
+      ...route,
+      request,
+      next,
+      signal: AbortSignal.any([
+        shutdown.signal,
+        AbortSignal.timeout(manifestTimeoutMs),
+      ]),
+    });
+    const isAuthResponse = [301, 302, 303, 307, 308, 401, 403].includes(
+      response.status,
+    );
+    if (isAuthResponse && source.target) {
+      const routeCookie = authRoutes.remember({
+        origin,
+        mount: gateway?.mount ?? mount,
+        publicMount,
+        target: source.target,
+      });
+      response.headers.append("set-cookie", routeCookie);
+    } else if (response.status === 200) {
+      const expired = authRoutes.forget(request, origin);
+      if (expired) {
+        response.headers.append("set-cookie", expired);
+      }
+    }
+    if (request.signal.aborted) {
+      await response.body?.cancel();
+      return new Response(null, { status: 499 });
+    }
+    if (isManifest && request.method === "HEAD") {
+      await response.body?.cancel();
+      return new Response(null, {
+        status: response.status,
+        headers: response.headers,
+      });
+    }
+    // Login/logout may precede the first authorized manifest. Probe only
+    // the manifest; send the actual API request exactly once to that source.
+    if (isManifest || (response.status !== 200 && !isAuthResponse)) {
+      return response;
+    }
+
+    const cookies = response.headers.getSetCookie();
+    await response.body?.cancel();
+    return { source, cookies };
+  }
+
   return {
     async handle(
       request: Request,
       next: ServerRequestHandler,
       server?: BackendProxyServer | null,
     ): Promise<Response | null | undefined> {
-      const { pathname } = new URL(request.url);
-      if (!deployment) {
+      const route = resolveProxyRoute(request, routing);
+      if (!route) {
         return next(request);
       }
-      let gateway: ReturnType<typeof readGatewayPath>;
-      try {
-        gateway = readGatewayPath(pathname);
-      } catch {
-        return new Response("Некорректный путь микрофронта", { status: 400 });
-      }
-      // Requests to a real application must reach its native handlers, even when
-      // that application also inherits the feature module from its preset.
-      if (!gateway && request.headers.has(gatewayHopHeader)) {
-        return next(request);
-      }
-      const isManifest =
-        (gateway
-          ? gateway.resource === manifestFilename
-          : pathname.endsWith(manifestFilename)) &&
-        withoutDeployment(pathname, deployment) !== manifestFilename &&
-        ["GET", "HEAD"].includes(request.method);
-      if (
-        !gateway &&
-        (pathname.split("/").includes("__chef") ||
-          (!isManifest &&
-            legacySources.size === 0 &&
-            !new Bun.CookieMap(request.headers.get("cookie") ?? "").get(
-              authRouteCookie,
-            )))
-      ) {
-        return next(request);
-      }
-      let origin: string;
-      try {
-        origin = requestOrigin(request);
-      } catch {
-        return new Response("Некорректный внешний адрес запроса", {
-          status: 400,
-        });
-      }
-      const authRoute = authRoutes.resolve(request, origin);
-      let mount =
-        gateway?.resourceMount ??
-        (isManifest
-          ? pathname.slice(0, -manifestFilename.length)
-          : (authRoute?.mount ?? ""));
-      if (!isManifest && !gateway && !authRoute) {
-        mount = pathname;
-        while (mount && !legacySources.has(`${origin}${mount}`)) {
-          mount = mount.slice(0, mount.lastIndexOf("/"));
-        }
-        if (!mount) {
-          return next(request);
-        }
-      }
-      try {
-        for (const segment of (gateway?.resource ?? pathname).split("/")) {
-          const decoded = decodeURIComponent(segment);
-          if (
-            decoded === "." ||
-            decoded === ".." ||
-            invalidSegment.test(decoded)
-          ) {
-            throw new Error();
-          }
-        }
-      } catch {
-        return new Response("Некорректный путь микрофронта", { status: 400 });
-      }
-      if (
-        request.headers.has(hopHeader) ||
-        request.headers.has(gatewayHopHeader)
-      ) {
-        return new Response("Обнаружен цикл feature-прокси", { status: 508 });
+      if (route instanceof Response) {
+        return route;
       }
       if (shutdown.signal.aborted) {
         return new Response("Feature-прокси остановлен", { status: 503 });
       }
       server?.timeout(request, 0);
-      const key = `${origin}${mount}`;
-      const logicalMount = gateway?.mount ?? mount;
-      const publicMount = logicalMount.startsWith(`${deployment}/`)
-        ? logicalMount
-        : `${deployment}${gateway ? appPrefix : ""}${logicalMount}`;
-      const headers = upstreamHeaders(
-        request,
-        gateway ? gatewayHopHeader : hopHeader,
-      );
+      const { isManifest, gateway, mount, headers, publicMount } = route;
+      if (isManifest && request.method === "HEAD" && !gateway) {
+        return next(request);
+      }
+
       try {
-        let source =
-          isManifest || gateway ? undefined : await legacySources.get(key);
-        if (!isManifest && gateway?.source) {
-          source = createSource(
-            mount,
-            `${origin}${gateway.source === "feature" ? deployment : ""}${gateway.logicalMount}`,
-          );
-        } else if (!isManifest && authRoute) {
-          source = createSource(mount, authRoute.target);
-        }
+        let source = isManifest
+          ? undefined
+          : await resolveResourceSource(route);
         let probeCookies: string[] = [];
         if (isManifest || (gateway && !source)) {
-          if (isManifest && request.method === "HEAD" && !gateway) {
-            return next(request);
+          const probe = await probeManifest(route, request, next);
+          if (probe instanceof Response) {
+            return probe;
           }
-          const result = await getManifest({
-            request,
-            next,
-            origin,
-            mount,
-            publicMount,
-            headers,
-            gateway,
-            signal: AbortSignal.any([
-              shutdown.signal,
-              AbortSignal.timeout(30_000),
-            ]),
-          });
-          const { response } = result;
-          const isAuthResponse = [301, 302, 303, 307, 308, 401, 403].includes(
-            response.status,
-          );
-          if (isAuthResponse && result.source.target) {
-            const routeCookie = authRoutes.remember({
-              origin,
-              mount: logicalMount,
-              publicMount,
-              target: result.source.target,
-            });
-            response.headers.append("set-cookie", routeCookie);
-          } else if (response.status === 200) {
-            const expired = authRoutes.forget(request, origin);
-            if (expired) {
-              response.headers.append("set-cookie", expired);
-            }
-          }
-          if (request.signal.aborted) {
-            await response.body?.cancel();
-            return new Response(null, { status: 499 });
-          }
-          if (isManifest) {
-            if (request.method === "HEAD") {
-              await response.body?.cancel();
-              return new Response(null, {
-                status: response.status,
-                headers: response.headers,
-              });
-            }
-            return response;
-          }
-          // Login/logout may precede the first authorized manifest. Probe only
-          // the manifest; send the actual API request exactly once to that source.
-          if (response.status !== 200 && !isAuthResponse) {
-            return response;
-          }
-          source = result.source;
-          probeCookies = response.headers.getSetCookie();
-          await response.body?.cancel();
+          source = probe.source;
+          probeCookies = probe.cookies;
         }
         if (!source?.forward || !source.target) {
           return next(request);
@@ -377,16 +318,11 @@ export function createFeatureProxy(
         const outgoing = downstreamResponse(
           response,
           source.target,
-          publicResourceMount({ origin, gateway, publicMount }, source.target),
+          publicResourceMount(route, source.target),
           publicMount,
         );
-        if (probeCookies.length) {
-          const responseCookies = outgoing.headers.getSetCookie();
-          outgoing.headers.delete("set-cookie");
-          for (const cookie of [...probeCookies, ...responseCookies]) {
-            outgoing.headers.append("set-cookie", cookie);
-          }
-        }
+
+        prependCookies(outgoing, probeCookies);
         return outgoing;
       } catch (error) {
         let status = 502;

@@ -5,6 +5,8 @@ import {
   type ArchiveFile,
 } from "./archive";
 
+const archiveDownloadTimeoutMs = 60_000;
+
 function archiveUrl(repository: string, ref: string | undefined): URL {
   try {
     const url = new URL(repository);
@@ -57,7 +59,10 @@ export async function downloadTemplates(
   if (!token.trim() || /[\r\n]/.test(token)) {
     throw new ChefError("Для доступа к шаблонам задайте GL_TOKEN в окружении");
   }
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
+  const requestSignal = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(archiveDownloadTimeoutMs),
+  ]);
   try {
     const response = await fetch(endpoint, {
       headers: { "PRIVATE-TOKEN": token },

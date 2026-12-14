@@ -1,5 +1,6 @@
 export const deploymentMetaName = "chef-deployment-prefix";
 export const mainMfeBasePathAttribute = "data-chef-main-mfe-base-path";
+export const assetAttribute = "data-chef-asset";
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject characters that browsers normalize before sending a URL.
 const invalidPathCharacters = /[\\\u0000-\u001f\u007f]/;

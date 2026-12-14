@@ -150,6 +150,29 @@ test("another dev server keeps ownership of its existing Chef proxy entries", ()
   expect(registry.remotes).toEqual([parent]);
 });
 
+test("nested Chef manifests use the owner's server mount and preserve outer prefixes", () => {
+  const owner = {
+    ...parent,
+    upstream:
+      "https://apps.test/feature/shell/__chef/apps/demo-a/assets/custom.json",
+  };
+  const registry = createRemoteManifestRegistry([owner]);
+  for (const entry of [
+    "/__chef/apps/demo-b/assets/child.json",
+    "/nested/__chef/remotes/demo-b/child.json",
+  ]) {
+    registry.discover(manifest(entry), owner);
+    const target = new URL(
+      `https://apps.test/feature/shell/__chef/apps/demo-a/server${entry}`,
+    );
+    expect(registry.isManifest(target)).toBe(true);
+    expect(registry.isManifest(new URL(entry.slice(1), owner.upstream))).toBe(
+      false,
+    );
+  }
+  expect(registry.remotes).toEqual([owner]);
+});
+
 test("invalid dependencies cannot claim the root, local mount or reserved paths", () => {
   const registry = createRemoteManifestRegistry(
     [parent],
@@ -161,6 +184,9 @@ test("invalid dependencies cannot claim the root, local mount or reserved paths"
     "/host/mf-manifest.json",
     "/host/child/mf-manifest.json",
     "/__chef/internal/mf-manifest.json",
+    "/__chef/apps/demo-b/server/mf-manifest.json",
+    "/__chef/apps/demo-b/assets/deeper/mf-manifest.json",
+    "/__chef/remotes/demo-b/remoteEntry.js",
     "/%5f_chef/internal/mf-manifest.json",
     "/%68ost/mf-manifest.json",
     "/demo-b/../mf-manifest.json",

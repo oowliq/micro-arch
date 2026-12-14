@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { fixture, ready, start, stop } from "./support";
 
 const outputMutations = [
@@ -81,6 +81,45 @@ test("CLI resolves the output directory after applying explicit overrides", asyn
   }
 });
 
+test.each(["server.modules", "chef.server.ts", "--config", "--out-dir"])(
+  "build protects %s before cleaning or writing output",
+  async (source) => {
+    const config = `export default {
+      app: { scope: "test", name: "protected" }, federation: false,
+      output: { dir: "${source === "--out-dir" ? "dist" : "inputs"}" },
+      server: { modules: ${source === "server.modules" || source === "--out-dir" ? '["./inputs/module.ts"]' : "[]"} }
+    };`;
+    const project = await fixture(config);
+    try {
+      const inputs = join(project.root, "inputs");
+      const module = join(inputs, "module.ts");
+      await mkdir(inputs);
+      await writeFile(module, config);
+      await writeFile(join(inputs, "previous.txt"), "preserve");
+      const args = ["build"];
+      if (source === "--config") {
+        args.push("--config", "inputs/module.ts");
+      } else if (source === "--out-dir") {
+        await symlink(inputs, join(project.root, "alias"), "junction");
+        args.push("--out-dir", "alias");
+      } else if (source === "chef.server.ts") {
+        await symlink(module, join(project.root, "chef.server.ts"), "file");
+      }
+
+      const built = await start(project.root, args).result();
+      expect(built.code, built.err).toBe(2);
+      expect(built.err).toContain("output.dir");
+      expect(await readFile(module, "utf8")).toBe(config);
+      expect(await readFile(join(inputs, "previous.txt"), "utf8")).toBe(
+        "preserve",
+      );
+      expect(await Bun.file(join(inputs, "index.html")).exists()).toBe(false);
+    } finally {
+      await project.close();
+    }
+  },
+);
+
 test("build rejects a project metadata directory before cleaning it", async () => {
   const project = await fixture(`export default {
     app: { scope: "test", name: "metadata" },
@@ -97,6 +136,34 @@ test("build rejects a project metadata directory before cleaning it", async () =
     expect(await readFile(join(project.root, ".git/keep.txt"), "utf8")).toBe(
       "keep",
     );
+  } finally {
+    await project.close();
+  }
+});
+
+test("public files are checked against the output root and server reservations before cleanup", async () => {
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "public" }, federation: false
+  };`);
+  try {
+    const source = join(project.root, "public/server/index.js");
+    await mkdir(join(project.root, "public/server"), { recursive: true });
+    await writeFile(source, "preserve");
+    const overlap = await start(project.root, [
+      "build",
+      "--out-dir",
+      "public",
+    ]).result();
+    expect(overlap.code, overlap.err).toBe(2);
+    expect(overlap.err).toContain("server.publicDir");
+    expect(await readFile(source, "utf8")).toBe("preserve");
+
+    const reserved = await start(project.root, ["build"]).result();
+    expect(reserved.code, reserved.err).toBe(2);
+    expect(reserved.err).toContain("зарезервирован");
+    expect(
+      await Bun.file(join(project.root, "dist/server/index.js")).exists(),
+    ).toBe(false);
   } finally {
     await project.close();
   }

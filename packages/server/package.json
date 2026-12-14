@@ -13,6 +13,7 @@
   ],
   "dependencies": {
     "@micro-chef/core": "workspace:*",
+    "@micro-chef/runtime": "workspace:*",
     "zod": "4.6.7",
     "cli-table3": "0.6.5"
   },

@@ -1,5 +1,18 @@
 import { expect, test } from "bun:test";
-import { bootstrap } from "../src/application/bootstrap";
+import { globalFlags } from "@micro-chef/core";
+import { bootstrap, reservedGlobalFlags } from "../src/application/bootstrap";
+import { globalHelp, projectHelp } from "../src/application/help";
+
+test("global options match Core defaults and appear in both forms of help", () => {
+  expect(new Set(reservedGlobalFlags)).toEqual(globalFlags);
+  const project = projectHelp([]);
+  for (const name of reservedGlobalFlags) {
+    expect(globalHelp).toContain(`--${name}`);
+    expect(project).toContain(`--${name}`);
+  }
+  expect(bootstrap(["-v"]).globals.version).toBe(true);
+  expect(() => bootstrap(["--version", "-v"])).toThrow(/повторно/);
+});
 
 test("globals may precede or follow project-specific options", () => {
   expect(

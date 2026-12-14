@@ -1,12 +1,6 @@
-import {
-  normalizeDeploymentPrefix,
-  prefixDeploymentPath,
-} from "@micro-chef/runtime/internal";
-import { configureCsp, validateCspHeaders } from "./csp";
-import { join } from "node:path";
+import { ChefError } from "@micro-chef/core";
 import {
   resolveServerProvider,
-  filterServerLogger,
   formatCommandSummary,
   formatDestination,
   type ServerProvider,
@@ -15,18 +9,20 @@ import {
   configureLogging,
   localizeRsbuildMessage,
   registerBuildSummary,
-  configureInfrastructureLogging,
 } from "./logging";
-import { captureConsole, ChefError } from "@micro-chef/core";
-import type { BuildContext, NativeValidator, RsbuildConfig } from "./config";
+import type { BuildContext } from "./config";
 import { prepareConfig } from "./compose-config";
+import { initializeCompiler } from "./compiler";
+import { validateCspHeaders } from "./csp";
+import { configureHmr } from "./hmr";
 import {
-  createOutputValidationPlugin,
-  validateOutputDirectory,
-  validateOutputRoot,
-} from "./output";
+  corsOrigins,
+  serverLogLevel,
+  productionSettings,
+  prepareBuildFiles,
+  collectBuildAssets,
+} from "./server-input";
 import { createRsdoctorPlugin } from "./rsdoctor";
-import type { Rspack } from "@rsbuild/core";
 
 export { composeConfig } from "./compose-config";
 
@@ -63,14 +59,8 @@ async function initializeBackend(
   context: BuildContext,
   provider: ServerProvider,
 ) {
-  const {
-    config,
-    nativeValidators,
-    cspHeader: initialCspHeader,
-    resourceProxies,
-    remotes,
-    runtimeAssets,
-  } = await prepareConfig(context);
+  const prepared = await prepareConfig(context);
+  const { config, remotes, runtimeAssets } = prepared;
 
   if (context.command === "build" && context.overrides.rsdoctor === true) {
     config.plugins = [
@@ -79,53 +69,12 @@ async function initializeBackend(
     ];
   }
 
-  const deploymentPrefix =
-    context.command === "dev"
-      ? normalizeDeploymentPrefix(process.env.CHEF_DEPLOYMENT_PREFIX ?? "")
-      : "";
-  const appPrefix =
-    context.command === "dev"
-      ? normalizeDeploymentPrefix(process.env.CHEF_APP_PREFIX ?? "")
-      : "";
-  const externalPrefix = `${deploymentPrefix}${appPrefix}`;
-  let websocketPath = "/rsbuild-hmr";
-
-  if (context.command === "dev") {
-    config.dev = {
-      ...config.dev,
-      client: {
-        ...config.dev?.client,
-        path:
-          config.dev?.client?.path ??
-          `${(config.server?.base ?? "").replace(/\/+$/, "")}/rsbuild-hmr`,
-      },
-    };
-    config.server = { ...config.server, middlewareMode: true };
-    config.plugins ??= [];
-    config.plugins.push({
-      name: "chef:hmr-address",
-      setup(api) {
-        api.modifyRsbuildConfig({
-          order: "post",
-          handler(finalConfig: RsbuildConfig) {
-            websocketPath = finalConfig.dev?.client?.path ?? "/rsbuild-hmr";
-            finalConfig.dev = {
-              ...finalConfig.dev,
-              client: {
-                ...finalConfig.dev?.client,
-                path: prefixDeploymentPath(externalPrefix, websocketPath),
-              },
-            };
-          },
-        });
-      },
-    });
-  }
-
+  const hmr = configureHmr(config, context.command);
   let serverUrls: string[] = [];
   configureLogging(config, context.logger, (urls) => {
     serverUrls = urls;
   });
+
   const { createRsbuild } = await import("@rsbuild/core");
   const rsbuild = await createRsbuild({
     cwd: context.root,
@@ -135,149 +84,36 @@ async function initializeBackend(
 
   registerBuildSummary(rsbuild);
 
-  // Initialize native hooks before opening ports or writing assets, then check their result.
-  const native = await rsbuild.initConfigs({
-    action: context.command === "dev" ? "dev" : "build",
-  });
-  const normalized = rsbuild.getNormalizedConfig();
-  context.onDispose(
-    captureConsole(
-      filterServerLogger(
-        context.logger,
-        rsbuild.logger.level === "log" ? "info" : rsbuild.logger.level,
-      ),
-    ),
+  const { normalized, cspHeader, resourceProxies } = await initializeCompiler(
+    rsbuild,
+    context,
+    prepared,
+    provider.reservedOutputPaths,
   );
-  const base = normalizeDeploymentPrefix(normalized.server.base);
-  for (const proxy of resourceProxies) {
-    const publicPath = proxy.server?.publicPath;
-    if (
-      base &&
-      publicPath &&
-      (publicPath === base ||
-        publicPath.startsWith(`${base}/`) ||
-        base.startsWith(`${publicPath}/`))
-    ) {
-      throw new ChefError(
-        `Публичный путь remote ${proxy.name} пересекается с basePath приложения; задайте разные пути`,
-      );
-    }
-  }
-  const mountedProxies = resourceProxies.map((proxy) => ({
-    ...proxy,
-    prefix: `${base}${proxy.prefix}`,
-    server: proxy.server
-      ? { ...proxy.server, prefix: `${base}${proxy.server.prefix}` }
-      : undefined,
-  }));
-  const origin =
-    normalized.server.cors === true
-      ? "*"
-      : typeof normalized.server.cors === "object"
-        ? normalized.server.cors.origin
-        : undefined;
-  const origins =
-    typeof origin === "string"
-      ? [origin]
-      : Array.isArray(origin) &&
-          origin.every((value) => typeof value === "string")
-        ? origin
-        : [];
-
-  const cspHeader = configureCsp(normalized, context, initialCspHeader);
-
-  if (normalized.root !== context.root || normalized.mode !== config.mode) {
-    throw new ChefError("Нативный плагин изменил защищённые root/mode");
-  }
-
-  if (normalized.server.strictPort !== true) {
-    throw new ChefError("Нативный плагин отключил strictPort");
-  }
-
-  for (const field of ["port", "host"] as const) {
-    if (
-      context.overrides[field] !== undefined &&
-      normalized.server[field] !== context.overrides[field]
-    ) {
-      throw new ChefError(`Нативный плагин изменил параметр CLI ${field}`);
-    }
-  }
-
-  const validateOutput: NativeValidator = (configs) => {
-    // Rsbuild cleans its own output roots independently of Rspack's output.path.
-    for (const outputConfig of [
-      normalized,
-      ...Object.values(normalized.environments),
-    ]) {
-      validateOutputRoot(
-        context.root,
-        outputConfig.output.distPath.root,
-        context.config.output.dir,
-      );
-    }
-
-    for (const nativeConfig of configs) {
-      if (!nativeConfig.output?.path) {
-        throw new ChefError("Не задан каталог вывода компилятора");
-      }
-
-      validateOutputDirectory(
-        context.root,
-        nativeConfig.output.path,
-        context.config.app.entry,
-      );
-
-      validateOutputRoot(
-        context.root,
-        nativeConfig.output.path,
-        context.config.output.dir,
-      );
-    }
-  };
-
-  validateOutput(native);
-
-  // Register after native plugin setup, at the end of the compiler-creation hook phase.
-  rsbuild.onBeforeCreateCompiler({
-    order: "post",
-    handler: ({ bundlerConfigs }) => {
-      validateCspHeaders(normalized.server.headers, cspHeader);
-      configureInfrastructureLogging(bundlerConfigs, rsbuild.logger);
-      validateOutput(bundlerConfigs);
-
-      for (const validate of nativeValidators) {
-        validate(bundlerConfigs);
-      }
-
-      for (const nativeConfig of bundlerConfigs) {
-        nativeConfig.plugins ??= [];
-        nativeConfig.plugins.push(
-          createOutputValidationPlugin(
-            context.root,
-            context.config.output.dir,
-            provider.reservedOutputPaths,
-          ),
-        );
-      }
-    },
-  });
-
-  const summary = {
+  const origins = corsOrigins(normalized.server.cors);
+  const applicationSettings = {
     application: `@${context.config.app.scope}/${context.config.app.name}`,
     mode: context.mode,
     target: context.target,
     base: normalized.server.base.replace(/\/+$/, "") || "/",
-    backends: context.config.backends,
-    resourceProxies: mountedProxies,
+    backends: context.config.backends ?? [],
+    resourceProxies,
     remotes,
   };
   let close: (() => Promise<void>) | undefined;
 
   return {
     async build() {
+      const { configFile, inputFiles, publicAssets } = await prepareBuildFiles(
+        context,
+        provider,
+        normalized,
+      );
+      context.signal.throwIfAborted();
+
       rsbuild.logger.info(
         formatCommandSummary({
-          ...summary,
+          ...applicationSettings,
           command: "build",
           details: [["Каталог сборки", context.config.output.dir]],
         }),
@@ -287,61 +123,25 @@ async function initializeBackend(
 
       close = result.close;
       validateCspHeaders(normalized.server.headers, cspHeader);
-      let compilations: Rspack.Stats[] = [];
-      if (result.stats) {
-        compilations =
-          "stats" in result.stats ? result.stats.stats : [result.stats];
-      }
-      const immutableAssets = compilations.flatMap(({ compilation }) =>
-        compilation
-          .getAssets()
-          .filter(
-            ({ info }) => info.immutable && info.contenthash && !info.copied,
-          )
-          .map(({ name }) => name),
-      );
 
+      const assets = collectBuildAssets(result.stats, publicAssets);
       await provider.build({
         root: context.root,
-        configFile: context.configFile ?? join(context.root, "chef.config.ts"),
+        configFile,
+        inputFiles,
+        publicAssets: assets.publicAssets,
         outputDirectory: context.config.output.dir,
         settings: {
-          immutableAssets,
-          logLevel:
-            rsbuild.logger.level === "log" ? "info" : rsbuild.logger.level,
-          application: summary.application,
-          target: summary.target,
-          remotes,
-          runtimeConfig:
-            context.config.runtimeConfig === undefined
-              ? undefined
-              : {
-                  variables: context.config.runtimeConfig,
-                  assets: [...runtimeAssets].sort(),
-                },
-          resourceProxies: mountedProxies,
-          csp: cspHeader,
-          responseHeaders: context.config.server.headers,
-          modules: context.config.server.modules,
-          options: context.config.server.options ?? {},
-          backends: context.config.backends ?? [],
-          base: normalized.server.base.replace(/\/+$/, "") || "/",
-          port: normalized.server.port,
-          host: normalized.server.host,
-          mode: context.mode,
-          origins,
-          headers: Object.fromEntries(
-            Object.entries(normalized.server.headers ?? {}).map(
-              ([key, value]) => [
-                key,
-                Array.isArray(value) ? value.join(", ") : value,
-              ],
-            ),
+          ...applicationSettings,
+          ...productionSettings(
+            context.config,
+            normalized.server,
+            runtimeAssets,
+            serverLogLevel(rsbuild.logger.level),
           ),
-          silent:
-            rsbuild.logger.level === "silent" ||
-            rsbuild.logger.level === "error" ||
-            rsbuild.logger.level === "warn",
+          immutableAssets: assets.immutableAssets,
+          origins,
+          csp: cspHeader,
         },
       });
       rsbuild.logger.success(
@@ -358,9 +158,9 @@ async function initializeBackend(
       validateCspHeaders(normalized.server.headers, cspHeader);
 
       const runningServer = await provider.startDev({
-        application: summary.application,
+        application: applicationSettings.application,
         base: normalized.server.base,
-        resourceProxies: mountedProxies,
+        resourceProxies,
         csp: cspHeader,
         root: context.root,
         server: {
@@ -373,12 +173,11 @@ async function initializeBackend(
           target: context.target,
           mode: context.mode,
           logger: context.logger,
-          logLevel:
-            rsbuild.logger.level === "log" ? "info" : rsbuild.logger.level,
+          logLevel: serverLogLevel(rsbuild.logger.level),
           options: context.config.server.options ?? {},
         },
         bridge: server,
-        websocketPath,
+        websocketPath: hmr.websocketPath,
         backends: context.config.backends,
       });
 
@@ -395,17 +194,21 @@ async function initializeBackend(
       server.printUrls();
       const details: [string, string][] = serverUrls.map((url) => [
         "Адрес сервера",
-        formatDestination(new URL(summary.base, url).href),
+        formatDestination(new URL(applicationSettings.base, url).href),
       ]);
       details.push(["HMR", normalized.dev.hmr ? "включён" : "выключен"]);
-      if (externalPrefix) {
+      if (hmr.externalPrefix) {
         details.push([
           "Внешний путь (ingress)",
-          `${externalPrefix}${summary.base}`,
+          `${hmr.externalPrefix}${applicationSettings.base}`,
         ]);
       }
       rsbuild.logger.info(
-        formatCommandSummary({ ...summary, command: "dev", details }),
+        formatCommandSummary({
+          ...applicationSettings,
+          command: "dev",
+          details,
+        }),
       );
 
       return runningServer;
