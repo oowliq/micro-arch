@@ -311,6 +311,15 @@ importers:
         specifier: 1.4.32
         version: 1.4.32(@sinclair/typebox@0.34.52)(@types/bun@1.4.5)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0(supports-color@8.1.1))(openapi-types@12.1.3)(typescript@7.0.2)
 
+  packages/plugin-kubernetes-entry-point:
+    dependencies:
+      '@micro-chef/core':
+        specifier: workspace:*
+        version: link:../core
+      '@micro-chef/plugin-rsbuild':
+        specifier: workspace:*
+        version: link:../plugin-rsbuild
+
   packages/plugin-module-federation:
     dependencies:
       '@micro-chef/core':

@@ -9,19 +9,20 @@ Micro Chef объединяет конфигурацию приложения, �
 
 ## Карта пакетов
 
-| Пакет                                  | Ответственность                                                                                                                                 |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@micro-chef/cli`                      | Исполняемая команда `chef`, публичный фасад конфигурации, пресеты, окружение, валидация, разбор аргументов, сигналы процесса, создание проектов |
-| `@micro-chef/core`                     | Граф Chef-плагинов, реестр команд, hooks, extension points, сессия команды, освобождение ресурсов, общий логгер                                 |
-| `@micro-chef/plugin-rsbuild`           | Команды build/dev/preview, отображение настроек Chef в Rsbuild, композиция технической конфигурации, проверки защищённых параметров             |
-| `@micro-chef/server`                   | Нейтральный `ServerProvider`, HTTP-контракты, backend/resource proxy, заголовки, CSP, runtime-настройки и общие серверные утилиты               |
-| `@micro-chef/plugin-elysia`            | Реализация провайдера на Elysia, серверные модули, dev-мост и production-артефакт                                                               |
-| `@micro-chef/plugin-module-federation` | Управляемая интеграция Module Federation, команда `types`, remote entry, получение типов и регистрация remote-прокси                            |
-| `@micro-chef/plugin-openapi`           | Генерация типов, Fetch-клиентов и дополнительных интеграций через Kubb                                                                          |
-| `@micro-chef/plugin-tailwind`          | Подключение Tailwind CSS 3 при наличии конфигурации в приложении                                                                                |
-| `@micro-chef/plugin-tanstack-router`   | Генерация маршрутов и разделение кода для приложений с TanStack Router                                                                          |
-| `@micro-chef/server-feature-proxy`     | Выбор источника микрофронтов на feature-стенде и выбор backend в Kubernetes                                                                     |
-| `@micro-chef/runtime`                  | Браузерные `appUrl`, `deploymentPath` и синхронный `getRuntimeConfig`                                                                           |
+| Пакет                                       | Ответственность                                                                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@micro-chef/cli`                           | Исполняемая команда `chef`, публичный фасад конфигурации, пресеты, окружение, валидация, разбор аргументов, сигналы процесса, создание проектов |
+| `@micro-chef/core`                          | Граф Chef-плагинов, реестр команд, hooks, extension points, сессия команды, освобождение ресурсов, общий логгер                                 |
+| `@micro-chef/plugin-rsbuild`                | Команды build/dev/preview, отображение настроек Chef в Rsbuild, композиция технической конфигурации, проверки защищённых параметров             |
+| `@micro-chef/server`                        | Нейтральный `ServerProvider`, HTTP-контракты, backend/resource proxy, заголовки, CSP, runtime-настройки и общие серверные утилиты               |
+| `@micro-chef/plugin-elysia`                 | Реализация провайдера на Elysia, серверные модули, dev-мост и production-артефакт                                                               |
+| `@micro-chef/plugin-module-federation`      | Управляемая интеграция Module Federation, команда `types`, remote entry, получение типов и регистрация remote-прокси                            |
+| `@micro-chef/plugin-openapi`                | Генерация типов, Fetch-клиентов и дополнительных интеграций через Kubb                                                                          |
+| `@micro-chef/plugin-tailwind`               | Подключение Tailwind CSS 3 при наличии конфигурации в приложении                                                                                |
+| `@micro-chef/plugin-tanstack-router`        | Генерация маршрутов и разделение кода для приложений с TanStack Router                                                                          |
+| `@micro-chef/plugin-kubernetes-entry-point` | Удаление корневого `index.html` после сборки в режиме `prod` для Kubernetes                                                                     |
+| `@micro-chef/server-feature-proxy`          | Выбор источника микрофронтов на feature-стенде и выбор backend в Kubernetes                                                                     |
+| `@micro-chef/runtime`                       | Браузерные `appUrl`, `deploymentPath` и синхронный `getRuntimeConfig`                                                                           |
 
 Сборщик, браузер и сервер используют единые правила для имён контейнеров
 и внутренних путей микрофронтов. Они находятся в `@micro-chef/runtime/internal`.

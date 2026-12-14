@@ -1,0 +1,1 @@
+export { createKubernetesEntryPointPlugin } from "./plugin";

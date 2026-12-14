@@ -1,5 +1,10 @@
 # Переработка инфраструктуры Micro Chef
 
+Пакет `@micro-chef/plugin-kubernetes-entry-point` подключается явно и
+обрабатывает `afterCommand` после успешного build. Плагин использует
+`BuildConfig` из `@micro-chef/plugin-rsbuild` и не зависит от CLI.
+[Условия удаления HTML](CONFIGURATION.md#точка-входа-для-kubernetes).
+
 Расширение 2026-12-14: отдельный `@micro-chef/plugin-tanstack-router`
 регистрирует contributor в `rsbuildConfigPoint`. В build/dev он подключает
 Rspack-адаптер TanStack при прямой зависимости `@tanstack/react-router` в

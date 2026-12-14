@@ -386,6 +386,31 @@ preview доступен при чтении исходного конфига, 
 Standalone-сервер не читает target и не запускает трансформеры повторно.
 Этот параметр не создаёт Kubernetes-манифесты и не выполняет деплой.
 
+## Точка входа для Kubernetes
+
+Если remote загружается только через Federation, подключите плагин в проекте
+или общем пресете. Стандартный пресет сохраняет HTML.
+
+```ts
+import { defineConfig } from "@micro-chef/cli";
+import { createKubernetesEntryPointPlugin } from "@micro-chef/plugin-kubernetes-entry-point";
+
+export default defineConfig({
+  app: { scope: "demo", name: "widgets" },
+  plugins: [createKubernetesEntryPointPlugin()],
+});
+```
+
+После успешной сборки `chef build --mode prod --target kubernetes` плагин
+удаляет только корневой `index.html` из итогового каталога с учётом `--out-dir`.
+Отсутствие файла допустимо. Вложенные HTML и манифесты остаются на месте.
+При стандартном режиме `production` плагин пропускает удаление.
+
+Чтобы оставить страницу и SPA-навигацию, укажите в корне конфигурации
+`attributes: { "save-k8s-prod-entry-point": "true" }`. Учитывается только
+строка `"true"` после трансформеров. Одноимённый ключ в `app.attributes`
+на это решение не влияет.
+
 ## Production
 
 Build сохраняет готовые backend URL, host, port и server.options в серверном артефакте.

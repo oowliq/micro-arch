@@ -47,6 +47,7 @@ try {
     "plugin-rsbuild",
     "plugin-module-federation",
     "plugin-openapi",
+    "plugin-kubernetes-entry-point",
     "plugin-tailwind",
     "plugin-tanstack-router",
     "server-feature-proxy",
@@ -164,6 +165,7 @@ try {
   await writeFile(
     join(consumer, "chef.config.ts"),
     `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
+import { createKubernetesEntryPointPlugin } from '@micro-chef/plugin-kubernetes-entry-point';
 import { createTailwindPlugin } from '@micro-chef/plugin-tailwind';
 import { createTanStackRouterPlugin } from '@micro-chef/plugin-tanstack-router';
 const company = definePreset({extends:createDefaultPreset({federation:false}),configTransformers:[async config => ({
@@ -172,7 +174,7 @@ const company = definePreset({extends:createDefaultPreset({federation:false}),co
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
-  plugins:[createTailwindPlugin(), createTanStackRouterPlugin()],
+  plugins:[createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
   server:{modules:["@micro-chef/server-feature-proxy"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
@@ -236,6 +238,19 @@ export default defineServer({ routes(app, context) {
     output.includes("remote-smoke-kubernetes"),
     "Установленный CLI должен выполнять chef.env.ts",
   );
+  const entryPoint = join(consumer, "dist/index.html");
+  assert(
+    await Bun.file(entryPoint).exists(),
+    "В режиме smoke нужен index.html",
+  );
+  await command(
+    [installedBin, "build", "--mode", "prod", "--target", "kubernetes"],
+    consumer,
+  );
+  assert(
+    !(await Bun.file(entryPoint).exists()),
+    "Установленный плагин должен удалить index.html для prod в Kubernetes",
+  );
   await writeFile(
     join(consumer, "plugin.ts"),
     `
@@ -257,6 +272,7 @@ import {
   type ResolvedChefConfig,
 } from "@micro-chef/cli";
 
+import { createKubernetesEntryPointPlugin } from "@micro-chef/plugin-kubernetes-entry-point";
 import { createTanStackRouterPlugin, type TanStackRouterOptions } from "@micro-chef/plugin-tanstack-router";
 const routerOptions: TanStackRouterOptions = { autoCodeSplitting: false };
 const routerPlugin = createTanStackRouterPlugin(routerOptions);
@@ -325,6 +341,7 @@ export default defineConfig({
   app: { scope: "test", name: "typed" },
   server: { options: { service: "typed" } },
   plugins: [
+    createKubernetesEntryPointPlugin(),
     definePlugin({
       id: "typed",
       apiVersion: 1,

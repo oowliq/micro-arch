@@ -161,6 +161,13 @@ Dev/build/production entry points обслуживают реализацию п
 
 `@micro-chef/plugin-openapi` экспортирует только `createOpenApiPlugin` и `OpenApiOptions`. Внутренние `generateOpenApi`, `detectGenerators`, Kubb adapter и output helpers не входят в корневой API. Пользователь управляет генерацией через подключённый плагин и команду `openapi`. См. [полное руководство](../../plugins/openapi/).
 
+## `@micro-chef/plugin-kubernetes-entry-point`
+
+Фабрика `createKubernetesEntryPointPlugin()` создаёт Chef-плагин с id
+`chef:kubernetes-entry-point`. Он требует `chef:rsbuild` и удаляет корневой
+`index.html` после успешной сборки в режиме `prod` для `kubernetes`.
+[Подключение и исключения](../../plugins/kubernetes-entry-point/).
+
 ## `@micro-chef/runtime`
 
 Браузерная точка входа содержит три функции и тип:

@@ -51,8 +51,8 @@ pnpm --filter @micro-chef-example/host dev
 - **Bun** — runtime, тесты и единственный форматтер (`pnpm format`, `pnpm format:check`). В закреплённом Bun 1.4.5 есть `bun fmt`; команды `bun lint` в проверенном бинарнике нет.
 - **Biome** — только линтер (`pnpm lint`); его форматтер отключён. Правила требуют блоков у условий и циклов. Prettier удалён.
 - **pnpm** — зависимости и workspace, единственный lockfile.
-- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает одиннадцать пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
-- **tsdown 0.23.7** — сборка всех одиннадцати пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
+- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает пакеты из `packages/*`. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
+- **tsdown 0.23.7** — сборка всех пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
 - **TypeScript** — отдельная проверка типов (`tsc --noEmit`).
 - **Zod** — runtime-валидация `chef.config.ts`: ошибки содержат путь поля, а не дамп входных значений.
 - **Commander** — глобальные и командные options, типы значений и справка. Плагины регистрируют команды через независимый контракт Core.
@@ -215,6 +215,9 @@ Rsdoctor не загружается. Для `dev` и `preview` флаг нед�
 По умолчанию — `standalone`. Например, `chef build --mode staging --target kubernetes`.
 Фабрика конфига, `configTransformers` и `chef.env.ts` получают `context.target`;
 backend-адреса фиксируются при сборке. [Пример трансформера](docs/CONFIGURATION.md#назначение-сборки-target).
+
+Для remote без собственной страницы можно подключить [`@micro-chef/plugin-kubernetes-entry-point`](docs/CONFIGURATION.md#точка-входа-для-kubernetes).
+Он действует только при `chef build --mode prod --target kubernetes`.
 
 CLI читает env из root проекта **до импорта `chef.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/chef.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
 
