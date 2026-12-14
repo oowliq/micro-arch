@@ -1,5 +1,12 @@
 # Переработка инфраструктуры Micro Chef
 
+Расширение 2026-12-14: отдельный `@micro-chef/plugin-tailwind` с Tailwind CSS 3
+и PostCSS регистрирует contributor в `rsbuildConfigPoint`. Он активен только
+для build/dev при наличии `tailwind.config.*` в root приложения. Setup
+синхронный; зависимости и конфиг загружаются лениво. Core, ChefConfig и
+стандартный пресет не меняются.
+[Подключение](../website/src/content/docs/guides/react-styles.md#tailwind-css-3).
+
 Расширение 2026-12-10: `federation.runtimePlugins` задаёт пути или пары
 `[путь, options]`, разрешаемые от root приложения и подключаемые после встроенных
 runtime-плагинов. Пресеты заменяют список целиком; Core не меняется.

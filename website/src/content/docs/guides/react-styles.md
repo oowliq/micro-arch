@@ -96,6 +96,61 @@ export function Card() {
 использует такие declarations, генерируйте их перед проверкой либо задайте
 явную политику хранения в проекте.
 
+## Tailwind CSS 3
+
+Отдельный Chef-плагин `@micro-chef/plugin-tailwind` содержит Tailwind CSS 3
+и PostCSS. Добавьте пакет в devDependencies приложения или dependencies
+своего Chef-пресета и подключите фабрику:
+
+```ts
+import { defineConfig } from "@micro-chef/cli";
+import { createTailwindPlugin } from "@micro-chef/plugin-tailwind";
+
+export default defineConfig({
+  app: { scope: "demo", name: "catalog" },
+  plugins: [createTailwindPlugin()],
+});
+```
+
+Плагин включается в `chef dev` и `chef build`, только если в корне приложения
+есть Tailwind-конфиг. Поиск идёт в порядке `tailwind.config.js`, `.cjs`, `.mjs`,
+`.ts`, `.cts`, `.mts`; используется первый найденный файл. Конфиг пресета
+не подставляется вместо конфига приложения. Без файла PostCSS-настройки
+не меняются. В стандартный пресет плагин не включён.
+
+Пример `tailwind.config.ts`:
+
+```ts
+export default {
+  content: {
+    relative: true,
+    files: ["./src/**/*.{html,js,jsx,ts,tsx}"],
+  },
+  theme: { extend: {} },
+  plugins: [],
+};
+```
+
+`relative: true` привязывает пути `content` к Tailwind-конфигу, а не к рабочему
+каталогу процесса. Затем импортируйте `src/styles.css` из entry приложения:
+
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+```
+
+Отдельные зависимости `tailwindcss`, `postcss` и файл `postcss.config.*`
+для этой обработки не нужны. Префиксы CSS обрабатывает стандартный Rsbuild
+через Lightning CSS; дополнительный Autoprefixer не требуется.
+Существующие PostCSS-плагины сохраняются. При переходе с ручной настройки
+удалите из неё повторную регистрацию `tailwindcss`.
+
+Tailwind-конфиг загружается лениво при компиляции CSS. `--help` и `preview`
+его не исполняют; ошибочный конфиг приводит к ошибке компиляции.
+После добавления или удаления Tailwind-конфига перезапустите `chef dev`.
+Tailwind CSS 4 этим плагином не поддерживается.
+
 ## React и Federation
 
 Автоматическая поддержка JSX не делает React shared-зависимостью.

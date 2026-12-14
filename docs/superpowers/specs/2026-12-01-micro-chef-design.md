@@ -1,5 +1,11 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-14: opt-in Chef-плагин `@micro-chef/plugin-tailwind`
+> содержит Tailwind CSS 3 и PostCSS, подключает обработку в build/dev при
+> наличии `tailwind.config.*` в корне приложения через `rsbuildConfigPoint`.
+> Core и стандартный пресет не меняются.
+> [Контракт](../../../website/src/content/docs/guides/react-styles.md#tailwind-css-3).
+
 > Расширение 2026-12-10: `federation.runtimePlugins` подключает пользовательские
 > runtime-плагины MF после встроенных. Поддержаны пути и `[путь, options]`;
 > ссылки разрешаются от root приложения, список в пресетах заменяется целиком.

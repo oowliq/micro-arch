@@ -1,0 +1,63 @@
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { definePlugin } from "@micro-chef/core";
+import { rsbuildConfigPoint } from "@micro-chef/plugin-rsbuild";
+
+const configNames = [
+  "tailwind.config.js",
+  "tailwind.config.cjs",
+  "tailwind.config.mjs",
+  "tailwind.config.ts",
+  "tailwind.config.cts",
+  "tailwind.config.mts",
+];
+
+export function createTailwindPlugin() {
+  return definePlugin({
+    id: "chef:tailwind",
+    apiVersion: 1,
+    requires: ["chef:rsbuild"],
+
+    setup(api) {
+      api.extensions.contribute(rsbuildConfigPoint, async (config, context) => {
+        if (context.command !== "build" && context.command !== "dev") {
+          return config;
+        }
+
+        const files = await readdir(context.root, { withFileTypes: true });
+        const configName = configNames.find((name) =>
+          files.some(
+            (file) =>
+              file.name === name && (file.isFile() || file.isSymbolicLink()),
+          ),
+        );
+
+        if (!configName) {
+          return config;
+        }
+
+        const [{ default: tailwindcss }, { default: postcss }] =
+          await Promise.all([import("tailwindcss"), import("postcss")]);
+        const existingPostcss = config.tools?.postcss ?? [];
+
+        return {
+          ...config,
+          tools: {
+            ...config.tools,
+            postcss: [
+              ...(Array.isArray(existingPostcss)
+                ? existingPostcss
+                : [existingPostcss]),
+              (options, { addPlugins }) => {
+                options.implementation = postcss;
+                addPlugins(
+                  tailwindcss({ config: join(context.root, configName) }),
+                );
+              },
+            ],
+          },
+        };
+      });
+    },
+  });
+}

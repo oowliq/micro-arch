@@ -51,8 +51,8 @@ pnpm --filter @micro-chef-example/host dev
 - **Bun** — runtime, тесты и единственный форматтер (`pnpm format`, `pnpm format:check`). В закреплённом Bun 1.4.5 есть `bun fmt`; команды `bun lint` в проверенном бинарнике нет.
 - **Biome** — только линтер (`pnpm lint`); его форматтер отключён. Правила требуют блоков у условий и циклов. Prettier удалён.
 - **pnpm** — зависимости и workspace, единственный lockfile.
-- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает девять пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
-- **tsdown 0.23.7** — сборка всех девяти пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
+- **Turborepo** — порядок сборки пакетов, кеш JS/declarations, typecheck и unit-тестов. `pnpm build` собирает десять пакетов. Интеграции, браузеры и установка tarballs не кешируются. App dev/build передают shell-переменные `PUBLIC_*`; дополнительные переменные для конфигурации разрешаются явно в `turbo.json`.
+- **tsdown 0.23.7** — сборка всех десяти пакетов в ESM и выпуск `.d.ts`; общие настройки в `tsdown.config.ts`, entry points — в scripts пакетов. Зависимости остаются внешними, динамические импорты сохраняют ленивую загрузку.
 - **TypeScript** — отдельная проверка типов (`tsc --noEmit`).
 - **Zod** — runtime-валидация `chef.config.ts`: ошибки содержат путь поля, а не дамп входных значений.
 - **Commander** — глобальные и командные options, типы значений и справка. Плагины регистрируют команды через независимый контракт Core.
@@ -370,6 +370,11 @@ Handler экспортирует `async run(ctx, options)`. В `ctx` досту�
 `requires` задаёт обязательные зависимости; `before`/`after` — порядок между присутствующими плагинами. Дубликаты id/команд/aliases и циклы запрещены. Setup синхронный и только регистрирует возможности. Hooks: `beforeCommand`, `afterCommand`, `onCommandError`. Регистрация закрывается после setup.
 
 Chef-плагин расширяет CLI и lifecycle. Rsbuild-плагин расширяет сборку. Для второго используйте `rsbuild.configure` или `api.extensions.contribute(rsbuildConfigPoint, ...)` из `@micro-chef/plugin-rsbuild`. Полный пример отдельной команды — [examples/command-plugin](examples/command-plugin/plugin.ts).
+
+Tailwind CSS 3 подключается отдельным `@micro-chef/plugin-tailwind`:
+`plugins: [createTailwindPlugin()]`. Плагин содержит PostCSS и активируется
+при наличии `tailwind.config.*` в корне приложения.
+[Подключение и пример](website/src/content/docs/guides/react-styles.md#tailwind-css-3).
 
 ## Пресеты
 

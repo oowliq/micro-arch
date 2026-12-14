@@ -1,5 +1,25 @@
 # Состояние Micro Chef
 
+## Tailwind CSS 3 — 2026-12-14
+
+- Добавлен отдельный opt-in `@micro-chef/plugin-tailwind` с фабрикой
+  `createTailwindPlugin()`, зависимостями Tailwind CSS 3 и PostCSS 8.
+  Пакет подключается в `plugins` приложения или Chef-пресета.
+- Contributor активен в build/dev при наличии `tailwind.config.*` в root
+  приложения. Форматы: js/cjs/mjs/ts/cts/mts в порядке приоритета Tailwind 3.
+  Без конфига настройки не меняются; help/preview не исполняют Tailwind-конфиг.
+  Существующие PostCSS-конфиги и цепочки настроек сохраняются.
+- Core, ChefConfig и стандартный пресет не расширены. Добавлены сборка пакета
+  в граф проверок, tarball smoke и руководство по подключению.
+- Выполнены code-simplifier, финальный craftsmanship-проход и ревью diff.
+  `pnpm check`: **37/37 задач** (27 из кеша), **413 unit**, **146 integration**,
+  **53 Chromium**, десять tarballs и сайт. Проверены генерация классов и
+  `@apply` в build/dev, TS-конфиг, сосуществование с PostCSS-плагинами,
+  ошибка компиляции и ленивый help. Tarball smoke собирает CSS без установки
+  Tailwind/PostCSS в приложение. macOS arm64, Bun 1.4.5;
+  Windows/Linux CI не запускались. Пакеты не опубликованы.
+  [Подключение](../website/src/content/docs/guides/react-styles.md#tailwind-css-3).
+
 ## Feature backend по Kubernetes DNS — 2026-12-11
 
 - Корневой модуль `@micro-chef/server-feature-proxy` автоматически включает

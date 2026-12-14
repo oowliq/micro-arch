@@ -47,6 +47,7 @@ try {
     "plugin-rsbuild",
     "plugin-module-federation",
     "plugin-openapi",
+    "plugin-tailwind",
     "server-feature-proxy",
     "cli",
   ]) {
@@ -126,12 +127,20 @@ try {
 
   await mkdir(join(consumer, "src"));
   await writeFile(
+    join(consumer, "tailwind.config.cjs"),
+    "module.exports = { content: ['./src/**/*.tsx'], theme: { extend: { spacing: { chef: '37px' } } } };",
+  );
+  await writeFile(
+    join(consumer, "src/tailwind.css"),
+    "@tailwind utilities; .tailwind-check { @apply p-chef; }",
+  );
+  await writeFile(
     join(consumer, "src/app.module.scss"),
     "$gap: 17px; .content { padding: $gap; }",
   );
   await writeFile(
     join(consumer, "src/index.tsx"),
-    'import styles from "./app.module.scss"; import { appUrl, deploymentPath, getRuntimeConfig } from "@micro-chef/runtime"; document.documentElement.dataset.runtime = getRuntimeConfig().apiUrl; import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p className={styles.content}>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
+    'import "./tailwind.css"; import styles from "./app.module.scss"; import { appUrl, deploymentPath, getRuntimeConfig } from "@micro-chef/runtime"; document.documentElement.dataset.runtime = getRuntimeConfig().apiUrl; import { createRoot } from "react-dom/client"; document.documentElement.dataset.server = appUrl("/api/health"); document.documentElement.dataset.api = deploymentPath("/api"); createRoot(document.getElementById("root")!).render(<p className={styles.content}>{import.meta.env.PUBLIC_TEST + import.meta.env.PUBLIC_REMOTE_TEST}</p>);',
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
@@ -141,12 +150,14 @@ try {
   await writeFile(
     join(consumer, "chef.config.ts"),
     `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
+import { createTailwindPlugin } from '@micro-chef/plugin-tailwind';
 const company = definePreset({extends:createDefaultPreset({federation:false}),configTransformers:[async config => ({
     ...config,backends:[{from:'/api',to:'http://127.0.0.1:8080'}]
   })]});
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
+  plugins:[createTailwindPlugin()],
   server:{modules:["@micro-chef/server-feature-proxy"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
@@ -176,6 +187,19 @@ export default defineServer({ routes(app, context) {
     ).includes("content"),
     "Установленный CLI должен генерировать типы Sass Modules",
   );
+  const cssDirectory = join(consumer, "dist/static/css");
+  const styles = (
+    await Promise.all(
+      (await readdir(cssDirectory)).map((file) =>
+        readFile(join(cssDirectory, file), "utf8"),
+      ),
+    )
+  ).join("\n");
+  assert(
+    styles.includes("padding:37px"),
+    "Установленный Tailwind-плагин должен компилировать CSS без зависимостей приложения",
+  );
+  assert(!styles.includes("@apply"));
   const js = join(consumer, "dist/static/js");
   const output = (
     await Promise.all(
