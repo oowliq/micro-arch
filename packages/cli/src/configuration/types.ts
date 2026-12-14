@@ -20,6 +20,7 @@ export interface ChefConfigContext extends Readonly<ConfigContext> {
 
 /** Values composed before validation; presets or transformers may supply app fields. */
 export interface ChefConfigValues {
+  attributes?: Record<string, string>;
   runtimeConfig?: RuntimeConfigBindings;
   security?: SecurityOptions;
   basePath?: string;
@@ -69,6 +70,7 @@ export function definePreset<Preset extends ChefPreset>(
 
 /** Configuration available to commands after defaults, CLI overrides and path resolution. */
 export interface ResolvedChefConfig {
+  attributes?: Readonly<Record<string, string>>;
   runtimeConfig?: RuntimeConfigBindings;
   security: Readonly<SecurityOptions>;
   basePath: string;

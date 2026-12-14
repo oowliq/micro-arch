@@ -198,8 +198,9 @@ test("transformer errors remain safe with debug enabled", async () => {
   expect(result.messages).not.toContain("private-sentinel");
 });
 
-test("plugin commands consume transformed frontend and backend attributes", async () => {
+test("plugin commands consume transformed global, frontend and backend attributes", async () => {
   const result = await runProject(["inspect"], {
+    attributes: { team: "platform" },
     app: { ...app, attributes: { team: "catalog" } },
     preset: {},
     backends: [
@@ -221,6 +222,7 @@ test("plugin commands consume transformed frontend and backend attributes", asyn
     configTransformers: [
       (config) => ({
         ...config,
+        attributes: { ...config.attributes, channel: "beta" },
         app: {
           ...config.app,
           attributes: { ...config.app?.attributes, region: "eu" },
@@ -243,6 +245,7 @@ test("plugin commands consume transformed frontend and backend attributes", asyn
                   federation === false ? undefined : federation.remotes?.[0];
                 context.logger.info(
                   JSON.stringify({
+                    global: context.config.attributes,
                     app: app.attributes,
                     backend: backends[0]?.attributes,
                     remote:
@@ -260,6 +263,7 @@ test("plugin commands consume transformed frontend and backend attributes", asyn
   });
   expect(result.code, result.messages).toBe(0);
   expect(JSON.parse(result.messages)).toEqual({
+    global: { team: "platform", channel: "beta" },
     app: { team: "catalog", region: "eu" },
     backend: { service: "catalog-api" },
     remote: { service: "widgets" },

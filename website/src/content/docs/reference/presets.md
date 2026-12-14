@@ -66,7 +66,7 @@ defaults
 | `app`, `dev`, `output`, `rsbuild`                           | Один уровень: отдельно каждое известное поле, последнее заданное значение побеждает |
 | `server`                                                    | Такое же объединение полей, кроме специального `modules`                            |
 | `server.modules`                                            | Конкатенация родитель → потомок → проект                                            |
-| `basePath`, `backends`, `runtimeConfig`                     | Замена целиком                                                                      |
+| `attributes`, `basePath`, `backends`, `runtimeConfig`       | Замена целиком                                                                      |
 | `app.attributes`, `server.options`, `server.headers`        | Замена словаря целиком как отдельного поля секции                                   |
 | `federation`                                                | Один уровень; `false` сбрасывает секцию, следующий объект включает её заново        |
 | `federation.exposes`, `remotes`, `shared`, `runtimePlugins` | Замена целиком, без объединения элементов                                           |

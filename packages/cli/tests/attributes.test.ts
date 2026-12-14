@@ -23,6 +23,7 @@ const context = {
 };
 
 const preset: ChefPreset = {
+  attributes: { team: "platform", channel: " beta " },
   app: {
     scope: "test",
     name: "attributes",
@@ -49,6 +50,7 @@ const preset: ChefPreset = {
 
 test("attributes survive preset composition, transformers and immutable resolution", async () => {
   const transform: ChefConfigTransformer = (config) => {
+    expect(config.attributes?.team).toBe("platform");
     expect(config.app?.attributes?.team).toBe("catalog");
     expect(config.backends?.[0]?.attributes?.service).toBe("catalog-api");
     expect(config.federation).toMatchObject({
@@ -68,6 +70,7 @@ test("attributes survive preset composition, transformers and immutable resoluti
   );
   const resolved = resolveChefConfig(prepared, {}, context);
 
+  expect(resolved.attributes).toEqual({ team: "platform", channel: " beta " });
   expect(resolved.app.attributes).toEqual({
     team: "store",
     empty: "",
@@ -88,6 +91,7 @@ test("attributes survive preset composition, transformers and immutable resoluti
       },
     ],
   });
+  expect(Object.isFrozen(resolved.attributes)).toBe(true);
   expect(Object.isFrozen(resolved.app.attributes)).toBe(true);
   expect(Object.isFrozen(resolved.backends[0]?.attributes)).toBe(true);
   if (resolved.federation !== false) {
@@ -101,17 +105,29 @@ test("attributes survive preset composition, transformers and immutable resoluti
   expect(Object.isFrozen(preset.app?.attributes)).toBe(false);
 });
 
-test("app attributes replace the inherited dictionary and an empty dictionary clears it", async () => {
-  for (const [attributes, expected] of [
-    [undefined, { team: "catalog", empty: "", label: " Каталог " }],
-    [{ region: "eu" }, { region: "eu" }],
-    [{}, {}],
-  ] as const) {
-    const config = await prepareChefConfig(
+test("global and app attributes replace their inherited dictionaries independently", async () => {
+  const overrides: ChefPreset["attributes"][] = [
+    undefined,
+    { region: "eu" },
+    {},
+  ];
+
+  for (const attributes of overrides) {
+    const appConfig = await prepareChefConfig(
       { preset, app: { attributes } },
       context,
     );
-    expect(config.app?.attributes).toEqual(expected);
+    expect(appConfig.app?.attributes).toEqual(
+      attributes ?? preset.app?.attributes,
+    );
+    expect(appConfig.attributes).toEqual(preset.attributes);
+
+    const globalConfig = await prepareChefConfig(
+      { preset, attributes },
+      context,
+    );
+    expect(globalConfig.attributes).toEqual(attributes ?? preset.attributes);
+    expect(globalConfig.app?.attributes).toEqual(preset.app?.attributes);
   }
 });
 
@@ -132,6 +148,13 @@ test("all configuration stages reject non-string attribute values without exposi
       { nested: "private-sentinel" },
     ]) {
       for (const [input, path] of [
+        [
+          {
+            app: { scope: "test", name: "invalid" },
+            attributes: { tag: value },
+          },
+          "attributes.tag",
+        ],
         [
           {
             app: { scope: "test", name: "invalid", attributes: { tag: value } },

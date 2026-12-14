@@ -45,6 +45,13 @@ const invalidEnvLoader: import("../src/index").EnvLoader = async () => ({
 void invalidEnvLoader;
 
 const attributedConfig: import("../src/index").ChefConfig = {
+  attributes: { channel: "beta" },
+  rsbuild: {
+    configure(_config, context) {
+      const channel: string | undefined = context.config.attributes?.channel;
+      void channel;
+    },
+  },
   dev: { host: "localhost", port: 3001 },
   app: { scope: "test", name: "typed", attributes: { team: "catalog" } },
   backends: [
@@ -67,6 +74,8 @@ const attributedConfig: import("../src/index").ChefConfig = {
 void attributedConfig;
 
 const invalidAttributes: import("../src/index").ChefConfig = {
+  // @ts-expect-error Global attribute values must be strings.
+  attributes: { enabled: true },
   app: {
     // @ts-expect-error App attribute values must be strings.
     attributes: { enabled: true },

@@ -242,6 +242,7 @@ const serverOptions = {
 };
 
 export const chefConfigSchema = z.strictObject({
+  attributes: attributesSchema.optional(),
   runtimeConfig: runtimeConfigSchema.optional(),
   security: z.strictObject({ csp: cspSchema.optional() }).prefault({}),
   basePath: basePathSchema.refine(

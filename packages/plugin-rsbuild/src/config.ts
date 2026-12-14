@@ -18,6 +18,7 @@ export interface RsbuildOptions {
 }
 
 export interface BuildConfig {
+  attributes?: Readonly<Record<string, string>>;
   runtimeConfig?: RuntimeConfigBindings;
   security?: SecurityOptions;
   basePath: string;
