@@ -156,6 +156,28 @@ inline JavaScript и nonce-placeholder не нужны.
 bootstrap добавить D+A, как и к другим managed assets. Если генерация HTML
 отключена, bootstrap не добавляется.
 
+### Новый remote в старом локальном host
+
+`appUrl` поддерживает старый dev-прокси: если страница открыта на `localhost`,
+`127.0.0.1` или `[::1]`, содержит строковый `window.__MAIN_MFE_BASE_PATH` и не
+содержит Chef deployment meta или bootstrap-маркер
+`script[data-chef-main-mfe-base-path]`, API remote с другого origin направляется
+на origin страницы. Путь состоит из legacy-префикса и собственного mount remote.
+Например, `/demo-shell` и `https://apps.example.com/demo-layout/` дают
+`http://localhost:3050/demo-shell/demo-layout/api/events` для `appUrl("/api/events")`.
+Для WebSocket смените протокол результата на `ws:` или `wss:` как обычно.
+
+Старый host должен уже проксировать этот mount на сервер remote с сохранением
+Cookie. Браузер прикладывает cookies локального host; runtime не читает и не
+копирует токены. Вложенный маршрут страницы не влияет на префикс прокси.
+
+Явный `server.publicUrl` сохраняет приоритет. Уже локальные адреса, загрузка
+ресурсов, новый Chef host и страницы на нелокальных доменах не переключаются.
+Нестандартные локальные DNS-имена автоматически не распознаются. Префикс
+проверяется как путь; URL, query, fragment и выход за mount отклоняются.
+Для включения совместимости обновите Chef/runtime и пересоберите remote;
+изменять вызовы `appUrl` и пересобирать старый host не требуется.
+
 ### Имена контейнеров Module Federation
 
 Chef постоянно использует прежнюю схему имён Micro Arch, без флага:

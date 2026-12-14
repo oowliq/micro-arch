@@ -1,5 +1,10 @@
 import { deploymentPath } from "./deployment";
-import { prefixDeploymentPath } from "./paths";
+import {
+  deploymentMetaName,
+  mainMfeBasePathAttribute,
+  normalizeDeploymentPrefix,
+  prefixDeploymentPath,
+} from "./paths";
 
 declare const __webpack_public_path__: string;
 declare const __CHEF_SERVER_PUBLIC_URL__: string | null;
@@ -12,6 +17,7 @@ interface AppAddress {
   pageUrl?: string;
   deploymentPrefix?: string;
   resource?: boolean;
+  legacyHostBasePath?: string;
 }
 
 /** Resolve within a compilation's mount, never within the host page's route. */
@@ -80,6 +86,26 @@ export function resolveAppUrl(path: string, context: AppAddress): string {
       /(\/__chef\/apps\/[^/]+\/)assets\/$/,
       "$1server/",
     );
+
+    if (
+      !context.resource &&
+      context.legacyHostBasePath !== undefined &&
+      context.pageUrl
+    ) {
+      const page = new URL(context.pageUrl);
+      if (
+        /^https?:$/.test(page.protocol) &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(page.hostname) &&
+        address.origin !== page.origin
+      ) {
+        const prefix = normalizeDeploymentPrefix(context.legacyHostBasePath);
+        // The legacy dev host mounts each remote's server below its own proxy prefix.
+        address = new URL(
+          prefixDeploymentPath(prefix, address.pathname),
+          page.origin,
+        );
+      }
+    }
   }
 
   return new URL(`.${path}`, address).href;
@@ -114,5 +140,23 @@ function compilationAddress(): AppAddress {
     automaticAssets:
       typeof __CHEF_AUTO_ASSETS__ === "undefined" || __CHEF_AUTO_ASSETS__,
     pageUrl: globalThis.location?.href,
+    legacyHostBasePath: readLegacyHostBasePath(),
   };
+}
+
+function readLegacyHostBasePath(): string | undefined {
+  const host: typeof globalThis & { __MAIN_MFE_BASE_PATH?: unknown } =
+    globalThis;
+  // Chef also publishes this global, even in static HTML without deployment meta.
+  if (
+    typeof host.__MAIN_MFE_BASE_PATH !== "string" ||
+    typeof document === "undefined" ||
+    document.querySelector(
+      `meta[name="${deploymentMetaName}"], script[${mainMfeBasePathAttribute}]`,
+    )
+  ) {
+    return undefined;
+  }
+
+  return host.__MAIN_MFE_BASE_PATH;
 }

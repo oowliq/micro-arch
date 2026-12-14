@@ -1,5 +1,11 @@
 # Micro Chef: архитектура MVP
 
+> Исправление 2026-12-14: `appUrl` нового remote учитывает dev-прокси старого
+> локального host с `__MAIN_MFE_BASE_PATH`, без Chef meta/bootstrap. API другого
+> origin идёт на loopback origin страницы под legacy-префиксом и mount remote.
+> Явный `server.publicUrl`, ресурсы, Chef host и нелокальные страницы сохраняются.
+> [Контракт](../../DEPLOYMENT.md#новый-remote-в-старом-локальном-host).
+
 > Расширение 2026-12-14: opt-in Chef-плагин `@micro-chef/plugin-tailwind`
 > содержит Tailwind CSS 3 и PostCSS, подключает обработку в build/dev при
 > наличии `tailwind.config.*` в корне приложения через `rsbuildConfigPoint`.

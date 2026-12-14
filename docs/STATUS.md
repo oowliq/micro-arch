@@ -1,5 +1,29 @@
 # Состояние Micro Chef
 
+## Новый remote в старом локальном host — 2026-12-14
+
+- `appUrl` учитывает старый dev-прокси при loopback origin страницы и строковом
+  `__MAIN_MFE_BASE_PATH`, если нет Chef deployment meta/bootstrap. Автоматический
+  API-адрес remote с другого origin становится локальным: префикс host + mount
+  remote. Origin страницы переносится целиком, включая стандартный порт.
+- Явный `server.publicUrl`, ресурсы, уже локальные адреса, новый Chef host и
+  нелокальные страницы сохраняют прежнее поведение. Runtime не читает cookies;
+  существующий прокси host должен передавать их upstream. Для применения нужно
+  обновить Chef/runtime и пересобрать remote. Старый host менять не требуется.
+- Регрессии воспроизведены до исправления: unit URL resolution и Chromium с
+  native MF host, Chef-built remote и настоящими HTTP/WS запросами с HttpOnly
+  cookie. Fixture эмулирует контракт старого host, а не запускает старый CLI.
+  Проверены отсутствие legacy-переменной, Chef meta/bootstrap, HTTP/HTTPS,
+  IPv4/IPv6 loopback, query/fragment и недопустимые префиксы.
+- Выполнены отдельный code-simplifier, craftsmanship-проход и независимое ревью.
+  Замечание о сохранении порта upstream закрыто регрессией RED→GREEN;
+  описание старого и нового host разделено в документации.
+- Финальный `pnpm check` после исправления порта: **37/37 задач** (11 из кеша),
+  **416 unit**, **146 integration**, **54 Chromium**, десять tarballs и сайт.
+  Локально macOS arm64, Bun 1.4.5. Внешний стенд и настоящий старый CLI не
+  проверены; Windows/Linux CI не запускались. Изменения не опубликованы.
+  [Контракт](DEPLOYMENT.md#новый-remote-в-старом-локальном-host).
+
 ## Tailwind CSS 3 — 2026-12-14
 
 - Добавлен отдельный opt-in `@micro-chef/plugin-tailwind` с фабрикой

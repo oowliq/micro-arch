@@ -49,6 +49,77 @@ test("explicit server URLs are independent of CDN assets", () => {
   ).toThrow("server.publicUrl");
 });
 
+test("legacy local hosts route remote APIs through their own proxy mount", () => {
+  for (const origin of [
+    "http://localhost",
+    "https://localhost",
+    "http://localhost:3050",
+    "https://localhost:3050",
+    "http://127.0.0.1:3050",
+    "http://[::1]:3050",
+  ]) {
+    for (const legacyHostBasePath of ["/demo-shell", "/demo-shell/", "/"]) {
+      const context = {
+        assetBase: "https://apps.test:8443/demo-layout/static/js/../../",
+        automaticAssets: true,
+        pageUrl: `${origin}/demo-shell/nested/page`,
+        legacyHostBasePath,
+      };
+      expect(resolveAppUrl("/api/events?q=1#result", context)).toBe(
+        `${origin}${legacyHostBasePath.replace(/\/$/, "")}/demo-layout/api/events?q=1#result`,
+      );
+    }
+  }
+});
+
+test("legacy proxy compatibility preserves explicit servers, resources and existing local URLs", () => {
+  const context = {
+    assetBase: "https://apps.test/demo-layout/",
+    automaticAssets: true,
+    pageUrl: "http://localhost:3050/demo-shell/nested/page",
+    legacyHostBasePath: "/demo-shell",
+  };
+  expect(
+    resolveAppUrl("/api", { ...context, publicUrl: "https://api.test/app" }),
+  ).toBe("https://api.test/app/api");
+  expect(resolveAppUrl("/api", { ...context, resource: true })).toBe(
+    "https://apps.test/demo-layout/api",
+  );
+  expect(
+    resolveAppUrl("/api", {
+      ...context,
+      assetBase: "http://localhost:3050/demo-shell/demo-layout/",
+    }),
+  ).toBe("http://localhost:3050/demo-shell/demo-layout/api");
+  expect(
+    resolveAppUrl("/api", { ...context, pageUrl: "https://host.test/shell/" }),
+  ).toBe("https://apps.test/demo-layout/api");
+  expect(
+    resolveAppUrl("/api", { ...context, legacyHostBasePath: undefined }),
+  ).toBe("https://apps.test/demo-layout/api");
+});
+
+test("legacy proxy prefixes cannot redirect APIs or escape their local mount", () => {
+  for (const legacyHostBasePath of [
+    "//other.test",
+    "https://other.test",
+    "/../shell",
+    "/%2e%2e/shell",
+    "/shell?target=other",
+    "/shell#fragment",
+    "/shell\\other",
+    "/shell/__chef",
+  ]) {
+    const context = {
+      assetBase: "https://apps.test/demo-layout/",
+      automaticAssets: true,
+      pageUrl: "http://localhost:3050/demo-shell/",
+      legacyHostBasePath,
+    };
+    expect(() => resolveAppUrl("/api", context)).toThrow();
+  }
+});
+
 test("remote server proxy uses its separate route and readonly proxy rejects application API", () => {
   const context = {
     automaticAssets: true,

@@ -119,6 +119,21 @@ Helper возвращает абсолютный HTTP(S) URL. Вход — пу�
 
 По умолчанию источник адреса — publicPath собственной компиляции. Это не текущий URL страницы и не mount host. Если host вызывает экспортированную remote-функцию, внутри неё `appUrl` использует адрес remote. Работают вложенная SPA-страница, remote без собственного HTML и отдельные копии runtime.
 
+Исключение для совместимости: старый локальный Micro Arch host с
+`window.__MAIN_MFE_BASE_PATH` направляет API нового remote через свой dev-прокси.
+На `localhost`, `127.0.0.1` и `[::1]` при отсутствии Chef meta/bootstrap адрес
+remote с другого origin становится `origin страницы + legacy-префикс + mount remote`.
+Например, `/demo-shell` и remote под `/demo-layout` дают
+`http://localhost:3050/demo-shell/demo-layout/api/events`.
+Это действует и для WebSocket после смены протокола на `ws:`/`wss:`;
+браузер отправляет локальную cookie, а существующий прокси host передаёт её upstream.
+
+Явный `server.publicUrl`, уже локальные адреса и загрузка ресурсов сохраняют
+прежнее поведение. На нелокальных доменах и в новом Chef host переключения нет.
+Нужно обновить Chef/runtime и пересобрать новый remote; старый host и вызовы
+`appUrl` менять не требуется. Нестандартные локальные DNS-имена автоматически
+не распознаются.
+
 `@micro-chef/runtime` нельзя добавлять в `federation.shared`, включая нативный override MF: каждой компиляции нужен собственный publicPath и runtime config.
 
 ## CDN и `server.publicUrl`
