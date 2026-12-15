@@ -209,7 +209,7 @@ HTML-отчёт `.rsdoctor/rsdoctor-report.html` в корне проекта. �
 Rsdoctor не загружается. Для `dev` и `preview` флаг недоступен.
 Используется brief-режим: статистика сборки без просмотра исходного кода.
 
-`--mode` выбирает `.env.<mode>`: по умолчанию `development` для dev и `production` для остальных команд. Имена `development`/`production` также определяют режим компилятора; пользовательский mode, например `staging`, сохраняет development-компиляцию для dev и production для build/preview.
+`--mode` выбирает `.env.<mode>`: по умолчанию `development` для dev и storybook, `production` для остальных команд. Имена `development`/`production` также определяют режим компилятора; пользовательский mode, например `staging`, сохраняет development-компиляцию для dev и production для build/preview.
 
 `--target standalone|kubernetes` выбирает назначение независимо от `--mode`.
 По умолчанию — `standalone`. Например, `chef build --mode staging --target kubernetes`.
@@ -393,6 +393,11 @@ Tailwind CSS 3 подключается отдельным `@micro-chef/plugin-t
 `plugins: [createTailwindPlugin()]`. Плагин содержит PostCSS и активируется
 при наличии `tailwind.config.*` в корне приложения.
 [Подключение и пример](website/src/content/docs/guides/react-styles.md#tailwind-css-3).
+
+Плагин [Storybook](website/src/content/docs/plugins/storybook.md) добавляет
+`chef storybook` и `chef storybook-build`. Локальные истории используют
+Rsbuild и прокси Elysia. Для импорта remotes включите
+`createStorybookPlugin({ federation: true })`.
 
 ## Пресеты
 

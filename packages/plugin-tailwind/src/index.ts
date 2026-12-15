@@ -1,1 +1,1 @@
-export { createTailwindPlugin } from "./plugin";
+export { createTailwindPlugin, configureComponents } from "./plugin";

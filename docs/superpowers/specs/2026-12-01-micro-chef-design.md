@@ -1,5 +1,12 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-15. Плагин `@micro-chef/plugin-storybook` добавляет
+> команды `storybook` (по умолчанию development) и `storybook-build`.
+> Node запускает Storybook с Rsbuild. Elysia принимает запросы на одном
+> локальном origin и проксирует HTTP/WS к Storybook после маршрутов Chef.
+> Потребление Federation включается отдельно. Core и стандартный пресет
+> не меняются. [Контракт](../../../website/src/content/docs/plugins/storybook.md).
+
 > Расширение 2026-12-15. CLI регистрирует общую команду `chef types`.
 > Подключённые плагины выполняют этапы `env`, `openapi`, `css`, `mf`
 > через точки расширения Core. Список `--exclude` отключает выбранные этапы.

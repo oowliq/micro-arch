@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { definePlugin } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
+  componentModulesPoint,
+  type RsbuildConfig,
   rsbuildPluginId,
 } from "@micro-chef/plugin-rsbuild";
 
@@ -27,40 +29,50 @@ export function createTailwindPlugin() {
           return config;
         }
 
-        const files = await readdir(context.root, { withFileTypes: true });
-        const configName = configNames.find((name) =>
-          files.some(
-            (file) =>
-              file.name === name && (file.isFile() || file.isSymbolicLink()),
-          ),
-        );
-
-        if (!configName) {
-          return config;
-        }
-
-        const [{ default: tailwindcss }, { default: postcss }] =
-          await Promise.all([import("tailwindcss"), import("postcss")]);
-        const existingPostcss = config.tools?.postcss ?? [];
-
-        return {
-          ...config,
-          tools: {
-            ...config.tools,
-            postcss: [
-              ...(Array.isArray(existingPostcss)
-                ? existingPostcss
-                : [existingPostcss]),
-              (options, { addPlugins }) => {
-                options.implementation = postcss;
-                addPlugins(
-                  tailwindcss({ config: join(context.root, configName) }),
-                );
-              },
-            ],
-          },
-        };
+        return configureComponents(config, context.root);
       });
+      api.extensions.contribute(componentModulesPoint, (modules) => [
+        ...modules,
+        import.meta.url,
+      ]);
     },
   });
+}
+
+export async function configureComponents(
+  config: RsbuildConfig,
+  root: string,
+): Promise<RsbuildConfig> {
+  const files = await readdir(root, { withFileTypes: true });
+  const configName = configNames.find((name) =>
+    files.some(
+      (file) => file.name === name && (file.isFile() || file.isSymbolicLink()),
+    ),
+  );
+
+  if (!configName) {
+    return config;
+  }
+
+  const [{ default: tailwindcss }, { default: postcss }] = await Promise.all([
+    import("tailwindcss"),
+    import("postcss"),
+  ]);
+  const existingPostcss = config.tools?.postcss ?? [];
+
+  return {
+    ...config,
+    tools: {
+      ...config.tools,
+      postcss: [
+        ...(Array.isArray(existingPostcss)
+          ? existingPostcss
+          : [existingPostcss]),
+        (options, { addPlugins }) => {
+          options.implementation = postcss;
+          addPlugins(tailwindcss({ config: join(root, configName) }));
+        },
+      ],
+    },
+  };
 }

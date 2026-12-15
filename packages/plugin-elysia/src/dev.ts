@@ -1,23 +1,23 @@
 import { getBackendTargetResolver } from "./backend-target";
-import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
+import { createCompilerBridge } from "./dev-bridge";
 import {
-  readAppPrefix,
-  readDeploymentPrefix,
-  transformDeploymentHtml,
-} from "./deployment";
-import { filterServerLogger, type ResourceProxy } from "@micro-chef/server";
-import { createServer } from "node:http";
-import type {
-  DevelopmentBridge,
-  CspHeader,
-  ServerDevelopmentInput,
+  filterServerLogger,
+  type ResourceProxy,
+  type DevelopmentBridge,
+  type CspHeader,
+  type ServerDevelopmentInput,
+  type ServerUpstreamInput,
 } from "@micro-chef/server";
 import { ChefError } from "@micro-chef/core";
-import { createBackendHandler, forwardingHeaders } from "./backends";
+import { createBackendTransport, createBackendHandler } from "./backends";
 import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
 import { createResponseHeaderPolicy } from "./response-headers";
-import { createBackendWebSocketProxy } from "./backend-websocket";
+import {
+  createBackendWebSocketProxy,
+  type BackendProxyServer,
+  type BackendUpgrade,
+} from "./backend-websocket";
 import { createDevelopmentRemoteProxy } from "./dev-remotes";
 import type {
   BackendProxy,
@@ -25,8 +25,12 @@ import type {
   ServerContext,
   ServerModule,
 } from "./types";
+import type { Elysia } from "elysia";
 
-const maxQueuedHmrMessages = 32;
+type Frontend = (
+  request: Request,
+  server?: BackendProxyServer | null,
+) => Promise<Response | null | undefined>;
 
 /** Retain the positional /dev entry point for callers that supply their own bridge. */
 export function startDevelopment(
@@ -57,27 +61,27 @@ export function startDevelopment(
   );
 }
 
-export async function startDevelopmentServer(
+async function serveDevelopment(
   {
     server: options,
     context,
-    bridge,
-    websocketPath,
     backends,
     csp,
     base: basePath = "",
     resourceProxies = [],
     application = "",
-  }: Omit<ServerDevelopmentInput, "root">,
+  }: Omit<ServerDevelopmentInput, "root" | "bridge" | "websocketPath">,
+  frontend: {
+    mount(app: Elysia, upgrade: BackendUpgrade): Promise<Frontend>;
+    afterListen?(): Promise<void>;
+    close?(): Promise<void>;
+  },
   configuration?: ServerModule | ServerModule[],
 ) {
   context = {
     ...context,
     logger: filterServerLogger(context.logger, context.logLevel),
   };
-  const deploymentPrefix = readDeploymentPrefix();
-  const appPrefix = readAppPrefix();
-  const externalPrefix = `${deploymentPrefix}${appPrefix}`;
   const responseHeaders = createResponseHeaderPolicy(options.headers, backends);
   const websockets = createBackendWebSocketProxy(context.logger);
   const remotes = createDevelopmentRemoteProxy(
@@ -101,44 +105,16 @@ export async function startDevelopmentServer(
     csp,
     responseHeaders,
   );
-  const internal = createServer((request, response) => {
-    bridge.middlewares(request, response, (error) => {
-      response.statusCode = error ? 500 : 404;
-      response.end(error ? "Ошибка сервера разработки" : "Не найдено");
-    });
-  });
-  const sockets = new Set<import("node:net").Socket>();
-
-  internal.on("connection", (socket) => {
-    sockets.add(socket);
-    socket.on("close", () => sockets.delete(socket));
-  });
-
-  const upstreams = new Map<string, { socket: WebSocket; queue: string[] }>();
   let closing: Promise<void> | undefined;
 
   const stop = async (force: boolean) => {
     const stopped = lifecycle.close(force);
     websockets.close();
 
-    for (const upstream of upstreams.values()) {
-      upstream.socket.close();
-    }
-
-    upstreams.clear();
-
     try {
       await stopped;
     } finally {
-      for (const socket of sockets) {
-        socket.destroy();
-      }
-
-      if (internal.listening) {
-        await new Promise<void>((resolve, reject) =>
-          internal.close((error) => (error ? reject(error) : resolve())),
-        );
-      }
+      await frontend.close?.();
     }
   };
 
@@ -156,78 +132,7 @@ export async function startDevelopmentServer(
       responseHeaders,
       getBackendTargetResolver(app),
     );
-    bridge.connectWebSocket({ server: internal });
-    await new Promise<void>((resolve, reject) => {
-      internal.once("error", reject);
-      internal.listen(0, "127.0.0.1", () => {
-        internal.off("error", reject);
-        resolve();
-      });
-    });
-    const address = internal.address();
-
-    if (!address || typeof address === "string") {
-      throw new ChefError("Не удалось открыть внутренний dev-сервер", 1);
-    }
-
-    const origin = `http://127.0.0.1:${address.port}`;
-
-    app.ws(websocketPath, {
-      open(ws) {
-        const url = new URL(ws.data.request.url);
-        const upstream = new WebSocket(
-          `ws://127.0.0.1:${address.port}${externalPrefix}${url.pathname}${url.search}`,
-        );
-        const connection = { socket: upstream, queue: [] as string[] };
-
-        upstreams.set(ws.id, connection);
-
-        upstream.onopen = () => {
-          for (const message of connection.queue) {
-            upstream.send(message);
-          }
-
-          connection.queue.length = 0;
-        };
-
-        upstream.onmessage = (event) => {
-          ws.raw.send(event.data);
-        };
-
-        upstream.onclose = () => {
-          ws.close();
-          upstreams.delete(ws.id);
-        };
-
-        upstream.onerror = () => {
-          ws.close(1011, "Ошибка HMR");
-        };
-      },
-
-      message(ws, message) {
-        const upstream = upstreams.get(ws.id);
-
-        if (!upstream) {
-          return;
-        }
-
-        const data =
-          typeof message === "string" ? message : JSON.stringify(message);
-
-        if (upstream.socket.readyState === WebSocket.OPEN) {
-          upstream.socket.send(data);
-        } else if (upstream.queue.length < maxQueuedHmrMessages) {
-          upstream.queue.push(data);
-        } else {
-          ws.close(1009, "Слишком много сообщений");
-        }
-      },
-
-      close(ws) {
-        upstreams.get(ws.id)?.socket.close();
-        upstreams.delete(ws.id);
-      },
-    });
+    const forward = await frontend.mount(app, websockets.upgrade);
     app.all(
       "*",
       async ({ request, server }) => {
@@ -250,43 +155,12 @@ export async function startDevelopmentServer(
           return remotePublic ?? undefined;
         }
 
-        const url = new URL(request.url);
-        const upstreamRequest = new Request(
-          `${origin}${url.pathname}${url.search}`,
-          request,
+        return (
+          (await forward(
+            responseHeaders.prepareFrontendRequest(request),
+            server,
+          )) ?? undefined
         );
-        const response = await fetch(
-          responseHeaders.prepareFrontendRequest(upstreamRequest),
-          {
-            redirect: "manual",
-            decompress: false,
-          },
-        );
-
-        const headers = forwardingHeaders(response.headers);
-        const location = headers.get("Location");
-
-        // Only Rsbuild responses reach this bridge; backend and user redirects retain their contract.
-        if (
-          externalPrefix &&
-          response.status >= 300 &&
-          response.status < 400 &&
-          location?.startsWith("/") &&
-          !location.startsWith("//")
-        ) {
-          headers.set(
-            "Location",
-            prefixDeploymentPath(externalPrefix, location),
-          );
-        }
-
-        const forwarded = new Response(response.body, {
-          status: response.status,
-          statusText: response.statusText,
-          headers,
-        });
-
-        return transformDeploymentHtml(forwarded, deploymentPrefix, appPrefix);
       },
       { parse: "none" },
     );
@@ -296,10 +170,10 @@ export async function startDevelopmentServer(
       reusePort: false,
       websocket: lifecycle.websocket,
     });
-    await bridge.afterListen();
+    await frontend.afterListen?.();
     lifecycle.markStarted();
 
-    return { close, httpServer: internal };
+    return { close };
   } catch (cause) {
     await close(true);
 
@@ -312,4 +186,48 @@ export async function startDevelopmentServer(
       { cause },
     );
   }
+}
+
+export function startDevelopmentUpstream(
+  input: ServerUpstreamInput,
+  configuration?: ServerModule[],
+) {
+  const { host, port } = input.server;
+  const authority = `${host}:${port}`;
+  return serveDevelopment(
+    input,
+    {
+      async mount(_app, upgrade) {
+        const forward = createBackendTransport(
+          [{ from: "/", to: `http://127.0.0.1:${input.upstreamPort}` }],
+          input.context.logger,
+          upgrade,
+          false,
+        );
+        return async (request, server) => {
+          // The transport replaces Host. Validate it and browser origins before reaching the local tool.
+          const origin = request.headers.get("origin");
+          if (
+            request.headers.get("host") !== authority ||
+            (origin && origin !== `http://${authority}`)
+          ) {
+            return new Response("Недопустимый адрес разработки", {
+              status: 403,
+            });
+          }
+          return forward(request, server);
+        };
+      },
+    },
+    configuration,
+  );
+}
+
+export async function startDevelopmentServer(
+  input: Omit<ServerDevelopmentInput, "root">,
+  configuration?: ServerModule | ServerModule[],
+) {
+  const frontend = createCompilerBridge(input.bridge, input.websocketPath);
+  const running = await serveDevelopment(input, frontend, configuration);
+  return { ...running, httpServer: frontend.httpServer };
 }

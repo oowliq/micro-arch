@@ -1,0 +1,45 @@
+{
+  "name": "@micro-chef/plugin-storybook",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./preview": {
+      "types": "./dist/preview.d.ts",
+      "import": "./dist/preview.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@micro-chef/core": "workspace:*",
+    "@micro-chef/plugin-module-federation": "workspace:*",
+    "@micro-chef/plugin-rsbuild": "workspace:*",
+    "@micro-chef/server": "workspace:*",
+    "@module-federation/rsbuild-plugin": "2.9.4",
+    "@rsbuild/core": "2.3.6",
+    "devalue": "6.0.4"
+  },
+  "devDependencies": {
+    "@micro-chef/runtime": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "storybook": "11.0.5",
+    "storybook-react-rsbuild": "4.0.1",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "bun": ">=1.4.5",
+    "node": ">=22.12.0"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsdown src/index.ts src/preview.ts --config ../../tsdown.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests"
+  }
+}

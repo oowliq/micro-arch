@@ -1,2 +1,6 @@
 export type * from "./config";
-export { createFederationPlugin, federationPluginId } from "./plugin";
+export {
+  createFederationPlugin,
+  resolveFederationHost,
+  federationPluginId,
+} from "./plugin";

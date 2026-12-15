@@ -1,5 +1,14 @@
 # Переработка инфраструктуры Micro Chef
 
+Расширение 2026-12-15. Опциональный плагин Storybook использует общий
+набор React и стилей Rsbuild. Для отдельного процесса Node плагины могут
+добавить ESM-модули через `componentModulesPoint` с экспортом
+`configureComponents(config, root)`. Так работает Tailwind 3. Серверный
+провайдер Elysia реализует необязательный `startDevUpstream` с HTTP/WS
+на loopback после собственных маршрутов и прокси. Мост компилятора
+`chef dev` выделен в `dev-bridge.ts`. Обе сборки используют общее разрешение
+адресов Federation. [Подключение и ограничения](../website/src/content/docs/plugins/storybook.md).
+
 Командой `chef types` владеет CLI. Через `typeGenerationPoint` из Core
 плагины подключают генераторы к этапам `env`, `openapi`, `css` и `mf`.
 CLI задаёт их порядок и проверяет `--exclude` до запуска первого этапа.

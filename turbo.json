@@ -28,6 +28,7 @@
       "dependsOn": [
         "@micro-chef/core#build",
         "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-storybook#build",
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/plugin-openapi#build",
@@ -43,6 +44,8 @@
       "dependsOn": [
         "@micro-chef/core#build",
         "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-storybook#build",
+        "@micro-chef/plugin-tailwind#build",
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/server-feature-proxy#build"
@@ -53,6 +56,7 @@
       "dependsOn": [
         "@micro-chef/core#build",
         "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-storybook#build",
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/plugin-openapi#build",
@@ -68,6 +72,7 @@
       "dependsOn": [
         "@micro-chef/core#build",
         "@micro-chef/plugin-rsbuild#build",
+        "@micro-chef/plugin-storybook#build",
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/plugin-openapi#build",

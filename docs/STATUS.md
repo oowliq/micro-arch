@@ -1,5 +1,22 @@
 # Состояние Micro Chef
 
+## Storybook через Elysia — 2026-12-15
+
+- Опциональный [плагин Storybook](../website/src/content/docs/plugins/storybook.md)
+  добавляет `chef storybook` и `chef storybook-build`. CLI и Elysia работают
+  в Bun, Storybook 11.0.5 с `storybook-react-rsbuild` 4.0.1 и Rsbuild 2.3.6
+  запускается отдельным процессом Node. Для preview подключается
+  `rsbuildFinal: chefRsbuild`. Параметр `federation` по умолчанию выключен.
+- Chromium проверил локальный Fast Refresh с сохранением состояния, в том числе
+  с production remote и общим React. Проверены HTTP и WebSocket с HttpOnly-cookie,
+  серверный маршрут под `basePath`, прокси manifest и чанков, Sass, Tailwind,
+  алиас, `PUBLIC_*`, `runtimeConfig`, отклонение чужого Origin и сборка статики.
+- На macOS arm64 прошли установка с фиксированным lockfile и `pnpm check`
+  (49/49 задач, 33 из кеша, 179 интеграционных и 56 браузерных тестов,
+  проверка 14 архивов). Windows и Linux CI не запускались.
+- Сквозной HMR удалённого приложения и внешняя авторизация на стенде не проверялись.
+  Статический каталог `storybook-static` не содержит dev-прокси. Пакеты не опубликованы.
+
 ## Формат логов chef types — 2026-12-15
 
 - Этап CSS восстанавливает исходное значение `NODE_ENV` перед диагностикой

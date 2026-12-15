@@ -130,6 +130,14 @@ export interface ServerDevelopmentInput {
   readonly backends?: readonly BackendProxy[];
 }
 
+/** A separate development frontend listening only on the local loopback interface. */
+export interface ServerUpstreamInput extends Omit<
+  ServerDevelopmentInput,
+  "bridge" | "websocketPath"
+> {
+  readonly upstreamPort: number;
+}
+
 export interface ProductionOverrides {
   host?: string;
   port?: number;
@@ -154,5 +162,6 @@ export interface ServerProvider {
   ): Promise<readonly string[]>;
   build(input: ServerBuildInput): Promise<void>;
   startDev(input: ServerDevelopmentInput): Promise<ServerHandle>;
+  startDevUpstream?(input: ServerUpstreamInput): Promise<ServerHandle>;
   preview(input: ServerPreviewInput): Promise<ServerHandle>;
 }

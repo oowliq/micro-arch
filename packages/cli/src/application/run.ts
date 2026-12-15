@@ -138,7 +138,11 @@ export async function runCli<
       configFile: resolve(root, globals.config ?? "chef.config.ts"),
       command,
       target: globals.target,
-      mode: globals.mode ?? (command === "dev" ? "development" : "production"),
+      mode:
+        globals.mode ??
+        (command === "dev" || command === "storybook"
+          ? "development"
+          : "production"),
     };
 
     restoreConsole = captureConsole(logger);

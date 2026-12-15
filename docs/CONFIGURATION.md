@@ -326,8 +326,8 @@ build/dev/preview/types, сторонние команды, `chef help --project
 Экземпляры плагинов не замораживаются вместе с конфигом команды.
 
 `ChefConfigTransformContext` содержит `root`, `configFile`, `command`, `mode`,
-`target`, `signal`, `logger`. Mode по умолчанию development для dev и production для
-остальных команд; `--mode staging` задаёт своё окружение.
+`target`, `signal`, `logger`. Режим по умолчанию для `dev` и `storybook` — `development`, для
+остальных команд — `production`. `--mode staging` задаёт своё окружение.
 
 Передавайте `signal` сетевому клиенту и закрывайте собственные ресурсы до
 возврата. Chef проверяет отмену между трансформерами. Ошибка останавливает

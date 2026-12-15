@@ -3,30 +3,12 @@ import type { BuildContext, RsbuildConfig } from "./config";
 
 /** Translate the public Chef settings; native plugins are applied in a later phase. */
 export async function createMappedConfig(
-  context: BuildContext,
+  context: Pick<BuildContext, "command" | "root" | "config" | "mode">,
 ): Promise<RsbuildConfig> {
-  const [
-    { pluginReact },
-    { pluginSass },
-    { pluginTypedCSSModules },
-    { RspackManifestPlugin },
-  ] = await Promise.all([
-    import("@rsbuild/plugin-react"),
-    import("@rsbuild/plugin-sass"),
-    import("@rsbuild/plugin-typed-css-modules"),
+  const [{ RspackManifestPlugin }, { plugins, source }] = await Promise.all([
     import("rspack-manifest-plugin"),
+    createComponentConfig(),
   ]);
-  const publicVariables: Record<string, string> = {};
-
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith("PUBLIC_") && value !== undefined) {
-      const serialized = JSON.stringify(value);
-
-      publicVariables[`import.meta.env.${key}`] = serialized;
-      publicVariables[`process.env.${key}`] = serialized;
-    }
-  }
-
   const mode =
     context.mode === "development" || context.mode === "production"
       ? context.mode
@@ -50,7 +32,7 @@ export async function createMappedConfig(
     dev: { assetPrefix: "auto" },
     source: {
       entry: { index: context.config.app.entry },
-      define: publicVariables,
+      ...source,
     },
     output: {
       distPath: { root: context.config.output.dir },
@@ -63,7 +45,7 @@ export async function createMappedConfig(
       strictPort: true,
       cors: { origin: [] },
     },
-    plugins: [pluginReact(), pluginSass(), pluginTypedCSSModules()],
+    plugins,
   };
 
   if (
@@ -99,4 +81,29 @@ export async function createMappedConfig(
   }
 
   return config;
+}
+
+/** Settings shared by the application and isolated component previews. */
+export async function createComponentConfig() {
+  const [{ pluginReact }, { pluginSass }, { pluginTypedCSSModules }] =
+    await Promise.all([
+      import("@rsbuild/plugin-react"),
+      import("@rsbuild/plugin-sass"),
+      import("@rsbuild/plugin-typed-css-modules"),
+    ]);
+  const publicVariables: Record<string, string> = {};
+
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("PUBLIC_") && value !== undefined) {
+      const serialized = JSON.stringify(value);
+
+      publicVariables[`import.meta.env.${key}`] = serialized;
+      publicVariables[`process.env.${key}`] = serialized;
+    }
+  }
+
+  return {
+    source: { define: publicVariables },
+    plugins: [pluginReact(), pluginSass(), pluginTypedCSSModules()],
+  };
 }

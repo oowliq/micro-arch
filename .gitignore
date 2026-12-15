@@ -9,3 +9,4 @@ dist/
 @mf-types/
 .rsdoctor/
 .astro/
+storybook-static/

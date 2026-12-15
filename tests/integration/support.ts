@@ -49,6 +49,7 @@ export async function ready(
   port: number,
   process: ReturnType<typeof start>,
   path = "/",
+  host = "127.0.0.1",
 ) {
   const deadline = Date.now() + 15000;
 
@@ -58,7 +59,7 @@ export async function ready(
     }
 
     try {
-      const r = await fetch(`http://127.0.0.1:${port}${path}`, {
+      const r = await fetch(`http://${host}:${port}${path}`, {
         signal: AbortSignal.timeout(300),
       });
 

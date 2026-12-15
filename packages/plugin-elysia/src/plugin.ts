@@ -40,6 +40,16 @@ export function createElysiaPlugin(): ChefPlugin {
       };
     },
 
+    async startDevUpstream(input) {
+      const { loadServerModules } = await import("./server-module");
+      const configuration = await loadServerModules(
+        input.root,
+        input.server.modules,
+      );
+      const { startDevelopmentUpstream } = await import("./dev");
+      return startDevelopmentUpstream(input, configuration);
+    },
+
     async preview(input) {
       const { startPreview } = await import("./preview");
 

@@ -10,6 +10,7 @@ import {
   resolveFederationRemote,
   resolveProxiedRemotes,
 } from "./remotes";
+import type { ResourceProxy } from "@micro-chef/server";
 import type { FederationOptions } from "./config";
 import { assertRuntimeNotShared } from "./shared";
 import { resolveRuntimePlugins } from "./runtime-plugins";
@@ -43,26 +44,24 @@ export function createFederationPlugin(
 
       api.extensions.contribute(rsbuildConfigPoint, async (config, ctx) => {
         const options = resolveOptions(ctx.config);
-        assertRuntimeNotShared(options.shared);
+        const applicationName = `@${ctx.config.app.scope}/${ctx.config.app.name}`;
+        const { host, resourceProxies } = resolveFederationHost({
+          application: applicationName,
+          options,
+          root: ctx.root,
+          dev: ctx.command === "dev",
+          mode: config.mode,
+          proxyRemotes: ctx.proxyRemotes,
+        });
         const { automaticTypesDisabled, consumeRemoteTypes } =
           await import("./types");
         const typesDisabled = automaticTypesDisabled();
-        const proxiedRemotes =
-          ctx.command === "dev" || ctx.proxyRemotes
-            ? resolveProxiedRemotes(
-                options,
-                ctx.command === "dev" ? "dev" : "build",
-              )
-            : undefined;
-
         for (const remote of options.remotes ?? []) {
           ctx.addRemote(resolveFederationRemote(remote));
         }
 
-        if (proxiedRemotes) {
-          for (const { name, prefix, upstream, server } of proxiedRemotes) {
-            ctx.addResourceProxy({ name, prefix, upstream, server });
-          }
+        for (const proxy of resourceProxies) {
+          ctx.addResourceProxy(proxy);
         }
 
         if (
@@ -73,29 +72,12 @@ export function createFederationPlugin(
           config.dev = { ...config.dev, lazyCompilation: false };
         }
 
-        const applicationName = `@${ctx.config.app.scope}/${ctx.config.app.name}`;
-        const containers = resolveFederationContainers(
-          applicationName,
-          proxiedRemotes ?? options.remotes,
-        );
-        const development =
-          ctx.command === "dev" && config.mode === "development";
         const { pluginModuleFederation, PLUGIN_NAME } =
           await import("@module-federation/rsbuild-plugin");
         const plugin = pluginModuleFederation({
-          ...containers,
+          ...host,
           exposes: { ...options.exposes },
-          shared: structuredClone(options.shared ?? {}),
-          // Load local development dependencies before production remotes can provide them.
-          shareStrategy: development ? "loaded-first" : "version-first",
           manifest: true,
-          runtimePlugins: [
-            fileURLToPath(new URL("./runtime.js", import.meta.url)),
-            ...(development
-              ? [fileURLToPath(new URL("./dev-runtime.js", import.meta.url))]
-              : []),
-            ...resolveRuntimePlugins(ctx.root, options.runtimePlugins),
-          ],
           dts: typesDisabled
             ? false
             : {
@@ -148,4 +130,63 @@ export function createFederationPlugin(
       });
     },
   });
+}
+
+interface FederationHostInput {
+  application: string;
+  options: FederationOptions;
+  root: string;
+  dev: boolean;
+  mode?: string;
+  proxyRemotes?: boolean;
+}
+
+interface FederationHost extends Pick<
+  FederationOptions,
+  "shared" | "runtimePlugins"
+> {
+  name: string;
+  remotes: Record<string, string>;
+  shareStrategy: "loaded-first" | "version-first";
+}
+
+/** Resolve browser entries and server routes together. */
+export function resolveFederationHost({
+  application,
+  options,
+  root,
+  dev,
+  mode,
+  proxyRemotes,
+}: FederationHostInput): {
+  host: FederationHost;
+  resourceProxies: ResourceProxy[];
+} {
+  assertRuntimeNotShared(options.shared);
+  const proxies =
+    dev || proxyRemotes
+      ? resolveProxiedRemotes(options, dev ? "dev" : "build")
+      : undefined;
+  const localSharing = dev && mode === "development";
+  const host: FederationHost = {
+    ...resolveFederationContainers(application, proxies ?? options.remotes),
+    shared: structuredClone(options.shared ?? {}),
+    shareStrategy: localSharing ? "loaded-first" : "version-first",
+    runtimePlugins: [
+      fileURLToPath(new URL("./runtime.js", import.meta.url)),
+      ...(localSharing
+        ? [fileURLToPath(new URL("./dev-runtime.js", import.meta.url))]
+        : []),
+      ...resolveRuntimePlugins(root, options.runtimePlugins),
+    ],
+  };
+  const resourceProxies = (proxies ?? []).map(
+    ({ name, prefix, upstream, server }) => ({
+      name,
+      prefix,
+      upstream,
+      server,
+    }),
+  );
+  return { host, resourceProxies };
 }

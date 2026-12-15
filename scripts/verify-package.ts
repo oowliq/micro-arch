@@ -50,6 +50,7 @@ try {
     "plugin-env-types",
     "plugin-kubernetes-entry-point",
     "plugin-tailwind",
+    "plugin-storybook",
     "plugin-tanstack-router",
     "server-feature-proxy",
     "cli",
@@ -170,6 +171,7 @@ try {
 import { createEnvTypesPlugin } from '@micro-chef/plugin-env-types';
 import { createKubernetesEntryPointPlugin } from '@micro-chef/plugin-kubernetes-entry-point';
 import { createTailwindPlugin } from '@micro-chef/plugin-tailwind';
+import { createStorybookPlugin } from '@micro-chef/plugin-storybook';
 import { createTanStackRouterPlugin } from '@micro-chef/plugin-tanstack-router';
 const company = definePreset({extends:createDefaultPreset({federation:false}),configTransformers:[async config => ({
     ...config,backends:[{from:'/api',to:'http://127.0.0.1:8080'}]
@@ -177,7 +179,7 @@ const company = definePreset({extends:createDefaultPreset({federation:false}),co
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
-  plugins:[createEnvTypesPlugin(), createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
+  plugins:[createStorybookPlugin(), createEnvTypesPlugin(), createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
   server:{modules:["@micro-chef/server-feature-proxy"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
