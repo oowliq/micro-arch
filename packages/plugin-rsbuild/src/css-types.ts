@@ -80,12 +80,29 @@ export async function generateCssTypes(context: CommandContext<BuildConfig>) {
     callerName: "micro-chef",
     config,
   });
+
+  const nodeEnv = process.env.NODE_ENV;
+  const restoreNodeEnv = () => {
+    if (nodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = nodeEnv;
+    }
+  };
+
+  // build() подставляет production. Восстанавливаем формат логов до диагностики компилятора.
   rsbuild.onBeforeCreateCompiler(({ bundlerConfigs }) => {
+    restoreNodeEnv();
     configureInfrastructureLogging(bundlerConfigs, rsbuild.logger);
   });
 
   signal.throwIfAborted();
-  const build = await rsbuild.build();
-  await build.close();
+  try {
+    const build = await rsbuild.build();
+    await build.close();
+  } finally {
+    restoreNodeEnv();
+  }
+
   logger.info("Типы CSS Modules обновлены");
 }

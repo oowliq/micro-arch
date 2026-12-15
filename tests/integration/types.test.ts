@@ -8,6 +8,70 @@ const envPlugin = pathToFileURL(
   resolve("packages/plugin-env-types/dist/index.js"),
 ).href;
 
+test.each([undefined, "", "development", "production"])(
+  "types preserves NODE_ENV=%p and the log format after CSS compilation",
+  async (nodeEnv) => {
+    const project = await fixture(`
+      ${nodeEnv === undefined ? "delete process.env.NODE_ENV;" : ""}
+      const original = process.env.NODE_ENV;
+      export default {
+        app: { scope: "test", name: "types" },
+        plugins: [{
+          id: "test:env",
+          apiVersion: 1,
+          setup(api) {
+            api.hooks.register("afterCommand", () => {
+              if (process.env.NODE_ENV !== original) {
+                throw new Error("CSS compilation changed NODE_ENV");
+              }
+            });
+          },
+        }],
+      };`);
+
+    try {
+      await writeFile(
+        join(project.root, "src/card.module.css"),
+        ".card { color: red }",
+      );
+      const env = nodeEnv === undefined ? undefined : { NODE_ENV: nodeEnv };
+      const { code, out, err } = await start(
+        project.root,
+        ["types"],
+        env,
+      ).result();
+      expect(code, err).toBe(0);
+      expect(out).toContain("Типы CSS Modules обновлены");
+      if (nodeEnv === "production") {
+        expect(JSON.parse(out)["service.environment"]).toBe("production");
+      } else {
+        expect(out).toStartWith("INFO ");
+      }
+    } finally {
+      await project.close();
+    }
+  },
+);
+
+test("types keeps compiler and CLI errors in text when NODE_ENV is unset", async () => {
+  const project = await fixture(`
+    delete process.env.NODE_ENV;
+    export default { app: { scope: "test", name: "types" } };`);
+  try {
+    await writeFile(
+      join(project.root, "src/card.module.scss"),
+      '@error "invalid styles";',
+    );
+    const { code, err } = await start(project.root, ["types"]).result();
+    expect(code).toBe(1);
+    expect(err).toContain("invalid styles");
+    expect(err).toContain("chef:types:css");
+    expect(err).not.toContain('"@timestamp"');
+  } finally {
+    await project.close();
+  }
+});
+
 test("types generates env and CSS declarations without federation or application output", async () => {
   const project = await fixture(
     `
