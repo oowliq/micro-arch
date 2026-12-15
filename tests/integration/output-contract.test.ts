@@ -169,6 +169,24 @@ test("public files are checked against the output root and server reservations b
   }
 });
 
+test("build rejects public/__chef/meta.json before cleaning previous output", async () => {
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "metadata" }, federation: false
+  };`);
+  try {
+    const previous = join(project.root, "dist/__chef/meta.json");
+    await Bun.write(previous, "previous");
+    await Bun.write(join(project.root, "public/__chef/meta.json"), "conflict");
+
+    const build = await start(project.root, ["build"]).result();
+    expect(build.code, build.err).toBe(2);
+    expect(build.err).toContain("__chef/meta.json");
+    expect(await readFile(previous, "utf8")).toBe("previous");
+  } finally {
+    await project.close();
+  }
+});
+
 for (const [name, mutation] of [
   [
     "JS directory",

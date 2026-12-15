@@ -1,6 +1,7 @@
 import { createRuntimeConfigPlugin } from "./runtime-config";
 import { configureCsp } from "./csp";
 import { createApplicationAddressingPlugin } from "./application-addressing";
+import { createBuildMetadataPlugin } from "./build-metadata";
 import { configureHtmlAssets } from "./html-assets";
 import { createMappedConfig } from "./mapped-config";
 import type { RsbuildPlugin } from "@rsbuild/core";
@@ -117,6 +118,7 @@ export async function prepareConfig(context: BuildContext) {
   configureHtmlAssets(config, context.command);
   config.plugins.push(
     createApplicationAddressingPlugin(context.config.server.publicUrl),
+    createBuildMetadataPlugin(context),
   );
   const runtimeAssets = new Set<string>();
   if (

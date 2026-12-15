@@ -233,9 +233,7 @@ export function validateOutputAssets(
             reservation.startsWith(`${asset}/`),
         )
       ) {
-        throw new ChefError(
-          `Путь клиентского файла зарезервирован серверным провайдером: ${name}`,
-        );
+        throw new ChefError(`Путь клиентского файла зарезервирован: ${name}`);
       }
     }
   }

@@ -41,8 +41,11 @@ test("build, preview and relocated standalone share caching, compression, MIME a
       join(project.root, "src", "logo.png"),
       new Uint8Array(20_000).fill(43),
     );
+    const packageFile = join(project.root, "package.json");
+    await writeFile(packageFile, '{"version":"1.0.0"}');
     const build = await start(project.root, ["build"]).result();
     expect(build.code, build.err).toBe(0);
+    await writeFile(packageFile, '{"version":"2.0.0"}');
     const output = join(project.root, "dist");
     const assets = (await readdir(output, { recursive: true })).filter(
       (name) =>
@@ -82,6 +85,19 @@ test("build, preview and relocated standalone share caching, compression, MIME a
             })();
       try {
         await ready(port, process, "/front/");
+        const metadata = await fetch(`${origin}/__chef/meta.json`);
+        expect(metadata.headers.get("content-type")).toContain(
+          "application/json",
+        );
+        expect(metadata.headers.get("cache-control")).toBe("no-cache");
+        expect(await metadata.json()).toEqual({
+          name: "@demo/http",
+          version: "1.0.0",
+          commitHash: null,
+          gitTag: null,
+          mode: "production",
+          target: "standalone",
+        });
         const html = await fetch(`${origin}/`, {
           headers: { "accept-encoding": "identity" },
         });

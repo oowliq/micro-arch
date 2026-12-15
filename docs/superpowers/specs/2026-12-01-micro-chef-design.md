@@ -1,5 +1,10 @@
 # Micro Chef: архитектура MVP
 
+> Расширение 2026-12-15. Встроенный плагин Rsbuild выпускает публичный
+> `__chef/meta.json` при build и dev независимо от Federation. Preview и
+> standalone раздают готовый файл под `basePath` через обычную статику.
+> [Поля и источники](../../../website/src/content/docs/guides/build-preview.md#метаданные-микрофронтенда).
+
 > Расширение 2026-12-15. Плагин `@micro-chef/plugin-storybook` добавляет
 > команды `storybook` (по умолчанию development) и `storybook-build`.
 > Node запускает Storybook с Rsbuild. Elysia принимает запросы на одном

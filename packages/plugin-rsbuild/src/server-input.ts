@@ -12,6 +12,7 @@ import type {
   RsbuildInstance,
 } from "@rsbuild/core";
 import type { BuildConfig, BuildContext } from "./config";
+import { buildMetadataFile } from "./build-metadata";
 import { collectPublicFiles, validateBuildInputs } from "./output";
 
 export function serverLogLevel(
@@ -113,7 +114,7 @@ export async function prepareBuildFiles(
   const publicAssets = await collectPublicFiles(
     normalized,
     context.config.output.dir,
-    provider.reservedOutputPaths,
+    [...(provider.reservedOutputPaths ?? []), buildMetadataFile],
   );
 
   return { configFile, inputFiles, publicAssets };

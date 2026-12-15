@@ -1,4 +1,5 @@
 import { test, expect } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { writeFile, readdir, readFile } from "node:fs/promises";
 import { fixture, start, ready, stop } from "./support";
@@ -10,6 +11,63 @@ export default {
   federation: { exposes: { "./value": "./src/index.ts" } },
 };
 `;
+
+test("build records the app version, exact commit and nearest reachable Git tag", async () => {
+  const project = await fixture(config);
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: project.root, encoding: "utf8" }).trim();
+  const commit = () =>
+    git("commit", "--allow-empty", "--no-gpg-sign", "-m", "fixture");
+
+  try {
+    git("init", "--quiet");
+    git("config", "user.name", "Fixture");
+    git("config", "user.email", "fixture@example.com");
+    commit();
+    git("tag", "--no-sign", "v1.0.0");
+    commit();
+    git("tag", "--no-sign", "v1.1.0");
+    commit();
+    await Bun.write(
+      join(project.root, "public/chef-meta.json"),
+      '{"custom":true}',
+    );
+    await writeFile(
+      join(project.root, "package.json"),
+      JSON.stringify({
+        name: "different-name",
+        version: "1.2.0",
+        private: true,
+      }),
+    );
+
+    const build = await start(project.root, [
+      "build",
+      "--out-dir",
+      "release",
+      "--mode",
+      "staging",
+      "--target",
+      "kubernetes",
+    ]).result();
+    expect(build.code, build.err).toBe(0);
+    expect(
+      await Bun.file(join(project.root, "release/chef-meta.json")).json(),
+    ).toEqual({ custom: true });
+    expect(
+      await Bun.file(join(project.root, "release/__chef/meta.json")).json(),
+    ).toEqual({
+      name: "@test/fixture",
+      version: "1.2.0",
+      commitHash: git("rev-parse", "HEAD"),
+      gitTag: "v1.1.0",
+      mode: "staging",
+      target: "kubernetes",
+    });
+  } finally {
+    await project.close();
+  }
+}, 20000);
 
 test("build produces MF manifest; preview serves existing output and releases port", async () => {
   const f = await fixture(config);
@@ -112,6 +170,17 @@ test("preview never builds missing output and dev refuses occupied port", async 
 
       expect(manifest["index.js"]).toBe("static/js/index.js");
       expect(manifest["mf-manifest.json"]).toBe("mf-manifest.json");
+      const metadata = await fetch(
+        "http://127.0.0.1:31982/test/fixture/__chef/meta.json",
+      );
+      expect(await metadata.json()).toEqual({
+        name: "@test/fixture",
+        version: null,
+        commitHash: null,
+        gitTag: null,
+        mode: "development",
+        target: "standalone",
+      });
     } finally {
       const stopped = await stop(p);
 
