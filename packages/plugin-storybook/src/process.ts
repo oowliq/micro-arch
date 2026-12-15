@@ -1,17 +1,15 @@
+import { fileURLToPath } from "node:url";
 import { stringify } from "devalue";
 import { ChefError } from "@micro-chef/core";
 import type { PreviewSettings, StorybookContext } from "./settings";
 
-const missingHook = "Проверьте rsbuildFinal: chefRsbuild в .storybook/main.ts";
-
 export function launch(
   ctx: StorybookContext,
   preview: PreviewSettings,
-  args: string[],
+  args: ["dev" | "build", string],
 ) {
-  let cli: string;
   try {
-    cli = Bun.resolveSync("storybook/internal/bin/dispatcher", ctx.root);
+    Bun.resolveSync("storybook/internal/core-server", ctx.root);
   } catch (cause) {
     throw new ChefError(
       "Установите storybook 11 и storybook-react-rsbuild 4 в проекте",
@@ -20,24 +18,18 @@ export function launch(
     );
   }
   ctx.signal.throwIfAborted();
-  const ready = Promise.withResolvers<void>();
-  let configured = false;
+  const runner = fileURLToPath(new URL("./runner.js", import.meta.url));
   const child = Bun.spawn(
-    ["node", cli, ...args, "--disable-telemetry", "--loglevel", "warn"],
+    [process.execPath, "--no-env-file", runner, ...args],
     {
       cwd: ctx.root,
       env: {
         ...process.env,
         NODE_ENV: preview.mode,
         CHEF_STORYBOOK_SETTINGS: stringify(preview),
+        STORYBOOK_DISABLE_TELEMETRY: "true",
       },
-      serialization: "json",
-      ipc(message) {
-        if (message === "chef:storybook:ready") {
-          configured = true;
-          ready.resolve();
-        }
-      },
+      stdin: preview.mode === "development" ? "pipe" : "ignore",
       stdout: "inherit",
       stderr: "inherit",
     },
@@ -65,28 +57,43 @@ export function launch(
     if (code !== 0 || preview.mode === "development") {
       throw new ChefError(`Storybook завершил работу (код ${code})`, 1);
     }
-    if (!configured) {
-      throw new ChefError(missingHook);
-    }
   });
-  return { ready: ready.promise, exited };
+  return { exited };
 }
 
-export async function waitForPreview(child: ReturnType<typeof launch>) {
-  const timeout = Promise.withResolvers<never>();
-  const timer = setTimeout(
-    () =>
-      timeout.reject(
-        new ChefError(
-          `Storybook не запустился за 60 секунд. ${missingHook}`,
-          1,
-        ),
-      ),
-    60000,
-  );
+async function probePreview(url: string, signal: AbortSignal) {
+  let status: number | undefined;
+  while (!signal.aborted) {
+    const response = await fetch(url, {
+      signal,
+      proxy: false,
+      redirect: "manual",
+    }).catch(() => undefined);
+    if (response) {
+      await response.body?.cancel();
+      if (response.ok) {
+        return;
+      }
+      status = response.status;
+    }
+    await Bun.sleep(150);
+  }
+  const detail = status
+    ? `Последний ответ HTTP ${status}`
+    : "Нет ответа от сервера";
+  throw new ChefError(`Storybook не отдал ${url} за 60 секунд. ${detail}`, 1);
+}
+
+export async function waitForPreview(
+  child: ReturnType<typeof launch>,
+  url: string,
+) {
+  const startup = new AbortController();
+  const timer = setTimeout(() => startup.abort(), 60000);
   try {
-    await Promise.race([child.ready, child.exited, timeout.promise]);
+    await Promise.race([probePreview(url, startup.signal), child.exited]);
   } finally {
     clearTimeout(timer);
+    startup.abort();
   }
 }

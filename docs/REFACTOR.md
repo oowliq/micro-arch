@@ -1,7 +1,7 @@
 # Переработка инфраструктуры Micro Chef
 
 Расширение 2026-12-15. Опциональный плагин Storybook использует общий
-набор React и стилей Rsbuild. Для отдельного процесса Node плагины могут
+набор React и стилей Rsbuild. Для отдельного процесса Bun плагины могут
 добавить ESM-модули через `componentModulesPoint` с экспортом
 `configureComponents(config, root)`. Так работает Tailwind 3. Серверный
 провайдер Elysia реализует необязательный `startDevUpstream` с HTTP/WS

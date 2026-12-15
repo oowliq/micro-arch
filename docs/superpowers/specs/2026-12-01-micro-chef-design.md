@@ -12,8 +12,10 @@
 
 > Расширение 2026-12-15. Плагин `@micro-chef/plugin-storybook` добавляет
 > команды `storybook` (по умолчанию development) и `storybook-build`.
-> Node запускает Storybook с Rsbuild. Elysia принимает запросы на одном
-> локальном origin и проксирует HTTP/WS к Storybook после маршрутов Chef.
+> CLI запускает Storybook с Rsbuild в отдельном процессе Bun. Обе команды
+> добавляют пресет Chef после настроек проекта без изменений в `.storybook/main.ts`.
+> Elysia принимает запросы на одном локальном origin и проксирует HTTP/WS
+> к Storybook после маршрутов Chef.
 > Потребление Federation включается отдельно. Core и стандартный пресет
 > не меняются. [Контракт](../../../website/src/content/docs/plugins/storybook.md).
 

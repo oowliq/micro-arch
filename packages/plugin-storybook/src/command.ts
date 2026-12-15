@@ -24,7 +24,7 @@ export async function build(
   }
   validateOutputDirectory(ctx.root, output, ctx.config.app.entry);
   const { preview } = await resolveSettings(ctx, extensions, options);
-  const child = launch(ctx, preview, ["build", "--output-dir", output]);
+  const child = launch(ctx, preview, ["build", output]);
   await child.exited;
   ctx.signal.throwIfAborted();
   ctx.logger.success?.(`Storybook собран в ${output}`);
@@ -59,17 +59,12 @@ export async function start(
     options,
   );
   const upstreamPort = findLoopbackPort();
-  const child = launch(ctx, preview, [
-    "dev",
-    "--ci",
-    "--no-version-updates",
-    "--host",
-    "127.0.0.1",
-    "--port",
-    String(upstreamPort),
-    "--exact-port",
-  ]);
-  await waitForPreview(child);
+  const child = launch(ctx, preview, ["dev", String(upstreamPort)]);
+  const previewUrl = `http://127.0.0.1:${upstreamPort}/iframe.html`;
+  if (logger.debugEnabled) {
+    logger.debug?.(`chef:storybook · ожидание ответа от ${previewUrl}`);
+  }
+  await waitForPreview(child, previewUrl);
   ctx.signal.throwIfAborted();
 
   const host = config.dev.host === "localhost" ? "localhost" : "127.0.0.1";

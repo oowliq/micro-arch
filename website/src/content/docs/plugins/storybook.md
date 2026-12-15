@@ -11,11 +11,14 @@ description: Разработка React-компонентов с Rsbuild, Elysi
 
 Добавьте `@micro-chef/plugin-storybook` той же версии, что и CLI, в
 `devDependencies` приложения. Установите зависимости Storybook в этом же
-проекте. Проверенный набор для React 19 использует Node.js 22.12+ для
-Storybook и Bun для Chef.
+проекте. Chef запускает обе команды Storybook тем же исполняемым файлом
+Bun, которым запущен CLI. Проверены Bun 1.4.5 и самостоятельная сборка
+pnpm 12.25.1 без `node` в `PATH`. Запускайте команды через `pnpm exec`,
+чтобы Storybook мог определить менеджер пакетов. Сторонние дополнения
+и скрипты проекта могут отдельно требовать Node.js.
 
 ```sh
-pnpm add -D storybook@11.0.5 storybook-react-rsbuild@4.0.1 @rsbuild/core@2.3.6
+pnpm add -D -E storybook@11.0.5 storybook-react-rsbuild@4.0.1 @rsbuild/core@2.3.6
 ```
 
 В `chef.config.ts` подключите плагин. Если компоненты используют другие
@@ -49,17 +52,18 @@ export default defineConfig({
 плагин игнорирует Federation приложения. Сочетание опции `federation: true`
 с корневым `federation: false` приводит к ошибке.
 
-В `.storybook/main.ts` подключите настройки сборки preview.
+Если в `.storybook/main.ts` уже указан `storybook-react-rsbuild`, менять файл
+не нужно. Команды `chef storybook` и `chef storybook-build` автоматически
+добавляют пресет Chef после конфигурации проекта. Для нового проекта
+достаточно обычного конфига Storybook.
 
 ```ts
-import { chefRsbuild } from "@micro-chef/plugin-storybook/preview";
 import type { StorybookConfig } from "storybook-react-rsbuild";
 
 export default {
   framework: "storybook-react-rsbuild",
   stories: ["../src/**/*.stories.tsx"],
   typescript: { reactDocgen: false },
-  rsbuildFinal: chefRsbuild,
 } satisfies StorybookConfig;
 ```
 
@@ -105,14 +109,42 @@ iframe и inline-скрипты могут помешать запуску Story
 `127.0.0.1` различаются. Прокси сохраняет `Set-Cookie`, включая исходные
 `Path` и `Domain`. Прямые запросы на адрес стенда обходят локальный прокси.
 
-Storybook работает в отдельном процессе Node на внутреннем порту.
+Storybook работает в отдельном процессе Bun на внутреннем порту.
 Chef подключает к его Rsbuild React, Sass, CSS Modules, переменные
 `PUBLIC_*`, `runtimeConfig`, алиасы `resolve.alias` из `rsbuild.configure`
 и Tailwind 3 при наличии плагина и конфига. Изменения остальных полей в
 `rsbuild.configure` и произвольные плагины сборки приложения не переносятся.
-Дополнительные настройки preview можно внести в `rsbuildFinal`, вызвав
-`await chefRsbuild(config)` и дополнив результат через
-`mergeRsbuildConfig`.
+
+### Собственный rsbuildFinal
+
+Сохраните свой `rsbuildFinal`, если он нужен. Chef дополнит возвращённую
+конфигурацию через `mergeRsbuildConfig`. Если в проекте остались
+`rsbuildFinal: chefRsbuild` и импорт из `@micro-chef/plugin-storybook/preview`,
+их можно удалить. Явный вызов по-прежнему поддерживается, например, если
+нужно изменить результат после применения настроек Chef. Плагины повторно
+не добавляются.
+
+Если TypeScript показывает `TS2322` на явном `chefRsbuild`, проверьте версии
+`@rsbuild/core`. Версии `2.3.0` в приложении и `2.3.6` в плагине дают
+несовместимые типы `RsbuildConfig`. Удалите явное подключение или установите
+в приложении `@rsbuild/core@2.3.6`.
+
+### Если сборка завершилась, а Storybook не открылся
+
+Если стек `write EPIPE` указывает на `process.send` из
+`@micro-chef/plugin-storybook/dist/preview.js`, обновите плагин в приложении.
+В старой версии Node отправлял сигнал готовности через IPC.
+
+Chef ждёт до 60 секунд ответа внутреннего сервера на запрос `/iframe.html`.
+При таймауте запустите `pnpm exec chef storybook --debug` и проверьте
+указанный в логе адрес на `127.0.0.1` во время ожидания. Внутренний порт
+меняется при каждом запуске.
+
+Если Chef сообщает, что настройки не применились, проверьте
+`framework: "storybook-react-rsbuild"` в `.storybook/main.ts` и версии
+установленных пакетов. Плагин использует внутренний API Storybook 11.
+
+### Federation
 
 В режиме Federation preview потребляет remotes, использует `shared` и
 `runtimePlugins`. Вход приложения, `exposes` и генерация типов для

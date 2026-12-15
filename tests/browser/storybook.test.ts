@@ -29,13 +29,19 @@ async function prepareProject(root: string) {
   );
 }
 
-async function configureStorybook(root: string) {
+async function configureStorybook(root: string, extra = "", imports = "") {
   await mkdir(join(root, ".storybook"));
   await writeFile(
     join(root, ".storybook/main.ts"),
     `
-      import { chefRsbuild } from ${JSON.stringify(pathToFileURL(join(plugin, "dist/preview.js")).href)};
-      export default {framework:"storybook-react-rsbuild",stories:["../src/**/*.stories.tsx"],typescript:{reactDocgen:false},rsbuildFinal:chefRsbuild};`,
+      ${imports}
+      if (!process.versions.bun) throw new Error("Expected Storybook to run under Bun");
+      export default {
+        framework:"storybook-react-rsbuild",
+        stories:["../src/**/*.stories.tsx"],
+        typescript:{reactDocgen:false},
+        ${extra}
+      };`,
   );
 }
 
@@ -134,7 +140,14 @@ test("Storybook through Elysia shares React with a remote, refreshes and proxies
     expect(built.code, built.out + built.err).toBe(0);
     processes.push(start(remote.root, ["preview"]));
     await ready(32817, processes[0]);
-    processes.push(start(host.root, ["storybook", "--port", "32816"]));
+    // Keep pnpm exec's package manager hint while hiding all executables on PATH.
+    const withoutNode = {
+      PATH: host.root,
+      npm_config_user_agent: "pnpm/12.25.1",
+    };
+    processes.push(
+      start(host.root, ["storybook", "--port", "32816"], withoutNode),
+    );
     await ready(32816, processes[1], "/index.json");
     browser = await chromium.launch();
     const page = await browser.newPage();
@@ -218,6 +231,7 @@ test("Storybook through Elysia shares React with a remote, refreshes and proxies
       }
     }
     const staticBuild = await start(host.root, ["storybook-build"], {
+      ...withoutNode,
       CHEF_TEST_LABEL: "static",
     }).result();
     expect(staticBuild.code, staticBuild.out + staticBuild.err).toBe(0);
@@ -235,7 +249,7 @@ test("Storybook through Elysia shares React with a remote, refreshes and proxies
   }
 }, 60000);
 
-test("Storybook defaults to local components without activating configured remotes", async () => {
+test("Storybook keeps a custom rsbuildFinal and leaves remotes disabled by default", async () => {
   const project = await fixture(`
     import {createStorybookPlugin} from ${JSON.stringify(join(plugin, "dist/index.js"))};
     export default {
@@ -247,7 +261,15 @@ test("Storybook defaults to local components without activating configured remot
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
     await prepareProject(project.root);
-    await configureStorybook(project.root);
+    await configureStorybook(
+      project.root,
+      `
+      async rsbuildFinal(config) {
+        config.source.define.__CUSTOM_LABEL__ = JSON.stringify("Custom");
+        return config;
+      }
+    `,
+    );
     const component = join(project.root, "src/Counter.tsx");
     await writeFile(component, counter("First"));
     await writeFile(
@@ -255,7 +277,7 @@ test("Storybook defaults to local components without activating configured remot
       `
       import Counter from "./Counter";
       export default {title:"Local"};
-      export const Basic = () => <Counter/>;
+      export const Basic = () => <><Counter/><span>{__CUSTOM_LABEL__}</span></>;
     `,
     );
     service = start(project.root, ["storybook"]);
@@ -272,6 +294,7 @@ test("Storybook defaults to local components without activating configured remot
     const page = await browser.newPage();
     await page.goto(`${address}/iframe.html?id=local--basic&viewMode=story`);
     await page.getByText("First 0").click({ timeout: 12000 });
+    expect(await page.getByText("Custom", { exact: true }).count()).toBe(1);
     await writeFile(component, counter("Second"));
     await page.getByText("Second 1").waitFor({ timeout: 10000 });
   } finally {
@@ -282,3 +305,31 @@ test("Storybook defaults to local components without activating configured remot
     await project.close();
   }
 }, 45000);
+
+test("existing Storybook configs can still apply chefRsbuild explicitly", async () => {
+  const project = await fixture(`
+    import {createStorybookPlugin} from ${JSON.stringify(join(plugin, "dist/index.js"))};
+    export default {
+      app:{scope:"demo",name:"explicit-hook"},
+      plugins:[createStorybookPlugin({federation:true})],
+      federation:{shared:${JSON.stringify(shared)}},
+    };`);
+  try {
+    await prepareProject(project.root);
+    await configureStorybook(
+      project.root,
+      "rsbuildFinal:chefRsbuild,",
+      `import { chefRsbuild } from ${JSON.stringify(pathToFileURL(join(plugin, "dist/preview.js")).href)};`,
+    );
+    await writeFile(
+      join(project.root, "src/Local.stories.tsx"),
+      'export default {title:"Local"}; export const Basic = () => <button/>;',
+    );
+    const { code, out, err } = await start(project.root, [
+      "storybook-build",
+    ]).result();
+    expect(code, out + err).toBe(0);
+  } finally {
+    await project.close();
+  }
+}, 20000);

@@ -14,7 +14,7 @@ interface ComponentModule {
   ): Promise<RsbuildConfig>;
 }
 
-/** Runs in Storybook's Node process, after the framework presets. */
+/** Runs in the Storybook process after the framework presets. */
 export async function chefRsbuild(
   config: RsbuildConfig,
 ): Promise<RsbuildConfig> {
@@ -32,8 +32,19 @@ export async function chefRsbuild(
     federation,
     modules,
   }: PreviewSettings = parse(settings);
+
+  const addressing = createApplicationAddressingPlugin(publicUrl);
+  // A project may already call chefRsbuild in its own rsbuildFinal.
+  if (
+    config.plugins?.some(
+      (plugin) => plugin && "name" in plugin && plugin.name === addressing.name,
+    )
+  ) {
+    return config;
+  }
+
   const { source, plugins } = await createComponentConfig();
-  plugins.push(createApplicationAddressingPlugin(publicUrl));
+  plugins.push(addressing);
   if (runtimeConfig) {
     plugins.push(createRuntimeConfigPlugin(runtimeConfig, true, new Set()));
   }
@@ -52,20 +63,6 @@ export async function chefRsbuild(
     );
   }
   const development = mode === "development";
-  if (development) {
-    // Includes forced termination of the Bun parent on Windows.
-    process.once("disconnect", () => process.exit(0));
-    plugins.push({
-      name: "chef:storybook-ready",
-      setup(api) {
-        api.onAfterStartDevServer(() => {
-          process.send?.("chef:storybook:ready");
-        });
-      },
-    });
-  } else {
-    process.send?.("chef:storybook:ready");
-  }
   let preview = mergeRsbuildConfig(config, {
     plugins,
     source,

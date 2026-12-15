@@ -1,5 +1,38 @@
 # Состояние Micro Chef
 
+## Запуск Storybook под Bun — 2026-12-15
+
+- Команды `chef storybook` и `chef storybook-build` используют `process.execPath`
+  и запускают отдельный процесс Bun с `--no-env-file`. Плагин больше не
+  требует установленный Node.js.
+- В отдельном проекте с архивом плагина проверены dev и статическая сборка
+  через standalone pnpm 12.25.1 с Bun 1.4.5 без `node` в `PATH`. Проверка
+  в `.storybook/main.ts` подтвердила Bun, Chromium отрисовал историю.
+  Проверено завершение дочернего процесса при принудительной остановке CLI.
+  Если нет доступного менеджера пакетов и данных о нём в окружении,
+  Storybook 11 не может определить менеджер. Используйте `pnpm exec chef storybook`.
+- На macOS arm64 прошёл `pnpm check` (52/52 задачи, 188 интеграционных
+  и 57 браузерных тестов, 15 архивов). Проверены HMR, Federation, HTTP и
+  WebSocket с cookies через Elysia. Windows и Linux CI не запускались.
+
+## Автоматическое подключение Storybook — 2026-12-15
+
+- [Плагин Storybook](../website/src/content/docs/plugins/storybook.md)
+  добавляет пресет после `.storybook/main.ts` в dev и статической сборке.
+  Настройки задаются в `createStorybookPlugin`. Проверены обычный конфиг,
+  пользовательский `rsbuildFinal` и старое явное подключение `chefRsbuild`.
+  Используется внутренний API Storybook 11.0.5 с `storybook-react-rsbuild` 4.0.1.
+- Убран вызов `process.send`, который завершался с `write EPIPE` на Windows.
+  Chef проверяет готовность по HTTP через `/iframe.html`, адрес виден при
+  `--debug`. Storybook отслеживает завершение родительского процесса через stdin.
+- В отдельном проекте с установленным архивом без ручного хука проверены
+  `tsc --noEmit`, статическая сборка, `staticDirs` и отрисовка истории
+  в Chromium с Rsbuild 2.3.0 и 2.3.6. При явном хуке и разных версиях
+  Rsbuild воспроизводится `TS2322`. В репозитории сохранена версия 2.3.6.
+- На macOS arm64 прошёл `pnpm check` (52/52 задачи, 188 интеграционных
+  и 57 браузерных тестов, 15 архивов). Проверено завершение Node при
+  принудительной остановке Chef. Windows и Linux CI не запускались.
+
 ## Трассировка выполнения — 2026-12-15
 
 - [`--debug`](../website/src/content/docs/operations/logging.md#трассировка-команды)
@@ -59,8 +92,7 @@
 - Опциональный [плагин Storybook](../website/src/content/docs/plugins/storybook.md)
   добавляет `chef storybook` и `chef storybook-build`. CLI и Elysia работают
   в Bun, Storybook 11.0.5 с `storybook-react-rsbuild` 4.0.1 и Rsbuild 2.3.6
-  запускается отдельным процессом Node. Для preview подключается
-  `rsbuildFinal: chefRsbuild`. Параметр `federation` по умолчанию выключен.
+  запускается отдельным процессом Bun. Параметр `federation` по умолчанию выключен.
 - Chromium проверил локальный Fast Refresh с сохранением состояния, в том числе
   с production remote и общим React. Проверены HTTP и WebSocket с HttpOnly-cookie,
   серверный маршрут под `basePath`, прокси manifest и чанков, Sass, Tailwind,
