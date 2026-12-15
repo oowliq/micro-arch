@@ -161,6 +161,18 @@ Dev/build/production entry points обслуживают реализацию п
 
 `@micro-chef/plugin-openapi` экспортирует только `createOpenApiPlugin` и `OpenApiOptions`. Внутренние `generateOpenApi`, `detectGenerators`, Kubb adapter и output helpers не входят в корневой API. Пользователь управляет генерацией через подключённый плагин и команду `openapi`. См. [полное руководство](../../plugins/openapi/).
 
+## `@micro-chef/cli/client`
+
+Точка входа для [типов изображений](../../guides/environment/#импорт-изображений).
+Используйте `/// <reference types="@micro-chef/cli/client" />` в начале
+`src/env.d.ts`. JavaScript-модуля у этого пути нет.
+
+## `@micro-chef/plugin-env-types`
+
+Фабрика `createEnvTypesPlugin()` создаёт Chef-плагин `chef:env-types`.
+При запуске dev/build он подключает `@micro-chef/cli/client`. При наличии
+`.env.example` также генерирует [типы переменных окружения](../../guides/environment/#типы-переменных-окружения).
+
 ## `@micro-chef/plugin-kubernetes-entry-point`
 
 Фабрика `createKubernetesEntryPointPlugin()` создаёт Chef-плагин с id

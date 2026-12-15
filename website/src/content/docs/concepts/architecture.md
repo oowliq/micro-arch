@@ -18,6 +18,7 @@ Micro Chef объединяет конфигурацию приложения, �
 | `@micro-chef/plugin-elysia`                 | Реализация провайдера на Elysia, серверные модули, dev-мост и production-артефакт                                                               |
 | `@micro-chef/plugin-module-federation`      | Управляемая интеграция Module Federation, команда `types`, remote entry, получение типов и регистрация remote-прокси                            |
 | `@micro-chef/plugin-openapi`                | Генерация типов, Fetch-клиентов и дополнительных интеграций через Kubb                                                                          |
+| `@micro-chef/plugin-env-types`              | Генерация типов переменных окружения из `.env.example`                                                                                          |
 | `@micro-chef/plugin-tailwind`               | Подключение Tailwind CSS 3 при наличии конфигурации в приложении                                                                                |
 | `@micro-chef/plugin-tanstack-router`        | Генерация маршрутов и разделение кода для приложений с TanStack Router                                                                          |
 | `@micro-chef/plugin-kubernetes-entry-point` | Удаление корневого `index.html` после сборки в режиме `prod` для Kubernetes                                                                     |

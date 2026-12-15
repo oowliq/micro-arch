@@ -1,5 +1,11 @@
 # Переработка инфраструктуры Micro Chef
 
+Плагин `@micro-chef/plugin-env-types` подключается явно и генерирует
+декларации по ключам `.env.example` через `beforeCommand` для build/dev.
+В `src/env.d.ts` он подключает `@micro-chef/cli/client` с типами
+изображений даже без `.env.example`. Плагин не импортирует CLI или сборщик.
+[Подключение](../website/src/content/docs/guides/environment.md#типы-переменных-окружения).
+
 Пакет `@micro-chef/plugin-kubernetes-entry-point` подключается явно и
 обрабатывает `afterCommand` после успешного build. Плагин использует
 `BuildConfig` из `@micro-chef/plugin-rsbuild` и не зависит от CLI.

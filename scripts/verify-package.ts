@@ -47,6 +47,7 @@ try {
     "plugin-rsbuild",
     "plugin-module-federation",
     "plugin-openapi",
+    "plugin-env-types",
     "plugin-kubernetes-entry-point",
     "plugin-tailwind",
     "plugin-tanstack-router",
@@ -156,12 +157,17 @@ try {
   );
   await writeFile(join(consumer, ".env"), "PUBLIC_TEST=base\n");
   await writeFile(
+    join(consumer, "src/env.d.ts"),
+    "interface ImportMetaEnv { readonly MANUAL: boolean }\n",
+  );
+  await writeFile(
     join(consumer, ".env.smoke"),
     "PUBLIC_TEST=packed-mode-value\n",
   );
   await writeFile(
     join(consumer, "chef.config.ts"),
     `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
+import { createEnvTypesPlugin } from '@micro-chef/plugin-env-types';
 import { createKubernetesEntryPointPlugin } from '@micro-chef/plugin-kubernetes-entry-point';
 import { createTailwindPlugin } from '@micro-chef/plugin-tailwind';
 import { createTanStackRouterPlugin } from '@micro-chef/plugin-tanstack-router';
@@ -171,7 +177,7 @@ const company = definePreset({extends:createDefaultPreset({federation:false}),co
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
-  plugins:[createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
+  plugins:[createEnvTypesPlugin(), createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
   server:{modules:["@micro-chef/server-feature-proxy"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
@@ -195,6 +201,10 @@ export default defineServer({ routes(app, context) {
     [installedBin, "build", "--mode", "smoke", "--target", "kubernetes"],
     consumer,
   );
+  const clientTypes = await readFile(join(consumer, "src/env.d.ts"), "utf8");
+  assert(clientTypes.includes("@micro-chef/cli/client"));
+  assert(!clientTypes.includes("variables.d.ts"));
+  assert(!(await Bun.file(join(consumer, "src/variables.d.ts")).exists()));
   assert(
     (
       await readFile(join(consumer, "src/app.module.scss.d.ts"), "utf8")
@@ -240,6 +250,10 @@ export default defineServer({ routes(app, context) {
     await Bun.file(entryPoint).exists(),
     "В режиме smoke нужен index.html",
   );
+  await writeFile(
+    join(consumer, ".env.example"),
+    "PUBLIC_TEST=\nSERVER_TOKEN=\n",
+  );
   await command(
     [installedBin, "build", "--mode", "prod", "--target", "kubernetes"],
     consumer,
@@ -269,8 +283,24 @@ import {
   type ResolvedChefConfig,
 } from "@micro-chef/cli";
 
+import { createEnvTypesPlugin } from "@micro-chef/plugin-env-types";
 import { createKubernetesEntryPointPlugin } from "@micro-chef/plugin-kubernetes-entry-point";
 import { createTanStackRouterPlugin, type TanStackRouterOptions } from "@micro-chef/plugin-tanstack-router";
+import logo from "./logo.png";
+import icon from "./icon.svg";
+const images: string[] = [logo, icon];
+// @ts-expect-error Обычный SVG импортируется как строка.
+const imageNumber: number = icon;
+
+declare const env: NodeJS.ProcessEnv;
+const serverToken: string | undefined = env.SERVER_TOKEN;
+const publicTest: string | undefined = import.meta.env.PUBLIC_TEST;
+const manual: boolean = import.meta.env.MANUAL;
+// @ts-expect-error Приватный ключ не объявлен в ImportMetaEnv.
+import.meta.env.SERVER_TOKEN;
+// @ts-expect-error Наличие ключа в примере не гарантирует значение.
+const requiredValue: string = import.meta.env.PUBLIC_TEST;
+
 const routerOptions: TanStackRouterOptions = { autoCodeSplitting: false };
 const routerPlugin = createTanStackRouterPlugin(routerOptions);
 import featureProxy from "@micro-chef/server-feature-proxy";
@@ -338,6 +368,7 @@ export default defineConfig({
   app: { scope: "test", name: "typed" },
   server: { options: { service: "typed" } },
   plugins: [
+    createEnvTypesPlugin(),
     createKubernetesEntryPointPlugin(),
     definePlugin({
       id: "typed",
@@ -377,6 +408,7 @@ export default defineConfig({
       "--moduleResolution",
       "Bundler",
       "plugin.ts",
+      "src/env.d.ts",
       "chef.env.ts",
     ],
     consumer,

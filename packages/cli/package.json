@@ -7,6 +7,9 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./client": {
+      "types": "./client.d.ts"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js"
@@ -14,6 +17,7 @@
   },
   "files": [
     "bin",
+    "client.d.ts",
     "dist"
   ],
   "dependencies": {
