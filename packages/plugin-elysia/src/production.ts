@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { getBackendTargetResolver } from "./backend-target";
 import { prefixDeploymentPath } from "@micro-chef/runtime/internal";
 import { readAppPrefix, readDeploymentPrefix } from "./deployment";
@@ -16,6 +17,7 @@ import {
   formatCommandSummary,
   formatDestination,
   type ProductionOverrides,
+  type ResourceProxy,
 } from "@micro-chef/server";
 import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
@@ -26,6 +28,34 @@ import type { ProductionMetadata, ServerModule } from "./types";
 export type { ProductionOverrides } from "@micro-chef/server";
 
 const serverExitTimeoutMs = 7_000;
+
+/** A remote may load public files using its original root-relative URL. */
+function createPreviewResourceProxy(
+  metadata: ProductionMetadata,
+  logger: Logger,
+) {
+  const proxies = new Map(
+    metadata.resourceProxies?.map((proxy) => [proxy.name, proxy]),
+  );
+  const routes: ResourceProxy[] = [];
+  for (const { name, entry } of metadata.remotes ?? []) {
+    const proxy = proxies.get(name);
+    if (!proxy || !entry.startsWith("/")) {
+      continue;
+    }
+
+    const prefix = new URL(".", proxy.upstream).pathname;
+    if (prefix !== "/") {
+      routes.push({ ...proxy, prefix });
+    }
+  }
+
+  if (!routes.length) {
+    return undefined;
+  }
+  routes.sort((left, right) => right.prefix.length - left.prefix.length);
+  return createResourceProxyHandler(routes, logger);
+}
 
 export async function startProduction(
   configuration:
@@ -103,6 +133,10 @@ async function startProductionServer(
     metadata.resourceProxies,
     logger,
   );
+  const publicResources =
+    command === "preview"
+      ? createPreviewResourceProxy(metadata, logger)
+      : undefined;
   const app = await createApplication(
     configuration,
     {
@@ -155,7 +189,18 @@ async function startProductionServer(
         if (proxied !== undefined) {
           return proxied ?? undefined;
         }
-        return assets(request);
+
+        const local = await assets(request);
+        if (
+          publicResources &&
+          local.status === 404 &&
+          (request.method === "GET" || request.method === "HEAD") &&
+          !request.headers.has("upgrade") &&
+          posix.extname(new URL(request.url).pathname)
+        ) {
+          return (await publicResources(request)) ?? local;
+        }
+        return local;
       },
       {
         parse: "none",

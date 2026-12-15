@@ -45,6 +45,12 @@ for (const command of ["dev", "preview"]) {
           `import "./style.css"; export async function value() { const { suffix } = await import("./lazy"); return "${name}" + suffix; }`,
         );
         projects.push(project);
+        if (name === "catalog") {
+          await Bun.write(
+            join(project.root, "public/static-assets/sdk.js"),
+            'document.body.dataset.sdk = "loaded";',
+          );
+        }
         await writeFile(
           join(project.root, "src/style.css"),
           `#${name} { color: rgb(12, 34, 56); }`,
@@ -136,6 +142,10 @@ for (const command of ["dev", "preview"]) {
           ),
         ).toBe(true);
       }
+      await page.addScriptTag({ url: "/test-catalog/static-assets/sdk.js" });
+      expect(await page.locator("body").getAttribute("data-sdk")).toBe(
+        "loaded",
+      );
       expect(
         requests.every(
           (url) => new URL(url).origin === "http://127.0.0.1:31960",

@@ -75,6 +75,7 @@ test.each(["", "/demo/shell"])(
     const assetName = "assets/message.txt";
     const assetPath = join(publicDirectory, assetName);
     const assetUrl = `http://127.0.0.1:${port}${basePath}/${assetName}`;
+    const repeatedSlash = assetUrl.replace("/assets/", "/assets//");
 
     try {
       await mkdir(join(publicDirectory, "assets"), { recursive: true });
@@ -85,6 +86,7 @@ test.each(["", "/demo/shell"])(
       try {
         await ready(port, development, `${basePath}/${assetName}`);
         expect(await (await fetch(assetUrl)).text()).toBe("public asset");
+        expect(await (await fetch(repeatedSlash)).text()).toBe("public asset");
 
         await writeFile(assetPath, "updated public asset");
         expect(await (await fetch(assetUrl)).text()).toBe(
@@ -111,6 +113,9 @@ test.each(["", "/demo/shell"])(
         expect(response.status).toBe(200);
         expect(response.headers.get("content-type")).toContain("text/plain");
         expect(await response.text()).toBe("updated public asset");
+        expect(await (await fetch(repeatedSlash)).text()).toBe(
+          "updated public asset",
+        );
 
         const head = await fetch(assetUrl, { method: "HEAD" });
 

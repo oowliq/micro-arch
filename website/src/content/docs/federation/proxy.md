@@ -138,7 +138,18 @@ pnpm exec chef preview
 
 Без `serverProxy` build сохраняет только ресурсные маршруты вида `<basePath>/__chef/remotes/demo-layout/`. Через них может прийти и JS со встроенным runtime config, но попытка `appUrl` для произвольного API выдаст ошибку: ресурсный transport не является серверным.
 
-Чтобы добавить API/WS, используйте объектный remote:
+В `chef preview` скрипты и другие файлы с расширением также доступны по исходному пути remote.
+Например, если `@demo/layout` загружает `/demo-layout/static-assets/sdk.js`, Chef
+запрашивает файл с `devOrigin` после проверки локальной сборки. Это работает для
+GET/HEAD без credentials, когда entry начинается с `/` и manifest лежит в подкаталоге.
+Приоритет сохраняют обработчики, `backends` и файлы host. У standalone такого пути нет.
+
+Запросы host к `/api/...` обслуживают его собственные `backends`. Если в dev
+они работают, а в preview возвращают 404, сравните адреса в блоке «Бекенды»
+обеих команд. Preview использует адреса, вычисленные при build. По умолчанию
+dev читает `.env.development`, а build — `.env.production`.
+
+Чтобы добавить API/WS remote, используйте объектный remote:
 
 ```ts
 import { defineConfig } from "@micro-chef/cli";

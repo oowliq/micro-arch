@@ -109,6 +109,13 @@ test("build optionally persists remote proxies in preview and relocated standalo
     try {
       await ready(31964, preview, "/app/");
       await verify();
+      const script = await fetch(
+        "http://127.0.0.1:31964/test-remote/public.js",
+      );
+      expect(script.status).toBe(200);
+      expect(await script.json()).toMatchObject({
+        path: "/test-remote/public.js",
+      });
     } finally {
       const output = await stop(preview);
       expect(output.out).not.toContain("/app/__chef/remotes/test-remote/*");
@@ -147,12 +154,113 @@ test("build optionally persists remote proxies in preview and relocated standalo
     try {
       await ready(31964, standalone, "/app/");
       await verify();
+      expect(
+        (await fetch("http://127.0.0.1:31964/test-remote/public.js")).status,
+      ).toBe(404);
     } finally {
       const output = await stop(standalone);
       expect(output.out.match(/Micro Chef · v/g)).toHaveLength(1);
       expect(output.out).toContain("START");
       expect(output.out).not.toContain("/app/__chef/remotes/test-remote/*");
       expect(output.out).toContain(`${upstream.url.origin}/test-remote/*`);
+    }
+  } finally {
+    await project.close();
+    upstream.stop(true);
+  }
+}, 30000);
+
+test("preview uses the public remote path only for missing assets and keeps backend responses", async () => {
+  const requests: string[] = [];
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const url = new URL(request.url);
+      requests.push(`${request.method} ${url.pathname}${url.search}`);
+      if (url.pathname.startsWith("/service/")) {
+        return new Response("backend missing", { status: 404 });
+      }
+      return new Response("remote script", {
+        headers: {
+          "Content-Type": "text/javascript",
+          "Set-Cookie": "remote=1",
+          "X-Credentials": String(
+            request.headers.has("cookie") ||
+              request.headers.has("authorization"),
+          ),
+        },
+      });
+    },
+  });
+  const project = await fixture(`export default {
+    app: { scope: "test", name: "host" },
+    server: { host: "127.0.0.1", port: 31964 },
+    backends: [{ from: "/test-remote/api", to: "${upstream.url.origin}/service" }],
+    federation: {
+      devOrigin: "${upstream.url.origin}",
+      remotes: [
+        "@test/remote",
+        { name: "@test/external", entry: "${upstream.url.origin}/external/mf-manifest.json" },
+        { name: "@test/root", entry: "/mf-manifest.json" },
+      ]
+    }
+  }`);
+  const origin = "http://127.0.0.1:31964";
+  try {
+    await mkdir(join(project.root, "public/test-remote"), { recursive: true });
+    await writeFile(
+      join(project.root, "public/test-remote/local.js"),
+      "local script",
+    );
+    const built = await start(project.root, ["build", "--proxy-remotes"], {
+      CHEF_TYPES_DISABLED: "true",
+    }).result();
+    expect(built.code, built.err).toBe(0);
+    const preview = start(project.root, ["preview"]);
+    try {
+      await ready(31964, preview);
+      const script = await fetch(
+        `${origin}/test-remote/static-assets/sdk.js?v=1`,
+        {
+          headers: { Cookie: "host=1", Authorization: "Bearer test" },
+        },
+      );
+      expect(script.status).toBe(200);
+      expect(script.headers.get("content-type")).toContain("javascript");
+      expect(script.headers.get("x-credentials")).toBe("false");
+      expect(script.headers.has("set-cookie")).toBe(false);
+      expect(await script.text()).toBe("remote script");
+      const head = await fetch(`${origin}/test-remote/sdk.js`, {
+        method: "HEAD",
+      });
+      expect(head.status).toBe(200);
+      expect(await head.text()).toBe("");
+      const local = await fetch(`${origin}/test-remote/local.js`);
+      expect(await local.text()).toBe("local script");
+      const api = await fetch(`${origin}/test-remote/api/missing.json`);
+      expect(api.status).toBe(404);
+      expect(await api.text()).toBe("backend missing");
+      for (const path of [
+        "/test-remote-other/sdk.js",
+        "/test-remote/events",
+        "/test-remote/",
+        "/external/sdk.js",
+        "/unknown.js",
+      ]) {
+        expect((await fetch(origin + path)).status).toBe(404);
+      }
+      const post = await fetch(`${origin}/test-remote/events.json`, {
+        method: "POST",
+      });
+      expect(post.status).toBe(404);
+      expect(requests).toEqual([
+        "GET /test-remote/static-assets/sdk.js?v=1",
+        "HEAD /test-remote/sdk.js",
+        "GET /service/missing.json",
+      ]);
+    } finally {
+      await stop(preview);
     }
   } finally {
     await project.close();

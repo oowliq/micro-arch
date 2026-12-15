@@ -145,9 +145,8 @@ export async function createAssetHandler(
     let name: string;
 
     try {
-      name = decodeURIComponent(
-        url.pathname === base ? "" : url.pathname.slice(prefix.length),
-      );
+      const pathname = url.pathname.replace(/\/{2,}/g, "/");
+      name = decodeURIComponent(pathname.slice(prefix.length));
     } catch {
       return failure(400, "Некорректный путь");
     }
