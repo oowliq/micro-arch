@@ -85,14 +85,11 @@ try {
   );
   await writeFile(
     join(consumer, "pnpm-workspace.yaml"),
-    "overrides:\n" +
-      Object.entries(dependencies)
-        .map(
-          ([name, path]) =>
-            `  ${JSON.stringify(name)}: ${JSON.stringify(path)}`,
-        )
-        .join("\n") +
-      "\n",
+    Bun.YAML.stringify({
+      autoInstallPeers: false,
+      strictPeerDependencies: true,
+      overrides: dependencies,
+    }),
   );
   await command(["pnpm", "install", "--ignore-scripts"], consumer);
   const installedBin = join(

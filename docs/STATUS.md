@@ -1,5 +1,23 @@
 # Состояние Micro Chef
 
+## Установка архивов без автоустановки peer-зависимостей — 2026-12-15
+
+- `@micro-chef/plugin-elysia` устанавливает `@sinclair/typebox`, `file-type`
+  и `openapi-types` для Elysia. `@micro-chef/plugin-rsbuild` устанавливает
+  `@types/node` для Rsdoctor и `eslint` для цепочки React Scan.
+  Версии взяты из действующего lock-файла.
+- `pnpm verify:package` устанавливает 12 архивов в отдельный проект
+  с `autoInstallPeers: false` и `strictPeerDependencies: true`. До исправления
+  pnpm сообщал о пяти отсутствующих пакетах. После исправления установка,
+  сборка и проверка типов потребителя прошли.
+- Отдельно проверены установка CLI в приложение с React 19 и запуск
+  `chef --version`. Версии `react` и `react-dom` задаёт приложение.
+  В пустом проекте без них строгая установка по-прежнему завершается
+  ошибкой из-за peer-зависимостей React Scan.
+- На macOS arm64 прошли `pnpm install --frozen-lockfile --offline` и
+  `pnpm check` (43/43 задачи, 14 из кеша), включая 169 интеграционных
+  и 54 браузерных теста. Windows/Linux CI не запускались.
+
 ## Публичные файлы в preview — 2026-12-15
 
 - После `build --proxy-remotes` preview поддерживает GET/HEAD по исходным
