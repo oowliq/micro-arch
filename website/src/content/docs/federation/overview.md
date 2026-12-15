@@ -99,12 +99,12 @@ federation: {
 },
 ```
 
-Это фрагмент поля `federation` внутри `defineConfig`. Строка `"@demo/widgets"` разворачивается в `/demo-widgets/mf-manifest.json`: разделитель scope/name становится дефисом. Это соглашение о **чужом адресе**, а не автоматическое назначение `basePath` самого widgets. Remote нужно действительно разместить под `/demo-widgets` либо задать полный entry в объекте.
+Строка `"@demo/widgets"` и объект `{ name: "@demo/widgets", attributes: { name: "widgets" } }` без `entry` дают одинаковый путь `/demo-widgets/mf-manifest.json`. Разделитель scope/name становится дефисом. Это соглашение о **чужом адресе**, а не автоматическое назначение `basePath` самого widgets. Remote нужно действительно разместить под `/demo-widgets` либо задать полный entry в объекте.
 
 | Поле объекта remote       | Обязательность | Назначение                                                                    |
 | ------------------------- | -------------- | ----------------------------------------------------------------------------- |
 | `name`                    | обязательно    | Уникальное scoped-имя для импортов                                            |
-| `entry`                   | обязательно    | Полный URL manifest или путь от корня                                         |
+| `entry`                   | необязательно  | URL manifest или путь от корня. По умолчанию `/scope-name/mf-manifest.json`   |
 | `serverProxy`             | необязательно  | Настройки серверного транспорта remote                                        |
 | `serverProxy.credentials` | необязательно  | Передача credentials: default `true` в dev, `false` в opt-in production proxy |
 | `attributes`              | необязательно  | Строковые метаданные для пользовательской обработки                           |

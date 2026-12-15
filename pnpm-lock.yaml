@@ -571,6 +571,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/transformer-override-url:
+    devDependencies:
+      '@micro-chef/cli':
+        specifier: workspace:*
+        version: link:../cli
+
   website:
     dependencies:
       '@astrojs/markdown-remark':

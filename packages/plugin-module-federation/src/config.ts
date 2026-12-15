@@ -6,7 +6,8 @@ export type FederationRemote =
   | string
   | {
       name: string;
-      entry: string;
+      /** Defaults to /scope-name/mf-manifest.json, as for string remotes. */
+      entry?: string;
       /** API proxy is automatic in dev; build --proxy-remotes requires this field. */
       serverProxy?: { readonly credentials?: boolean };
       attributes?: Readonly<Record<string, string>>;

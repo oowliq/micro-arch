@@ -4,6 +4,24 @@ import { resolveProxiedRemotes } from "../src/remotes";
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 
+test("object remotes without entry use the scoped manifest and keep proxy options", () => {
+  const [remote] = resolveProxiedRemotes(
+    {
+      devOrigin: "https://apps.test",
+      remotes: [{ name: "@demo/layout", serverProxy: { credentials: false } }],
+    },
+    "dev",
+  );
+
+  expect(remote.upstream).toBe(
+    "https://apps.test/demo-layout/mf-manifest.json",
+  );
+  expect(remote.server).toMatchObject({
+    publicPath: "/demo-layout",
+    credentials: false,
+  });
+});
+
 test("dev automatically proxies each remote server and exposes its public mount", () => {
   const remotes = resolveProxiedRemotes(
     {

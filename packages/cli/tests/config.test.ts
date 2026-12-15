@@ -293,6 +293,9 @@ test("remote validation rejects ambiguous identities and unsafe or page-relative
   for (const remotes of [
     ["widgets"],
     ["@admin/../widgets"],
+    [{ attributes: { name: "widgets" } }],
+    [{ name: "@admin/widgets", entry: null }],
+    ["@admin/widgets", { name: "@admin/widgets" }],
     ["@admin/widgets", { name: "@admin/widgets", entry: "/other.json" }],
     ...[
       "",

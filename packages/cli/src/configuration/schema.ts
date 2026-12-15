@@ -112,7 +112,7 @@ const remotesSchema = z
       remoteNameSchema,
       z.strictObject({
         name: remoteNameSchema,
-        entry: remoteEntrySchema,
+        entry: remoteEntrySchema.optional(),
         serverProxy: serverProxySchema.optional(),
         attributes: attributesSchema.optional(),
       }),
@@ -338,7 +338,7 @@ export const chefConfigValuesSchema = z.strictObject({
               z.string(),
               z.strictObject({
                 name: z.string(),
-                entry: z.string(),
+                entry: z.string().optional(),
                 serverProxy: serverProxySchema.optional(),
                 attributes: attributesSchema.optional(),
               }),

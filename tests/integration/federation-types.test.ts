@@ -87,7 +87,7 @@ test("build publishes types and consumers download scoped declarations using typ
   const consumer = await fixture(
     `export default {
     app: { scope: "test", name: "consumer" },
-    federation: { typesOrigin: process.env.TYPES_ORIGIN, remotes: ["@test/producer"] }
+    federation: { typesOrigin: process.env.TYPES_ORIGIN, remotes: [{ name: "@test/producer" }] }
   }`,
     'import { value } from "@test/producer/value"; const greeting: string = value("world");',
   );

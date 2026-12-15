@@ -167,6 +167,12 @@ Dev/build/production entry points обслуживают реализацию п
 Используйте `/// <reference types="@micro-chef/cli/client" />` в начале
 `src/env.d.ts`. JavaScript-модуля у этого пути нет.
 
+## `@micro-chef/transformer-override-url`
+
+Функция `overrideUrls` подключается через `configTransformers`. Она подставляет
+[адреса бэкендов и remotes из окружения](../transformers/#подмена-адресов-из-окружения)
+по `attributes.name`.
+
 ## `@micro-chef/plugin-env-types`
 
 Фабрика `createEnvTypesPlugin()` создаёт Chef-плагин `chef:env-types`.

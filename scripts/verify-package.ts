@@ -53,6 +53,7 @@ try {
     "plugin-storybook",
     "plugin-tanstack-router",
     "server-feature-proxy",
+    "transformer-override-url",
     "cli",
   ]) {
     const dir = resolve("packages", name);
@@ -285,6 +286,7 @@ import {
   type ResolvedChefConfig,
 } from "@micro-chef/cli";
 
+import { overrideUrls } from "@micro-chef/transformer-override-url";
 import { createEnvTypesPlugin } from "@micro-chef/plugin-env-types";
 import { createKubernetesEntryPointPlugin } from "@micro-chef/plugin-kubernetes-entry-point";
 import { createTanStackRouterPlugin, type TanStackRouterOptions } from "@micro-chef/plugin-tanstack-router";
@@ -317,7 +319,7 @@ const transform: ChefConfigTransformer = async (config, context: ChefConfigTrans
   const target: ChefTarget = context.target;
   return {...config,server:{...config.server,port:4000}};
 };
-const company = definePreset({extends:preset,app:{scope:'test'},configTransformers:[transform]});
+const company = definePreset({extends:preset,app:{scope:'test'},configTransformers:[transform, overrideUrls]});
 const targetFactory = defineConfig((context) => {
   const typed: ChefConfigContext = context;
   const target: ChefTarget = typed.target;
@@ -332,6 +334,7 @@ const explicitElysia = defineConfig({
   security,
   app: { scope: "test", name: "explicit" },
   preset: company,
+  federation: { remotes: [{ name: "@demo/widgets", attributes: { name: "widgets" } }] },
   server: { options: { service: "health" } },
 });
 const provider: ServerProvider = {
@@ -463,14 +466,20 @@ export default defineConfig({
 
   try {
     await writeFile(
+      join(consumer, ".env.local"),
+      `CHEF_OVERRIDE_URL_SCHEMA_API=${schemaServer.url.origin}\n`,
+    );
+    await writeFile(
       join(consumer, "chef.config.ts"),
       `
 import { defineConfig } from '@micro-chef/cli';
 import { createOpenApiPlugin } from '@micro-chef/plugin-openapi';
+import { overrideUrls } from '@micro-chef/transformer-override-url';
 export default defineConfig({
   app: { scope: 'test', name: 'openapi-package' },
   preset: {},
-  backends: [{ from: '/api', to: ${JSON.stringify(schemaServer.url.origin)} }],
+  configTransformers: [overrideUrls],
+  backends: [{ from: '/api', to: '{{SCHEMA_API}}', attributes: { name: 'schema-api' } }],
   plugins: [createOpenApiPlugin({ schema: backend => backend.to + '/schema', outputDir: 'src/generated' })]
 });`,
     );

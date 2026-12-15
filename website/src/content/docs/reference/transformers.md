@@ -46,6 +46,60 @@ const selectBackend: ChefConfigTransformer = (config, context) => ({
 
 `mode` выбирает окружение, `target` описывает назначение. `--target kubernetes` сам не меняет режим компилятора, env-файлы или output. Если два назначения должны жить одновременно, задайте разные каталоги. Значения из трансформера фиксируются при build; standalone не вызывает его повторно.
 
+## Подмена адресов из окружения
+
+Добавьте пакет `@micro-chef/transformer-override-url` в зависимости проекта.
+Передайте функцию `overrideUrls` в `configTransformers` проекта или пресета.
+Если адреса вычисляет другой трансформер, поставьте `overrideUrls` после него.
+
+```ts
+import { defineConfig } from "@micro-chef/cli";
+import { overrideUrls } from "@micro-chef/transformer-override-url";
+
+export default defineConfig({
+  app: { scope: "demo", name: "host" },
+  configTransformers: [overrideUrls],
+  backends: [
+    {
+      from: "/api",
+      to: "https://api.example.com",
+      attributes: { name: "catalog-api" },
+    },
+  ],
+  federation: {
+    remotes: [
+      {
+        name: "@demo/widgets",
+        attributes: { name: "catalog-ui" },
+      },
+    ],
+  },
+});
+```
+
+Для локальной разработки можно задать в `.env.development.local` один или оба адреса.
+
+```dotenv
+CHEF_OVERRIDE_URL_CATALOG_API=http://localhost:8080/v2
+CHEF_OVERRIDE_URL_CATALOG_UI=http://localhost:3001/mf-manifest.json
+```
+
+Функция берёт `attributes.name` каждого бэкенда и объектного remote, убирает
+пробелы по краям, переводит имя в верхний регистр и заменяет дефисы на `_`.
+Так `catalog-api` и `CATALOG_API` используют одну переменную.
+Строковые remotes, публичное имя remote, атрибуты приложения и общие атрибуты
+в выборе переменной не участвуют.
+
+Без имени или значения переменной исходный адрес остаётся прежним. Если
+`entry` не задан, Federation вычисляет путь по публичному имени remote.
+В примере без `CHEF_OVERRIDE_URL_CATALOG_UI` это `/demo-widgets/mf-manifest.json`.
+
+Пробелы по краям значения отбрасываются. Переменная заменяет целиком `to` бэкенда
+или `entry` remote. Для `entry` укажите путь от `/` или HTTP(S) URL до
+файла манифеста `.json`. Адрес remote может попасть в клиентскую сборку,
+поэтому не включайте в него секреты. Изменение адресов после build требует
+новой сборки.
+
 ## Полный пример с метаданными
 
 ```ts
@@ -79,7 +133,7 @@ export default defineConfig({
 
 Для `chef build --target kubernetes` получится `http://catalog-api:8080`; для стандартного target сохранится локальный адрес. В production этот URL должен быть доступен из окружения Chef-сервера. Наличие `attributes.service` само ничего не делает без приведённой функции.
 
-Аналогично можно обрабатывать `app.attributes` и attributes объектных remotes. Строковый remote не содержит метаданных; при необходимости используйте форму `{ name, entry, attributes }`. Массивы remotes и backends после трансформера по-прежнему проверяются, включая уникальность имён и backend-префиксов.
+Аналогично можно обрабатывать `app.attributes` и attributes объектных remotes. Строковый remote не содержит метаданных; при необходимости используйте форму `{ name, attributes }`. Массивы remotes и backends после трансформера по-прежнему проверяются, включая уникальность имён и backend-префиксов.
 
 ## Последовательность и валидация
 

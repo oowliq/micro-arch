@@ -143,7 +143,7 @@ export default defineConfig({
 ```
 
 - `app.scope` и `app.name` обязательны, в том числе при `federation: false`. Публичное имя — `@scope/name`; значения содержат строчные латинские буквы, цифры, дефис или underscore и начинаются с буквы/цифры. Entry по умолчанию `./src/index.ts`.
-- `remotes: ["@admin/widgets"]` в production подключает `/admin-widgets/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Remote должен быть доступен под `/admin-widgets`: через `basePath` при preserve ingress или `CHEF_APP_PREFIX` при strip ingress. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name, entry }` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/widgets/mount")`.
+- `remotes: ["@admin/widgets"]` в production подключает `/admin-widgets/mf-manifest.json` на текущем origin; в dev источник задаётся через `federation.devOrigin` и используется локальный прокси. Remote должен быть доступен под `/admin-widgets`: через `basePath` при preserve ingress или `CHEF_APP_PREFIX` при strip ingress. Для remote в корне другого сервера укажите объект с `entry: "http://localhost:3001/mf-manifest.json"`. Объект `{ name: "@admin/widgets", attributes: { name: "widgets" } }` без `entry` использует тот же путь, что и строка `"@admin/widgets"`. Явный `entry` переопределяет полный путь до manifest; допускается путь от `/` или абсолютный HTTP(S) URL. Дубликаты имён и пути относительно страницы отклоняются. Путь entry должен заканчиваться на `.json` (query string допустим): так MF 2.9.4 распознаёт manifest. Импорт expose `./mount`: `import("@admin/widgets/mount")`.
 - `basePath` по умолчанию `""`: приложение открывается из корня сайта. Для размещения под префиксом задайте верхнеуровневый `basePath: "/demo/shell"`; завершающий `/` не требуется и нормализуется в конфигурации. Это не зависит от `app.scope`/`app.name`. В dev, preview и standalone production работают адрес префикса и вложенные SPA-маршруты без принудительного добавления слеша. Пути состоят из ASCII букв, цифр, `_`, `-` и точек внутри сегментов; query, fragment и переходы `..` запрещены.
 - Нативный `dev.assetPrefix` Rsbuild (настраивается через `rsbuild.configure`) и Chef `output.assetPrefix` по умолчанию `auto`: runtime-чанки загружаются относительно entry, сохраняя origin remote. Для скриптов и CSS в HTML CLI отдельно использует путь от корня с учётом `basePath`, чтобы вложенный URL страницы не менял адрес assets. Для другого сервера в dev задайте `entry: "http://localhost:3002/admin-widgets/mf-manifest.json"` — в `chef dev` запросы автоматически проходят через локальный прокси. Для прямого доступа между origin в preview/production настройте CORS remote; `chef build --proxy-remotes` включает такой же прокси в сервере сборки. Явные assetPrefix сохраняются; их соответствие месту размещения обеспечивает проект.
 - Scoped имя используется в импортах и логах; контейнер MF сохраняет прежнюю схему `scope_name`: `@` удаляется, `/` и все `-` заменяются на `_`. Коллизии имён приложения и remotes отклоняются. [Совместимость и миграция](docs/DEPLOYMENT.md#имена-контейнеров-module-federation).
@@ -437,6 +437,11 @@ export default defineConfig({
 Это позволяет хранить `https://{{API_HOST}}/api/v1` в исходном конфиге,
 а получение значений и подстановку реализовать своим трансформером. Готовые backend
 URL фиксируются в серверной сборке. [Контракт и пример](docs/CONFIGURATION.md).
+
+Для подмены адресов по `attributes.name` добавьте `overrideUrls` из
+[`@micro-chef/transformer-override-url`](website/src/content/docs/reference/transformers.md#подмена-адресов-из-окружения)
+в `configTransformers`. Например, `CHEF_OVERRIDE_URL_CATALOG_API` задаёт
+адрес для `catalog-api`. Без значения сохраняется адрес из конфига.
 
 ```ts
 rsbuild: {

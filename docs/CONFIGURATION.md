@@ -231,7 +231,6 @@ export default defineConfig({
     remotes: [
       {
         name: "@demo/widgets",
-        entry: "/demo-widgets/mf-manifest.json",
         attributes: { service: "widgets", region: "eu" },
       },
     ],
@@ -248,8 +247,9 @@ export default defineConfig({
 
 Ключи и значения — строки, включая пустые; пробелы сохраняются.
 Числа, boolean, null, массивы и вложенные объекты не допускаются и не приводятся
-к строкам. Для remote с атрибутами используется объект с обязательными `name`
-и `entry`; строковая форма без атрибутов сохраняется.
+к строкам. В объекте remote обязательно только `name`. Без `entry` используется
+тот же путь, что и для строковой формы. В примере это `/demo-widgets/mf-manifest.json`.
+Явный `entry` или значение из трансформера заменяет этот путь.
 
 Пресет может задавать атрибуты. Для `attributes` и `app.attributes` действует
 одно правило. Явный словарь заменяет соответствующий родительский целиком,
@@ -285,6 +285,12 @@ federation). Итоговые словари заморожены; для изм
 Атрибуты сами по себе не меняют маршрутизацию, заголовки или параметры MF,
 не добавляются автоматически в клиентский bundle или MF manifest.
 Атрибуты бэкендов сохраняются в серверном снимке сборки вместе с маршрутами.
+
+Готовый [трансформер `overrideUrls`](../website/src/content/docs/reference/transformers.md#подмена-адресов-из-окружения)
+из `@micro-chef/transformer-override-url` заменяет `backends[].to` и
+`federation.remotes[].entry` по локальному `attributes.name`, когда задана
+непустая переменная `CHEF_OVERRIDE_URL_{NAME}`. Подключается явно через
+`configTransformers` в проекте или пресете.
 
 ## Порядок выполнения
 

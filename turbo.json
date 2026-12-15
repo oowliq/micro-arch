@@ -18,6 +18,7 @@
       "cache": false,
       "passThroughEnv": [
         "PUBLIC_*",
+        "CHEF_OVERRIDE_URL_*",
         "CHEF_REACT_SCAN",
         "CHEF_TYPES_DISABLED",
         "CHEF_APP_PREFIX",
@@ -32,6 +33,7 @@
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/plugin-openapi#build",
+        "@micro-chef/transformer-override-url#build",
         "@micro-chef/plugin-env-types#build",
         "@micro-chef/plugin-kubernetes-entry-point#build",
         "@micro-chef/plugin-tailwind#build",
@@ -60,6 +62,7 @@
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/plugin-openapi#build",
+        "@micro-chef/transformer-override-url#build",
         "@micro-chef/plugin-env-types#build",
         "@micro-chef/plugin-kubernetes-entry-point#build",
         "@micro-chef/plugin-tailwind#build",
@@ -76,6 +79,7 @@
         "@micro-chef/plugin-module-federation#build",
         "@micro-chef/cli#build",
         "@micro-chef/plugin-openapi#build",
+        "@micro-chef/transformer-override-url#build",
         "@micro-chef/plugin-env-types#build",
         "@micro-chef/plugin-kubernetes-entry-point#build",
         "@micro-chef/plugin-tailwind#build",
@@ -87,12 +91,20 @@
     "@micro-chef-example/host#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*", "CHEF_TYPES_DISABLED"]
+      "passThroughEnv": [
+        "PUBLIC_*",
+        "CHEF_OVERRIDE_URL_*",
+        "CHEF_TYPES_DISABLED"
+      ]
     },
     "@micro-chef-example/remote#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["PUBLIC_*", "CHEF_TYPES_DISABLED"]
+      "passThroughEnv": [
+        "PUBLIC_*",
+        "CHEF_OVERRIDE_URL_*",
+        "CHEF_TYPES_DISABLED"
+      ]
     },
     "@micro-chef/docs#docs-check": {
       "dependsOn": ["build"],

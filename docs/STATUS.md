@@ -1,5 +1,30 @@
 # Состояние Micro Chef
 
+## Необязательный entry у remotes — 2026-12-15
+
+- В объекте `federation.remotes[]` обязательно только `name`. Если после
+  трансформеров нет `entry`, Federation использует путь `/scope-name/mf-manifest.json`,
+  как для строки. [Контракт](../website/src/content/docs/federation/overview.md).
+- Проверены сборка с подменой и без неё, запросы dev-прокси через `devOrigin`,
+  сохранение `serverProxy.credentials`, загрузка типов через `typesOrigin`
+  и типы из архивов. На macOS arm64 прошёл `pnpm check` (52/52 задачи,
+  33 из кеша). Windows и Linux CI не запускались.
+
+## Подмена адресов из окружения — 2026-12-15
+
+- [`@micro-chef/transformer-override-url`](../website/src/content/docs/reference/transformers.md#подмена-адресов-из-окружения)
+  экспортирует `overrideUrls` для явного подключения через `configTransformers`.
+  Для `attributes.name: "catalog-api"` непустая `CHEF_OVERRIDE_URL_CATALOG_API`
+  заменяет `to` бэкенда или `entry` remote. Стандартный пресет не менялся.
+- Проверены запросы к API и манифесту в dev с подменой и без неё, адреса в
+  серверной сборке и MF-манифесте, получение схемы OpenAPI из установленного пакета.
+  На macOS arm64 прошёл `pnpm check` (52/52 задачи, 42 из кеша, 180 интеграционных
+  и 56 браузерных тестов, 15 архивов). Windows и Linux CI не запускались.
+- При установке workspace pnpm сообщил `ERR_PNPM_IGNORED_BUILDS` для
+  `esbuild@0.28.2`. Установка с фиксированным lockfile прошла с
+  `--offline --ignore-scripts --config.strict-dep-builds=false`.
+  Настройки разрешений проекта не менялись.
+
 ## Storybook через Elysia — 2026-12-15
 
 - Опциональный [плагин Storybook](../website/src/content/docs/plugins/storybook.md)

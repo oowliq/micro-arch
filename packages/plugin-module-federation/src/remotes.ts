@@ -14,14 +14,13 @@ export function resolveFederationRemote(remote: FederationRemote): {
   name: string;
   entry: string;
 } {
-  if (typeof remote === "string") {
-    return {
-      name: remote,
-      entry: `/${remotePathSegment(remote)}/mf-manifest.json`,
-    };
-  }
+  const options = typeof remote === "string" ? { name: remote } : remote;
 
-  return remote;
+  return {
+    ...options,
+    entry:
+      options.entry ?? `/${remotePathSegment(options.name)}/mf-manifest.json`,
+  };
 }
 
 export function resolveFederationContainers(
