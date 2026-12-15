@@ -1,4 +1,10 @@
-import { ChefError, definePlugin, typeGenerationPoint } from "@micro-chef/core";
+import {
+  ChefError,
+  definePlugin,
+  traceSkip,
+  type CommandContext,
+  typeGenerationPoint,
+} from "@micro-chef/core";
 
 export function createEnvTypesPlugin() {
   return definePlugin({
@@ -6,22 +12,28 @@ export function createEnvTypesPlugin() {
     apiVersion: 1,
 
     setup(api) {
-      api.extensions.contribute(typeGenerationPoint("env"), (_, { root }) =>
-        generate(root),
+      api.extensions.contribute(typeGenerationPoint("env"), (_, context) =>
+        generate(context),
       );
-      api.hooks.register("beforeCommand", async ({ command, root }) => {
-        if (command === "build" || command === "dev") {
-          await generate(root);
+      api.hooks.register("beforeCommand", async (context) => {
+        if (context.command === "build" || context.command === "dev") {
+          await generate(context);
+        } else {
+          traceSkip(
+            context.logger,
+            "chef:env-types · beforeCommand",
+            "только для build и dev",
+          );
         }
       });
     },
   });
 }
 
-async function generate(root: string) {
+async function generate({ root, logger }: CommandContext) {
   const { generateEnvTypes } = await import("./generate");
   try {
-    await generateEnvTypes(root);
+    await generateEnvTypes(root, logger);
   } catch (cause) {
     if (cause instanceof ChefError) {
       throw cause;

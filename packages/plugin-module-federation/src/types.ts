@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ChefError, type CommandContext } from "@micro-chef/core";
+import { ChefError, traceSkip, type CommandContext } from "@micro-chef/core";
 import { federationContainerName } from "@micro-chef/runtime/internal";
 import type { BuildConfig } from "@micro-chef/plugin-rsbuild";
 import type { FederationOptions } from "./config";
@@ -21,6 +21,11 @@ export async function consumeRemoteTypes(
   context: CommandContext,
 ): Promise<void> {
   if (!options.remotes?.length) {
+    traceSkip(
+      context.logger,
+      "chef:federation · получение типов",
+      "нет remotes",
+    );
     return;
   }
 
@@ -81,6 +86,11 @@ export async function generateFederationTypes(
   await consumeRemoteTypes(options, context);
 
   if (!Object.keys(options.exposes ?? {}).length) {
+    traceSkip(
+      context.logger,
+      "chef:federation · генерация типов",
+      "нет exposes",
+    );
     return;
   }
 

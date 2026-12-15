@@ -1,4 +1,4 @@
-import { ChefError } from "@micro-chef/core";
+import { ChefError, traceStep } from "@micro-chef/core";
 import {
   resolveServerProvider,
   formatCommandSummary,
@@ -59,7 +59,9 @@ async function initializeBackend(
   context: BuildContext,
   provider: ServerProvider,
 ) {
-  const prepared = await prepareConfig(context);
+  const prepared = await traceStep(context.logger, "Конфигурация Rsbuild", () =>
+    prepareConfig(context),
+  );
   const { config, remotes, runtimeAssets } = prepared;
 
   if (context.command === "build" && context.overrides.rsdoctor === true) {
@@ -119,31 +121,35 @@ async function initializeBackend(
         }),
       );
       const started = performance.now();
-      const result = await withBuildDiagnostics(() => rsbuild.build());
+      const result = await traceStep(context.logger, "Сборка клиента", () =>
+        withBuildDiagnostics(() => rsbuild.build()),
+      );
 
       close = result.close;
       validateCspHeaders(normalized.server.headers, cspHeader);
 
       const assets = collectBuildAssets(result.stats, publicAssets);
-      await provider.build({
-        root: context.root,
-        configFile,
-        inputFiles,
-        publicAssets: assets.publicAssets,
-        outputDirectory: context.config.output.dir,
-        settings: {
-          ...applicationSettings,
-          ...productionSettings(
-            context.config,
-            normalized.server,
-            runtimeAssets,
-            serverLogLevel(rsbuild.logger.level),
-          ),
-          immutableAssets: assets.immutableAssets,
-          origins,
-          csp: cspHeader,
-        },
-      });
+      await traceStep(context.logger, `Сборка сервера · ${provider.id}`, () =>
+        provider.build({
+          root: context.root,
+          configFile,
+          inputFiles,
+          publicAssets: assets.publicAssets,
+          outputDirectory: context.config.output.dir,
+          settings: {
+            ...applicationSettings,
+            ...productionSettings(
+              context.config,
+              normalized.server,
+              runtimeAssets,
+              serverLogLevel(rsbuild.logger.level),
+            ),
+            immutableAssets: assets.immutableAssets,
+            origins,
+            csp: cspHeader,
+          },
+        }),
+      );
       rsbuild.logger.success(
         `Клиент и сервер собраны за ${((performance.now() - started) / 1000).toFixed(2)} с\nКаталог сборки: ${context.config.output.dir}`,
       );
@@ -157,29 +163,34 @@ async function initializeBackend(
       close = () => server.close();
       validateCspHeaders(normalized.server.headers, cspHeader);
 
-      const runningServer = await provider.startDev({
-        application: applicationSettings.application,
-        base: normalized.server.base,
-        resourceProxies,
-        csp: cspHeader,
-        root: context.root,
-        server: {
-          ...context.config.server,
-          host: normalized.server.host,
-          port: normalized.server.port,
-        },
-        context: {
-          command: "dev",
-          target: context.target,
-          mode: context.mode,
-          logger: context.logger,
-          logLevel: serverLogLevel(rsbuild.logger.level),
-          options: context.config.server.options ?? {},
-        },
-        bridge: server,
-        websocketPath: hmr.websocketPath,
-        backends: context.config.backends,
-      });
+      const runningServer = await traceStep(
+        context.logger,
+        `Запуск dev · ${provider.id}`,
+        () =>
+          provider.startDev({
+            application: applicationSettings.application,
+            base: normalized.server.base,
+            resourceProxies,
+            csp: cspHeader,
+            root: context.root,
+            server: {
+              ...context.config.server,
+              host: normalized.server.host,
+              port: normalized.server.port,
+            },
+            context: {
+              command: "dev",
+              target: context.target,
+              mode: context.mode,
+              logger: context.logger,
+              logLevel: serverLogLevel(rsbuild.logger.level),
+              options: context.config.server.options ?? {},
+            },
+            bridge: server,
+            websocketPath: hmr.websocketPath,
+            backends: context.config.backends,
+          }),
+      );
 
       close = async () => {
         try {

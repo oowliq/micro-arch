@@ -9,6 +9,7 @@ export interface LogFields {
 
 /** Minimal contract supported by third-party command loggers. */
 export interface Logger {
+  readonly debugEnabled?: boolean;
   info(message: string, fields?: LogFields): void;
   warn(message: string, fields?: LogFields): void;
   error(message: string, fields?: LogFields): void;
@@ -168,6 +169,7 @@ export function createChefLogger(options: LoggerOptions = {}): ChefLogger {
   });
 
   return {
+    debugEnabled: options.debug === true,
     info: (message, fields) => consola.info(message, fields),
     warn: (message, fields) => consola.warn(message, fields),
     error: (message, fields) => consola.error(message, fields),

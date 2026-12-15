@@ -7,6 +7,8 @@ import {
   createSession,
   loadConfig,
   resolvePlugins,
+  startStep,
+  traceStep,
   type ChefPlugin,
   type Registry,
   type Logger,
@@ -43,7 +45,7 @@ export interface CliServices<
     overrides: Readonly<Record<string, unknown>>,
     context: ChefConfigContext,
   ): Configuration;
-  plugins(input: Input): readonly ChefPlugin[];
+  plugins(input: Input, logger: Logger): readonly ChefPlugin[];
   prepare(input: unknown, context: ChefConfigTransformContext): Promise<Input>;
   logger?: Logger;
 }
@@ -51,8 +53,10 @@ export interface CliServices<
 function setupPlugins(
   plugins: readonly ChefPlugin[],
   registry: Registry,
+  logger: Logger,
 ): void {
   for (const plugin of resolvePlugins(plugins)) {
+    const finish = startStep(logger, `setup · ${plugin.id}`);
     try {
       const returned: unknown = plugin.setup(registry.api(plugin.id));
 
@@ -64,13 +68,18 @@ function setupPlugins(
       ) {
         throw new ChefError("setup должен выполняться синхронно");
       }
+      finish?.("success");
     } catch (cause) {
+      finish?.("failure");
       // Only Chef diagnostics are public. Production logging follows nested causes.
       if (cause instanceof ChefError) {
-        throw new ChefError(cause.message, cause.exitCode);
+        throw new ChefError(
+          `setup · ${plugin.id} · ${cause.message}`,
+          cause.exitCode,
+        );
       }
 
-      throw new ChefError(`Не удалось настроить плагин: ${plugin.id}`);
+      throw new ChefError(`Не удалось настроить плагин: ${plugin.id} (setup)`);
     }
   }
 
@@ -86,6 +95,8 @@ export async function runCli<
 ): Promise<number> {
   let logger = services.logger ?? createChefLogger();
   let debug = false;
+  let invocation: string | undefined;
+  let stage = "Запуск CLI";
   let restoreConsole: (() => void) | undefined;
   let signals: ReturnType<typeof installSignals> | undefined;
   const environment = createEnvironment();
@@ -122,8 +133,11 @@ export async function runCli<
       const options = parseCreateOptions(args);
       restoreConsole = captureConsole(logger);
       signals = installSignals();
+      const { signal } = signals;
       const { runCreate } = await import("../create/run");
-      await runCreate(options, { root, logger, signal: signals.signal });
+      await traceStep(logger, "Создание проекта", () =>
+        runCreate(options, { root, logger, signal }),
+      );
       return signals.code ?? 0;
     }
 
@@ -147,27 +161,54 @@ export async function runCli<
 
     restoreConsole = captureConsole(logger);
     signals = installSignals();
-    environment.apply(await loadEnvironment(root, context.mode));
-    const remoteVariables = await loadRemoteEnvironment({
-      root,
-      mode: context.mode,
-      target: context.target,
-      command,
-      signal: signals.signal,
-    });
+    const { signal } = signals;
+    invocation = `${command} · режим ${context.mode} · цель ${context.target}`;
+    if (debug) {
+      logger.debug?.(invocation);
+    }
+
+    const runStage = <T>(name: string, run: () => T | Promise<T>) => {
+      stage = name;
+      return traceStep(logger, name, run);
+    };
+
+    const localVariables = await runStage("Загрузка локального окружения", () =>
+      loadEnvironment(root, context.mode),
+    );
+    environment.apply(localVariables);
+
+    stage = "Загрузка chef.env.ts";
+    const remoteVariables = await loadRemoteEnvironment(
+      {
+        root,
+        mode: context.mode,
+        target: context.target,
+        command,
+        signal,
+      },
+      logger,
+    );
     if (remoteVariables) {
       environment.apply(remoteVariables);
     }
 
-    const loaded = await loadConfig<unknown>(context.configFile, context);
-    const input = await services.prepare(loaded, {
-      ...context,
-      signal: signals.signal,
-      logger,
-    });
-    const registry = createRegistry(reservedCommandOwners, reservedGlobalFlags);
+    const loaded = await runStage("Загрузка конфигурации", () =>
+      loadConfig<unknown>(context.configFile, context),
+    );
+    const input = await runStage("Подготовка конфигурации", () =>
+      services.prepare(loaded, { ...context, signal, logger }),
+    );
+
+    stage = "Регистрация плагинов";
+    const registry = createRegistry(
+      reservedCommandOwners,
+      reservedGlobalFlags,
+      () => logger,
+    );
     registerTypesCommand(registry.api("chef:cli"));
-    setupPlugins(services.plugins(input), registry);
+    setupPlugins(services.plugins(input, logger), registry, logger);
+
+    stage = "Разбор параметров команды";
     const registered = registry.commands.get(command);
     const showingHelp = globals.help || command === "help";
     const options =
@@ -175,8 +216,18 @@ export async function runCli<
         ? parseCommandOptions(args, registered.definition.options)
         : {};
     const overrides = registered?.owner === rsbuildPluginId ? options : {};
-    const config = services.resolve(input, overrides, context);
+    if (debug) {
+      const flags = Object.keys(overrides).map((name) => `--${name}`);
+      if (flags.length) {
+        logger.debug?.(`Параметры CLI: ${flags.join(", ")}`);
+      }
+    }
 
+    const config = await runStage("Итоговая конфигурация", () =>
+      services.resolve(input, overrides, context),
+    );
+
+    stage = "Выбор команды";
     if (command === "help" && globals.project) {
       if (args.length) {
         throw new ChefError("Лишний аргумент команды справки");
@@ -206,16 +257,22 @@ export async function runCli<
       ...context,
       app: config.app,
       config,
-      signal: signals.signal,
+      signal,
       logger,
       registry,
     });
 
+    stage = "Подготовка команды";
     await session.execute(async (ctx) => {
-      const handler = await registered.definition.load();
-
+      const handler = await runStage(
+        `Загрузка команды · ${registered.owner}`,
+        () => registered.definition.load(),
+      );
       ctx.signal.throwIfAborted();
-      await handler.run(ctx, options);
+      await runStage(`Команда ${command} · ${registered.owner}`, () =>
+        handler.run(ctx, options),
+      );
+      stage = "Завершение команды";
     });
 
     return signals.code ?? 0;
@@ -224,10 +281,12 @@ export async function runCli<
       return signals.code;
     }
 
-    logger.error(
+    const message =
       error instanceof ChefError
         ? error.message
-        : `Не удалось выполнить команду: ${error instanceof Error ? error.message : String(error)}`,
+        : `Не удалось выполнить команду: ${error instanceof Error ? error.message : String(error)}`;
+    logger.error(
+      invocation ? `${message}\nЭтап: ${stage} · ${invocation}` : message,
       {
         error:
           (debug || process.env.NODE_ENV === "production") &&

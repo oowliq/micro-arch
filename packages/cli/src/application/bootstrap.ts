@@ -22,7 +22,7 @@ const globalOptions = [
   new Option("--target <имя>", "Назначение сборки")
     .choices(chefTargets)
     .default("standalone"),
-  new Option("--debug", "Показать подробности ошибок"),
+  new Option("--debug", "Показать этапы выполнения и подробности ошибок"),
   new Option("--project", "Загрузить плагины проекта для справки"),
   new Option("-v, --version", "Показать версию"),
   new Option("-h, --help", "Показать справку"),

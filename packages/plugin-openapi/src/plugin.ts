@@ -2,6 +2,7 @@ import {
   ChefError,
   definePlugin,
   typeGenerationPoint,
+  traceSkip,
   type CommandContext,
 } from "@micro-chef/core";
 import type { OpenApiOptions } from "./config";
@@ -37,6 +38,12 @@ export function createOpenApiPlugin(options: OpenApiOptions) {
       api.hooks.register("beforeCommand", async (context) => {
         if (context.command === "dev" || context.command === "build") {
           await generate(context);
+        } else {
+          traceSkip(
+            context.logger,
+            "chef:openapi · beforeCommand",
+            "только для build и dev",
+          );
         }
       });
     },

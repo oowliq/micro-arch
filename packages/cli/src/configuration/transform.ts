@@ -1,6 +1,7 @@
 import type { CspOptions } from "@micro-chef/server";
-import { ChefError } from "@micro-chef/core";
+import { ChefError, startStep } from "@micro-chef/core";
 import { createDefaultPreset } from "../preset";
+import { describeChanges, snapshotConfig } from "./changes";
 import { createConfigDefaults } from "./schema";
 import {
   validateConfigInput,
@@ -117,8 +118,20 @@ export async function prepareChefConfig(
   fragments.push(project);
   let config: ChefConfigValues = createConfigDefaults();
 
-  for (const fragment of fragments) {
+  const transformers = [];
+  for (const [index, fragment] of fragments.entries()) {
+    const source = fragment === project ? "проект" : `пресет ${index + 1}`;
     config = mergeFragment(config, fragment);
+
+    if (context.logger.debugEnabled) {
+      const label =
+        !input.preset && fragment === preset ? "стандартный пресет" : source;
+      context.logger.debug?.(`Применён ${label}`);
+    }
+
+    for (const transform of fragment.configTransformers ?? []) {
+      transformers.push({ transform, source });
+    }
   }
 
   // Transformers may edit nested settings; reusable presets keep their own data.
@@ -126,26 +139,42 @@ export async function prepareChefConfig(
   const { plugins, rsbuild, ...settings } = config;
   config = { ...structuredClone(settings), plugins, rsbuild };
 
-  const transformers = fragments.flatMap(
-    (fragment) => fragment.configTransformers ?? [],
-  );
   const transformContext = Object.freeze({ ...context });
+  let previous =
+    context.logger.debugEnabled && transformers.length
+      ? snapshotConfig(config)
+      : undefined;
 
-  for (const [index, transform] of transformers.entries()) {
+  for (const [index, { transform, source }] of transformers.entries()) {
     context.signal.throwIfAborted();
+    const name = transform.name || "без имени";
+    const stage = `configTransformers · ${name} · ${index + 1} из ${transformers.length} · ${source}`;
+    const finish = startStep(context.logger, stage);
 
     try {
       config = await transform(config, transformContext);
     } catch {
+      finish?.("failure");
       context.signal.throwIfAborted();
-      throw new ChefError(
-        `Ошибка преобразования конфигурации ${index + 1}${transform.name ? ` (${transform.name})` : ""}`,
-        2,
-      );
+      throw new ChefError(`Ошибка преобразования конфигурации · ${stage}`, 2);
     }
 
-    context.signal.throwIfAborted();
-    validateConfigValues(config);
+    try {
+      context.signal.throwIfAborted();
+      validateConfigValues(config);
+    } catch (error) {
+      finish?.("failure");
+      if (error instanceof ChefError) {
+        throw new ChefError(`${stage}\n${error.message}`, error.exitCode);
+      }
+      throw error;
+    }
+
+    if (finish) {
+      const current = snapshotConfig(config);
+      finish("success", describeChanges(previous, current));
+      previous = current;
+    }
   }
 
   context.signal.throwIfAborted();

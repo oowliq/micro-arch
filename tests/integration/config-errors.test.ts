@@ -31,6 +31,19 @@ for (const [phase, config, diagnostic] of [
     "test:setup",
   ],
   [
+    "configure",
+    "export default { app, federation: false, rsbuild: { configure: fail } };",
+    "rsbuild.configure",
+  ],
+  [
+    "hook",
+    `export default { app, plugins: [{
+      id: "test:hook", apiVersion: 1,
+      setup(api) { api.hooks.register("beforeCommand", fail); }
+    }] };`,
+    "test:hook",
+  ],
+  [
     "contributor",
     `export default { app, plugins: [{
     id: "test:contributor", apiVersion: 1,
@@ -54,7 +67,9 @@ for (const [phase, config, diagnostic] of [
             NODE_ENV,
             TEST_PRIVATE: "private-message-sentinel",
           }).result();
-          expect(result.code).toBe(phase === "contributor" ? 1 : 2);
+          expect(result.code).toBe(
+            ["contributor", "configure", "hook"].includes(phase) ? 1 : 2,
+          );
           expect(result.err).toContain(diagnostic);
           const output = result.err + result.out;
           expect(output).not.toContain("private-message-sentinel");

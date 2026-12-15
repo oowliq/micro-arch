@@ -1,5 +1,6 @@
+import { traceStep } from "./trace";
 import { createResourceStack } from "./resources";
-import type { Registry } from "./registry";
+import { pluginError, type Registry } from "./registry";
 import type { Logger } from "./logger";
 
 export type { Logger } from "./logger";
@@ -36,34 +37,46 @@ export function createSession<T>(input: SessionInput<T>) {
     async execute(handler: (ctx: CommandContext<T>) => Promise<void>) {
       let primaryError: unknown;
       let failed = false;
+      let activeHook: string | undefined;
 
       try {
         context.signal.throwIfAborted();
 
+        // Without before hooks the handler must start synchronously.
         for (const hook of registry.hooks.beforeCommand) {
-          await hook(context);
+          activeHook = hook.stage;
+          await traceStep(context.logger, hook.stage, () => hook(context));
         }
+        activeHook = undefined;
 
         context.signal.throwIfAborted();
         await handler(context);
 
         for (const hook of registry.hooks.afterCommand) {
-          await hook(context);
+          activeHook = hook.stage;
+          await traceStep(context.logger, hook.stage, () => hook(context));
         }
       } catch (error) {
         failed = true;
-        primaryError = error;
+        // Error hooks receive the original exception. Only the CLI gets a public diagnostic.
+        primaryError = activeHook
+          ? pluginError(`Ошибка обработчика ${activeHook}`, error)
+          : error;
 
         for (const hook of registry.hooks.onCommandError) {
           try {
-            await hook(context, error);
-          } catch {
-            context.logger.error("Ошибка обработчика onCommandError");
+            await traceStep(context.logger, hook.stage, () =>
+              hook(context, error),
+            );
+          } catch (cause) {
+            context.logger.error(
+              pluginError(`Ошибка обработчика ${hook.stage}`, cause).message,
+            );
           }
         }
       } finally {
         try {
-          await dispose();
+          await traceStep(context.logger, "Освобождение ресурсов", dispose);
         } catch (error) {
           if (!failed) {
             failed = true;

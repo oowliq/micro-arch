@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { ChefError, type CommandContext } from "@micro-chef/core";
+import { ChefError, traceSkip, type CommandContext } from "@micro-chef/core";
 import { backendsSchema, type BackendProxy } from "@micro-chef/server";
 import { z } from "zod";
 import type { OpenApiOptions } from "./config";
@@ -58,11 +58,16 @@ async function resolveTargets(
     .parse(context.config);
   const targets: GenerationTarget[] = [];
 
-  for (const backend of backends) {
+  for (const [index, backend] of backends.entries()) {
     context.signal.throwIfAborted();
     const schema = await options.schema(backend);
 
     if (schema === undefined) {
+      traceSkip(
+        context.logger,
+        `chef:openapi · backends[${index}]`,
+        "schema не вернула адрес",
+      );
       continue;
     }
 

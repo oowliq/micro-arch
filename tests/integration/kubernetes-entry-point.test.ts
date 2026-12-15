@@ -40,6 +40,7 @@ test.each([
 
       const build = await start(project.root, [
         "build",
+        "--debug",
         "--mode",
         mode,
         "--target",
@@ -49,6 +50,15 @@ test.each([
       ]).result();
 
       expect(build.code, build.err).toBe(0);
+      if (!keep) {
+        expect(build.out).toContain("index.html исключён из сборки");
+      } else if (save === "true") {
+        expect(build.out).toContain("включён save-k8s-prod-entry-point");
+      } else {
+        expect(build.out).toContain(
+          "требуется build --mode prod --target kubernetes",
+        );
+      }
       expect(await Bun.file(join(output, "index.html")).exists()).toBe(keep);
       expect(await Bun.file(join(output, "nested/index.html")).text()).toBe(
         "nested",

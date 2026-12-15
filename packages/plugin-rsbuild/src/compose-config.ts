@@ -5,7 +5,7 @@ import { createBuildMetadataPlugin } from "./build-metadata";
 import { configureHtmlAssets } from "./html-assets";
 import { createMappedConfig } from "./mapped-config";
 import type { RsbuildPlugin } from "@rsbuild/core";
-import { ChefError } from "@micro-chef/core";
+import { ChefError, traceStep } from "@micro-chef/core";
 import type { ResourceProxy, RemoteConnection } from "@micro-chef/server";
 import type { RsbuildConfig, BuildContext, NativeValidator } from "./config";
 import { rsbuildConfigPoint } from "./extension";
@@ -62,13 +62,24 @@ export async function prepareConfig(context: BuildContext) {
     },
   });
   config.plugins = await flattenPlugins(config.plugins);
-  const configured = await context.config.rsbuild.configure?.(
-    config,
-    publicContext,
-  );
-
-  if (configured) {
-    config = configured;
+  const { rsbuild } = context.config;
+  if (rsbuild.configure) {
+    try {
+      const configured = await traceStep(
+        context.logger,
+        "rsbuild.configure",
+        () => rsbuild.configure?.(config, publicContext),
+      );
+      config = configured ?? config;
+    } catch (cause) {
+      if (cause instanceof ChefError) {
+        throw new ChefError(
+          `rsbuild.configure: ${cause.message}`,
+          cause.exitCode,
+        );
+      }
+      throw new ChefError("Ошибка выполнения rsbuild.configure", 1);
+    }
   }
 
   if (config.root !== context.root) {

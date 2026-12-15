@@ -1,5 +1,10 @@
 import { fileURLToPath } from "node:url";
-import { ChefError, definePlugin, typeGenerationPoint } from "@micro-chef/core";
+import {
+  ChefError,
+  definePlugin,
+  traceSkip,
+  typeGenerationPoint,
+} from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
   rsbuildPluginId,
@@ -56,6 +61,18 @@ export function createFederationPlugin(
         const { automaticTypesDisabled, consumeRemoteTypes } =
           await import("./types");
         const typesDisabled = automaticTypesDisabled();
+        if (typesDisabled) {
+          traceSkip(
+            ctx.logger,
+            "chef:federation · автоматические типы",
+            "задан CHEF_TYPES_DISABLED",
+          );
+        }
+        if (ctx.logger.debugEnabled) {
+          ctx.logger.debug?.(
+            `chef:federation · стратегия ${host.shareStrategy} · прокси: ${resourceProxies.length}`,
+          );
+        }
         for (const remote of options.remotes ?? []) {
           ctx.addRemote(resolveFederationRemote(remote));
         }

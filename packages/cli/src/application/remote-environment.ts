@@ -2,7 +2,7 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { ChefError } from "@micro-chef/core";
+import { ChefError, traceSkip, traceStep, type Logger } from "@micro-chef/core";
 import type { EnvLoaderContext } from "../configuration/environment";
 
 const environmentSchema = z.record(
@@ -15,6 +15,7 @@ const environmentSchema = z.record(
 
 export async function loadRemoteEnvironment(
   context: EnvLoaderContext,
+  logger?: Logger,
 ): Promise<Record<string, string> | undefined> {
   const path = join(context.root, "chef.env.ts");
 
@@ -28,12 +29,19 @@ export async function loadRemoteEnvironment(
     }
   } catch (cause) {
     if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") {
+      traceSkip(logger, "chef.env.ts", "файл отсутствует");
       return;
     }
 
     throw new ChefError(`Не удалось прочитать загрузчик окружения: ${path}`);
   }
 
+  return traceStep(logger, "Загрузка chef.env.ts", () =>
+    executeLoader(path, context),
+  );
+}
+
+async function executeLoader(path: string, context: EnvLoaderContext) {
   let values: unknown;
 
   try {

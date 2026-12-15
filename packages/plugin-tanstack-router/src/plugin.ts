@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ChefError, definePlugin } from "@micro-chef/core";
+import { ChefError, definePlugin, traceSkip } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
   rsbuildPluginId,
@@ -59,15 +59,30 @@ export function createTanStackRouterPlugin(
     setup(api) {
       api.extensions.contribute(rsbuildConfigPoint, async (config, context) => {
         if (context.command !== "build" && context.command !== "dev") {
+          traceSkip(
+            context.logger,
+            "chef:tanstack-router",
+            "только для build и dev",
+          );
           return config;
         }
 
         if (!(await hasReactRouter(context.root))) {
+          traceSkip(
+            context.logger,
+            "chef:tanstack-router",
+            "нет прямой зависимости @tanstack/react-router",
+          );
           return config;
         }
 
         const { createRouterPlugin } = await import("./router");
         const routerPlugin = createRouterPlugin(context.root, options);
+        if (context.logger.debugEnabled) {
+          context.logger.debug?.(
+            "chef:tanstack-router · подключение плагина Rspack",
+          );
+        }
         const existingRspack = config.tools?.rspack ?? [];
 
         return {

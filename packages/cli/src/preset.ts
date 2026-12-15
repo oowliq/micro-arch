@@ -7,7 +7,7 @@ import {
   createFederationPlugin,
   federationPluginId,
 } from "@micro-chef/plugin-module-federation";
-import { resolvePlugins } from "@micro-chef/core";
+import { resolvePlugins, traceSkip, type Logger } from "@micro-chef/core";
 import type {
   ChefConfig,
   ChefConfigValues,
@@ -31,7 +31,10 @@ export function createDefaultPreset(
   };
 }
 
-export function resolveProjectPlugins(config: ChefConfigValues) {
+export function resolveProjectPlugins(
+  config: ChefConfigValues,
+  logger?: Logger,
+) {
   const plugins = config.plugins ?? [];
 
   if (config.federation !== false) {
@@ -41,5 +44,9 @@ export function resolveProjectPlugins(config: ChefConfigValues) {
   // Disabled plugins must not conceal invalid metadata or duplicate registrations.
   resolvePlugins(plugins);
 
-  return plugins.filter((plugin) => plugin.id !== federationPluginId);
+  const active = plugins.filter((plugin) => plugin.id !== federationPluginId);
+  if (active.length !== plugins.length) {
+    traceSkip(logger, federationPluginId, "federation: false");
+  }
+  return active;
 }

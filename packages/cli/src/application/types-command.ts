@@ -1,6 +1,7 @@
 import {
   ChefError,
   typeGenerationPoint,
+  traceSkip,
   type PluginAPI,
 } from "@micro-chef/core";
 
@@ -31,14 +32,14 @@ export function registerTypesCommand(api: PluginAPI) {
         }
 
         for (const stage of stages) {
-          if (!excluded.includes(stage)) {
-            context.signal.throwIfAborted();
-            await api.extensions.apply(
-              typeGenerationPoint(stage),
-              undefined,
-              context,
-            );
+          const point = typeGenerationPoint(stage);
+          if (excluded.includes(stage)) {
+            traceSkip(context.logger, point.id, "указан в --exclude");
+            continue;
           }
+
+          context.signal.throwIfAborted();
+          await api.extensions.apply(point, undefined, context);
         }
       },
     }),

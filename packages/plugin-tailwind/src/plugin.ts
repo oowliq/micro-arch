@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { definePlugin } from "@micro-chef/core";
+import { definePlugin, traceSkip } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
   componentModulesPoint,
@@ -26,10 +26,21 @@ export function createTailwindPlugin() {
     setup(api) {
       api.extensions.contribute(rsbuildConfigPoint, async (config, context) => {
         if (context.command !== "build" && context.command !== "dev") {
+          traceSkip(context.logger, "chef:tailwind", "только для build и dev");
           return config;
         }
 
-        return configureComponents(config, context.root);
+        const configured = await configureComponents(config, context.root);
+        if (configured === config) {
+          traceSkip(
+            context.logger,
+            "chef:tailwind",
+            "не найден tailwind.config.*",
+          );
+        } else if (context.logger.debugEnabled) {
+          context.logger.debug?.("chef:tailwind · добавлен обработчик PostCSS");
+        }
+        return configured;
       });
       api.extensions.contribute(componentModulesPoint, (modules) => [
         ...modules,

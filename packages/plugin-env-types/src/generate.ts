@@ -1,6 +1,6 @@
 import { lstat, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ChefError } from "@micro-chef/core";
+import { ChefError, traceSkip, type Logger } from "@micro-chef/core";
 import { parse } from "dotenv";
 import { readOptionalFile, writeIfChanged } from "./files";
 import { addReferences } from "./references";
@@ -43,7 +43,7 @@ declare global {
 `;
 }
 
-export async function generateEnvTypes(root: string) {
+export async function generateEnvTypes(root: string, logger?: Logger) {
   const src = join(root, "src");
   await mkdir(src, { recursive: true });
   if (!(await lstat(src)).isDirectory()) {
@@ -71,6 +71,12 @@ export async function generateEnvTypes(root: string) {
       variablesPath,
       variables,
       renderVariables(example.text),
+    );
+  } else {
+    traceSkip(
+      logger,
+      "chef:env-types · src/variables.d.ts",
+      "нет .env.example",
     );
   }
 

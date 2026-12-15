@@ -1,3 +1,5 @@
+import { traceSkip, traceStep } from "./trace";
+import type { Logger } from "./logger";
 import { ChefError } from "./errors";
 import { globalFlags } from "./commands";
 import { registerCommand, type RegisteredCommand } from "./command-registry";
@@ -5,9 +7,18 @@ import type { ExtensionPoint, Contributor } from "./extensions";
 import type { Hook, HookName } from "./hooks";
 import type { PluginAPI } from "./plugin-types";
 
+// Expose only diagnostics the plugin intended to publish, never arbitrary causes.
+export function pluginError(message: string, cause: unknown): ChefError {
+  if (cause instanceof ChefError) {
+    return new ChefError(`${message}: ${cause.message}`, cause.exitCode);
+  }
+  return new ChefError(message, 1);
+}
+
 export function createRegistry(
   reservedCommandOwners: ReadonlyMap<string, string> = new Map(),
   additionalReservedFlags: Iterable<string> = [],
+  getLogger?: () => Logger,
 ) {
   let sealed = false;
   const reservedFlags = new Set([...globalFlags, ...additionalReservedFlags]);
@@ -16,7 +27,7 @@ export function createRegistry(
     string,
     Array<{ owner: string; run: Contributor<unknown, unknown> }>
   >();
-  const hooks: Record<HookName, Hook[]> = {
+  const hooks: Record<HookName, Array<Hook & { stage: string }>> = {
     beforeCommand: [],
     afterCommand: [],
     onCommandError: [],
@@ -33,15 +44,24 @@ export function createRegistry(
     value: T,
     context: C,
   ): Promise<T> {
-    for (const contribution of contributions.get(point.id) ?? []) {
-      try {
-        value = (await contribution.run(value, context)) as T;
-      } catch (cause) {
-        const message = `Ошибка расширения ${point.id} (плагин ${contribution.owner})`;
+    const logger = getLogger?.();
+    const registered = contributions.get(point.id);
+    if (!registered) {
+      traceSkip(logger, point.id, "нет обработчиков");
+      return value;
+    }
 
-        throw new ChefError(
-          cause instanceof ChefError ? `${message}: ${cause.message}` : message,
-          cause instanceof ChefError ? cause.exitCode : 1,
+    for (const contribution of registered) {
+      try {
+        value = (await traceStep(
+          logger,
+          `${point.id} · ${contribution.owner}`,
+          () => contribution.run(value, context),
+        )) as T;
+      } catch (cause) {
+        throw pluginError(
+          `Ошибка расширения ${point.id} (плагин ${contribution.owner})`,
+          cause,
         );
       }
     }
@@ -90,7 +110,11 @@ export function createRegistry(
         hooks: {
           register(name, hook) {
             ensureRegistrationOpen();
-            hooks[name].push(hook);
+            // The same function may be registered by multiple plugins.
+            const run: Hook = (...args) => hook(...args);
+            hooks[name].push(
+              Object.assign(run, { stage: `${name} · ${owner}` }),
+            );
           },
         },
       };
