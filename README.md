@@ -186,14 +186,14 @@ export default defineConfig({
 
 ## Команды
 
-| Команда               | Назначение                                 | Опции                                        |
-| --------------------- | ------------------------------------------ | -------------------------------------------- |
-| `chef build`          | Собрать production assets                  | `--out-dir`, `--proxy-remotes`, `--rsdoctor` |
-| `chef dev`            | Запустить dev server                       | `--port`, `--host`                           |
-| `chef preview`        | Обслуживать существующую сборку            | `--port`, `--host`, `--out-dir`              |
-| `chef types`          | Обновить типы remotes и exposes без сборки | — (команда MF-плагина)                       |
-| `chef openapi`        | Сгенерировать API-клиенты из backends      | — (плагин `@micro-chef/plugin-openapi`)      |
-| `chef help --project` | Показать команды проекта и плагинов        | загружает конфигурацию                       |
+| Команда               | Назначение                            | Опции                                        |
+| --------------------- | ------------------------------------- | -------------------------------------------- |
+| `chef build`          | Собрать production assets             | `--out-dir`, `--proxy-remotes`, `--rsdoctor` |
+| `chef dev`            | Запустить dev server                  | `--port`, `--host`                           |
+| `chef preview`        | Обслуживать существующую сборку       | `--port`, `--host`, `--out-dir`              |
+| `chef types`          | Обновить типы проекта и API-клиенты   | `--exclude env,openapi,css,mf`               |
+| `chef openapi`        | Сгенерировать API-клиенты из backends | — (плагин `@micro-chef/plugin-openapi`)      |
+| `chef help --project` | Показать команды проекта и плагинов   | загружает конфигурацию                       |
 
 Общие опции: `--root`, `--config`, `--mode`, `--target`, `--help`, `--version`, `--debug`. Глобальные `--help`/`--version` работают без проекта; `chef <command> --help` исполняет конфигурацию и setup плагинов, но не handler или сборщик. Preview сам не собирает проект.
 
@@ -222,7 +222,7 @@ backend-адреса фиксируются при сборке. [Пример �
 CLI читает env из root проекта **до импорта `chef.config.ts`** для всех проектных команд, включая preview и команды плагинов. Значения доступны через `process.env` в конфиге, его импортах и серверных обработчиках. Приоритет локальной загрузки env: окружение процесса (включая пустые значения) → `.env.<mode>.local` → `.env.<mode>` → `.env.local` → `.env`. Поддерживаются подстановки `${VAR}`; отсутствующие файлы пропускаются. Mode `local` зарезервирован. В браузер автоматически передаются только переменные `PUBLIC_*` через `import.meta.env.PUBLIC_*` и `process.env.PUBLIC_*`; их значения фиксируются при сборке. Глобальные help/version env не читают. Bin отключает автоматическую загрузку env самим Bun. При прямом запуске JS используйте `bun --no-env-file packages/cli/bin/chef.js ...`; обычный `bun bin.js` предварительно загрузит env и изменит приоритеты.
 
 Плагин [`@micro-chef/plugin-env-types`](website/src/content/docs/guides/environment.md#типы-переменных-окружения)
-при запуске dev/build подключает типы изображений в `src/env.d.ts`,
+при запуске dev/build/types подключает типы изображений в `src/env.d.ts`,
 сохраняя ручные объявления. При наличии `.env.example` он также генерирует
 и подключает `src/variables.d.ts`. Без плагина для импортов PNG, SVG и других
 изображений достаточно `/// <reference types="@micro-chef/cli/client" />`.
@@ -320,7 +320,14 @@ CLI скачает manifest с `https://apps.example.com/admin-catalog/mf-manife
 
 В `.env`, `.env.<mode>` или окружении процесса задайте `CHEF_TYPES_DISABLED=true` (также поддерживается `1`), чтобы отключить автоматическую генерацию **и скачивание** типов. Значения `false`, `0` и пустая строка не отключают. Флаг не публикуется в браузер.
 
-`chef types` вручную получает типы remotes и генерирует свои exposes даже при `CHEF_TYPES_DISABLED=true`. Команда не запускает сборщик/сервер, не создаёт JS/manifest и не очищает `output.dir`; архивы exposes записываются туда же, куда при сборке. Поддерживаются `--root`, `--config`, `--mode`; mode по умолчанию production. При `federation: false` команды нет. Preview и help типов не создают.
+`chef types` запускает подключённые генераторы в порядке `env`, `openapi`, `css`, `mf`.
+Например, `chef types --exclude openapi,mf` обновит локальные декларации
+без обращения к схемам и remotes. Для env и OpenAPI нужны соответствующие плагины.
+Этап OpenAPI обновляет также клиенты и моки. При `federation: false`
+пропускается только MF. Команда не собирает приложение и не запускает `tsc --noEmit`.
+[Этапы и ограничения](website/src/content/docs/reference/cli.md#types).
+
+Этап `mf` получает типы remotes и генерирует свои exposes даже при `CHEF_TYPES_DISABLED=true`. Архивы exposes записываются в `output.dir` без очистки каталога. Preview и help типов не создают.
 
 Ошибка получения remote-типов в dev/build — предупреждение; `chef types` завершается с ошибкой. Генерация exposes требует корректного TypeScript-проекта. Типы потребителя обновляются при запуске dev/build либо вручную через `chef types`; постоянная синхронизация изменений remote не включена.
 

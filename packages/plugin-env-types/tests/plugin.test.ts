@@ -52,7 +52,7 @@ function run(command: string) {
   return session.execute(async () => {});
 }
 
-test("skips unrelated commands without creating src", async () => {
+test("beforeCommand leaves preview and the explicit types handler to run without generating env files", async () => {
   await writeFile(example, "PUBLIC_KEY=example");
   await run("preview");
   await run("types");

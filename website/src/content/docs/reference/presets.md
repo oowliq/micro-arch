@@ -15,7 +15,7 @@ sidebar:
 | ----------------- | ----------------- | ---------------------------------------------------- |
 | Rsbuild           | `chef:rsbuild`    | `build`, `dev`, `preview`, сборочная extension point |
 | Elysia            | `chef:elysia`     | Server provider для dev, preview и standalone        |
-| Module Federation | `chef:federation` | MF contributor, manifest и команда `types`           |
+| Module Federation | `chef:federation` | MF contributor, manifest и этап `mf` в `chef types`  |
 
 React, Sass и CSS Modules подключаются внутри Rsbuild backend, а не отдельными Chef-плагинами. OpenAPI-плагин в этот набор не входит: его добавляют явно.
 
@@ -42,7 +42,7 @@ export default defineConfig({
 });
 ```
 
-Результат — приложение `@demo/catalog`, dev `127.0.0.1:3001`, production `0.0.0.0:8080` и все стандартные команды. Если убрать `extends`, эти настройки останутся, но стандартные плагины автоматически не появятся. `preset: {}` — допустимый способ начать с пустого набора. Сам по себе пустой набор не предоставляет `build`, `dev`, `preview` или `types`.
+Результат — приложение `@demo/catalog`, dev `127.0.0.1:3001`, production `0.0.0.0:8080` и все стандартные команды. Если убрать `extends`, эти настройки останутся, но стандартные плагины автоматически не появятся. `preset: {}` — допустимый способ начать с пустого набора. Пустой набор не предоставляет `build`, `dev` и `preview`. Команда `types` доступна, но без подключённых генераторов ничего не создаёт.
 
 `definePreset` — helper типизации, он возвращает переданный объект. В `preset` нельзя передать массив, Promise, фабрику или экземпляр класса. Для вычисляемого выбора создайте пресет в фабрике `defineConfig` и верните уже готовый объект.
 

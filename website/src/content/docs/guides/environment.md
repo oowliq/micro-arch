@@ -109,7 +109,7 @@ PUBLIC_TITLE=
 SERVER_TOKEN=
 ```
 
-При запуске `chef dev` или `chef build` с файлом `.env.example` плагин создаёт `src/variables.d.ts`.
+При запуске `chef dev`, `chef build` или `chef types` с файлом `.env.example` плагин создаёт `src/variables.d.ts`.
 В этом примере `NodeJS.ProcessEnv` получает оба ключа, а `ImportMetaEnv`
 только `PUBLIC_TITLE`. При чтении тип значения — `string | undefined`,
 ведь пример не гарантирует наличия переменной. Плагин не копирует значения

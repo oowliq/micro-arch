@@ -157,7 +157,7 @@ Dev/build/production entry points обслуживают реализацию п
 
 ## Federation и OpenAPI
 
-`@micro-chef/plugin-module-federation` экспортирует `createFederationPlugin`, `federationPluginId` и типы `FederationOptions`, `FederationRemote`. Фабрика принимает объект FederationOptions либо функцию `(config: BuildConfig) => FederationOptions`. Она регистрирует `chef:federation`, требует `chef:rsbuild`, добавляет `types` и Rsbuild contributor. В обычном проекте достаточно поля `federation`. Стандартный пресет вызывает фабрику сам. См. [Module Federation](../../federation/overview/).
+`@micro-chef/plugin-module-federation` экспортирует `createFederationPlugin`, `federationPluginId` и типы `FederationOptions`, `FederationRemote`. Фабрика принимает объект FederationOptions либо функцию `(config: BuildConfig) => FederationOptions`. Она регистрирует `chef:federation`, требует `chef:rsbuild`, добавляет этап `mf` в `chef types` и Rsbuild contributor. В обычном проекте достаточно поля `federation`. Стандартный пресет вызывает фабрику сам. См. [Module Federation](../../federation/overview/).
 
 `@micro-chef/plugin-openapi` экспортирует только `createOpenApiPlugin` и `OpenApiOptions`. Внутренние `generateOpenApi`, `detectGenerators`, Kubb adapter и output helpers не входят в корневой API. Пользователь управляет генерацией через подключённый плагин и команду `openapi`. См. [полное руководство](../../plugins/openapi/).
 
@@ -170,7 +170,7 @@ Dev/build/production entry points обслуживают реализацию п
 ## `@micro-chef/plugin-env-types`
 
 Фабрика `createEnvTypesPlugin()` создаёт Chef-плагин `chef:env-types`.
-При запуске dev/build он подключает `@micro-chef/cli/client`. При наличии
+При запуске dev/build/types он подключает `@micro-chef/cli/client`. При наличии
 `.env.example` также генерирует [типы переменных окружения](../../guides/environment/#типы-переменных-окружения).
 
 ## `@micro-chef/plugin-kubernetes-entry-point`

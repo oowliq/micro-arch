@@ -1,3 +1,4 @@
+import { typesDescription } from "./types-command";
 import { localizeHelp } from "./localization";
 import { Command } from "commander";
 import type { CommandDefinition } from "@micro-chef/core";
@@ -48,4 +49,5 @@ const commandFlags = reservedGlobalFlags
 program.command("build").description("Собрать проект для production");
 program.command("dev").description("Запустить сервер разработки");
 program.command("preview").description("Запустить предпросмотр готовой сборки");
+program.command("types").description(typesDescription);
 export const globalHelp = localizeHelp(program.helpInformation());

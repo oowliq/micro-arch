@@ -63,6 +63,12 @@ export default {
       expect(help.code).toBe(0);
       expect(help.out).toContain("openapi");
     }
+    const skipped = await start(project.root, [
+      "types",
+      "--exclude",
+      "openapi",
+    ]).result();
+    expect(skipped.code, skipped.err).toBe(0);
     expect(requests).toBe(0);
     const result = await start(project.root, ["openapi"]).result();
     expect(result).toMatchObject({ code: 0, err: "" });
@@ -82,6 +88,9 @@ export default {
     expect(clientConfig).toContain("/catalog");
     expect(clientConfig).not.toContain(server.url.origin);
     expect(client).not.toContain(server.url.origin);
+    const types = await start(project.root, ["types"]).result();
+    expect(types.code, types.err).toBe(0);
+    expect(requests).toBe(2);
     expect(await readdir(project.root)).not.toContain("dist");
   } finally {
     await project.close();

@@ -12,6 +12,7 @@ import {
   type Logger,
 } from "@micro-chef/core";
 import { rsbuildPluginId } from "@micro-chef/plugin-rsbuild";
+import { registerTypesCommand } from "./types-command";
 import { bootstrap, reservedGlobalFlags } from "./bootstrap";
 import { parseCommandOptions } from "./options";
 import { globalHelp, projectHelp, commandHelp } from "./help";
@@ -26,6 +27,7 @@ import type {
 
 const reservedCommandOwners = new Map([
   ["create", "chef:cli"],
+  ["types", "chef:cli"],
   ["build", rsbuildPluginId],
   ["dev", rsbuildPluginId],
   ["preview", rsbuildPluginId],
@@ -160,6 +162,7 @@ export async function runCli<
       logger,
     });
     const registry = createRegistry(reservedCommandOwners, reservedGlobalFlags);
+    registerTypesCommand(registry.api("chef:cli"));
     setupPlugins(services.plugins(input), registry);
     const registered = registry.commands.get(command);
     const showingHelp = globals.help || command === "help";

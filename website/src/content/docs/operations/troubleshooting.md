@@ -50,7 +50,7 @@ sidebar:
 | Manifest не загружается            | URL должен указывать на `.json`, remote должен быть доступен    |
 | Относительный entry не разрешается | Он должен начинаться с `/`; для dev нужен `devOrigin`           |
 | JS работает, типы не скачиваются   | Проверьте `typesOrigin`, manifest и опубликованный архив типов  |
-| `chef types` не существует         | Включён ли Federation-плагин                                    |
+| `chef types` пропускает MF         | Включён ли Federation-плагин и нет ли `--exclude mf`            |
 | React hook error                   | Согласуйте React/React DOM и явный `shared` host/remote         |
 | Не видны изменения remote          | Обновите host; сквозной remote HMR не гарантирован              |
 | Remote вызывает API host           | Используйте `appUrl` из собственной компиляции remote           |

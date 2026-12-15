@@ -1,5 +1,11 @@
 # Переработка инфраструктуры Micro Chef
 
+Командой `chef types` владеет CLI. Через `typeGenerationPoint` из Core
+плагины подключают генераторы к этапам `env`, `openapi`, `css` и `mf`.
+CLI задаёт их порядок и проверяет `--exclude` до запуска первого этапа.
+Команда доступна с любым пресетом. Этап CSS использует отдельную компиляцию
+стилей без записи бандла. [Контракт](../website/src/content/docs/reference/cli.md#types).
+
 Плагин `@micro-chef/plugin-env-types` подключается явно и генерирует
 декларации по ключам `.env.example` через `beforeCommand` для build/dev.
 В `src/env.d.ts` он подключает `@micro-chef/cli/client` с типами

@@ -1,4 +1,8 @@
-import { definePlugin, type OptionDefinitions } from "@micro-chef/core";
+import {
+  definePlugin,
+  typeGenerationPoint,
+  type OptionDefinitions,
+} from "@micro-chef/core";
 import type { BuildConfig } from "./config";
 
 export const rsbuildPluginId = "chef:rsbuild";
@@ -9,6 +13,14 @@ export function createRsbuildPlugin() {
     apiVersion: 1,
 
     setup(api) {
+      api.extensions.contribute(
+        typeGenerationPoint<BuildConfig>("css"),
+        async (_, context) => {
+          const { generateCssTypes } = await import("./css-types");
+          await generateCssTypes(context);
+        },
+      );
+
       const server = {
         port: { type: "number", description: "Фиксированный порт сервера" },
         host: { type: "string", description: "Адрес сервера" },

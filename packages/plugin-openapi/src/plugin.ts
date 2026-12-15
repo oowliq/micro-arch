@@ -1,4 +1,9 @@
-import { ChefError, definePlugin } from "@micro-chef/core";
+import {
+  ChefError,
+  definePlugin,
+  typeGenerationPoint,
+  type CommandContext,
+} from "@micro-chef/core";
 import type { OpenApiOptions } from "./config";
 
 export function createOpenApiPlugin(options: OpenApiOptions) {
@@ -14,22 +19,24 @@ export function createOpenApiPlugin(options: OpenApiOptions) {
     id: "chef:openapi",
     apiVersion: 1,
     setup(api) {
+      const generate = async (context: CommandContext) => {
+        const { generateOpenApi } = await import("./generate");
+        await generateOpenApi(options, context);
+      };
+
+      api.extensions.contribute(typeGenerationPoint("openapi"), (_, context) =>
+        generate(context),
+      );
       api.commands.register({
         name: "openapi",
         description: "Сгенерировать API-клиенты, типы и моки из схем бэкендов",
         options: {},
-        load: async () => {
-          const { generateOpenApi } = await import("./generate");
-
-          return { run: (context) => generateOpenApi(options, context) };
-        },
+        load: async () => ({ run: generate }),
       });
 
       api.hooks.register("beforeCommand", async (context) => {
         if (context.command === "dev" || context.command === "build") {
-          const { generateOpenApi } = await import("./generate");
-
-          await generateOpenApi(options, context);
+          await generate(context);
         }
       });
     },

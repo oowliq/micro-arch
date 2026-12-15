@@ -38,11 +38,15 @@ test("standalone types generates declarations while preserving output and overri
     federation: { exposes: { "./value": "./src/index.ts" } },
     rsbuild: { configure() { throw new Error("Builder must not run"); } }
   }`,
-    "export const value = (name: string): string => name;",
+    'import styles from "./card.module.scss"; export const value = (name: string): string => styles.card + name;',
   );
 
   try {
     await addTypeScript(project.root);
+    await writeFile(
+      join(project.root, "src/card.module.scss"),
+      ".card { color: red }",
+    );
     await mkdir(join(project.root, "dist"));
     await writeFile(join(project.root, "dist/keep.txt"), "keep");
     await writeFile(join(project.root, ".env"), "CHEF_TYPES_DISABLED=true\n");

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { ChefError, definePlugin } from "@micro-chef/core";
+import { ChefError, definePlugin, typeGenerationPoint } from "@micro-chef/core";
 import {
   rsbuildConfigPoint,
   rsbuildPluginId,
@@ -30,20 +30,16 @@ export function createFederationPlugin(
     requires: [rsbuildPluginId],
 
     setup(api) {
-      api.commands.register<Record<string, never>, BuildConfig>({
-        name: "types",
-        options: {},
-        description:
-          "Сгенерировать и получить типы микрофронтов без сборки приложения",
-        load: async () => {
+      api.extensions.contribute(
+        typeGenerationPoint<BuildConfig>("mf"),
+        async (_, context) => {
           const { generateFederationTypes } = await import("./types");
-
-          return {
-            run: (context) =>
-              generateFederationTypes(resolveOptions(context.config), context),
-          };
+          await generateFederationTypes(
+            resolveOptions(context.config),
+            context,
+          );
         },
-      });
+      );
 
       api.extensions.contribute(rsbuildConfigPoint, async (config, ctx) => {
         const options = resolveOptions(ctx.config);

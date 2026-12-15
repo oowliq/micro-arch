@@ -16,7 +16,7 @@ Micro Chef объединяет конфигурацию приложения, �
 | `@micro-chef/plugin-rsbuild`                | Команды build/dev/preview, отображение настроек Chef в Rsbuild, композиция технической конфигурации, проверки защищённых параметров             |
 | `@micro-chef/server`                        | Нейтральный `ServerProvider`, HTTP-контракты, backend/resource proxy, заголовки, CSP, runtime-настройки и общие серверные утилиты               |
 | `@micro-chef/plugin-elysia`                 | Реализация провайдера на Elysia, серверные модули, dev-мост и production-артефакт                                                               |
-| `@micro-chef/plugin-module-federation`      | Управляемая интеграция Module Federation, команда `types`, remote entry, получение типов и регистрация remote-прокси                            |
+| `@micro-chef/plugin-module-federation`      | Управляемая интеграция Module Federation, этап `mf` команды `types`, remote entry, получение типов и регистрация remote-прокси                  |
 | `@micro-chef/plugin-openapi`                | Генерация типов, Fetch-клиентов и дополнительных интеграций через Kubb                                                                          |
 | `@micro-chef/plugin-env-types`              | Генерация типов переменных окружения из `.env.example`                                                                                          |
 | `@micro-chef/plugin-tailwind`               | Подключение Tailwind CSS 3 при наличии конфигурации в приложении                                                                                |
@@ -29,7 +29,7 @@ Micro Chef объединяет конфигурацию приложения, �
 и внутренних путей микрофронтов. Они находятся в `@micro-chef/runtime/internal`.
 Приложения используют публичные функции из `@micro-chef/runtime`.
 
-Core не импортирует CLI-парсер, Rsbuild, Module Federation или Elysia. Например, Core проверяет конфликт имён команд, но конкретные резервы `build`, `dev`, `preview` и `create` получает от CLI. Аналогично Core знает, как последовательно применить extension point, но ничего не знает о HTTP или форме Rsbuild-конфига.
+Core не импортирует CLI-парсер, Rsbuild, Module Federation или Elysia. Например, Core проверяет конфликт имён команд, но конкретные резервы `build`, `dev`, `preview`, `types` и `create` получает от CLI. Аналогично Core знает, как последовательно применить extension point, но ничего не знает о HTTP или форме Rsbuild-конфига.
 
 Полная схема `ChefConfig` принадлежит CLI. Нейтральные серверные структуры определены в `@micro-chef/server`; типы интеграции Rsbuild — в его Chef-плагине; Elysia-типы серверных модулей — в Elysia-пакете. Прикладной код обычно импортирует удобный фасад CLI, а авторы инфраструктурных плагинов используют пакет, которому принадлежит нужный контракт.
 
