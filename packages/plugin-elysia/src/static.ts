@@ -115,7 +115,10 @@ export async function createAssetHandler(
 
   const validators = new Map<string, { etag: string; modified: string }>();
 
-  return async (request: Request): Promise<Response> => {
+  return async (
+    request: Request,
+    mode: "file" | "spa" = "spa",
+  ): Promise<Response> => {
     const url = new URL(request.url);
     const failure = (status: number, message: string) =>
       new Response(request.method === "HEAD" ? null : message, {
@@ -198,6 +201,7 @@ export async function createAssetHandler(
     }
 
     if (
+      mode === "spa" &&
       !files.has(name) &&
       navigation &&
       request.headers.get("accept")?.includes("text/html")

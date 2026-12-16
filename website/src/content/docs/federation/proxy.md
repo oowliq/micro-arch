@@ -15,7 +15,7 @@ sidebar:
 | ------------------------------------------------- | ------------------ | ------------------------------------ | ---------------------------- |
 | `chef dev`                                        | Да                 | Да, включая обнаруженные зависимости | Передаются                   |
 | `chef build`                                      | Нет                | Нет                                  | Не применяется               |
-| `chef build --proxy-remotes`, без `serverProxy`   | Да, GET/HEAD       | Нет                                  | Не применяется               |
+| `chef build --proxy-remotes`, без `serverProxy`   | Да, GET/HEAD       | Весь публичный путь в preview        | Удаляются                    |
 | `chef build --proxy-remotes`, с `serverProxy: {}` | Да                 | Да                                   | Удаляются                    |
 | То же, `serverProxy: { credentials: true }`       | Да                 | Да                                   | Передаются                   |
 
@@ -138,18 +138,25 @@ pnpm exec chef preview
 
 Без `serverProxy` build сохраняет только ресурсные маршруты вида `<basePath>/__chef/remotes/demo-layout/`. Через них может прийти и JS со встроенным runtime config, но попытка `appUrl` для произвольного API выдаст ошибку: ресурсный transport не является серверным.
 
-В `chef preview` скрипты и другие файлы с расширением также доступны по исходному пути remote.
-Например, если `@demo/layout` загружает `/demo-layout/static-assets/sdk.js`, Chef
-запрашивает файл с `devOrigin` после проверки локальной сборки. Это работает для
-GET/HEAD без credentials, когда entry начинается с `/` и manifest лежит в подкаталоге.
-Приоритет сохраняют обработчики, `backends` и файлы host. У standalone такого пути нет.
+В `chef preview` работает весь публичный путь каждого объявленного remote.
+Для `/demo-layout/mf-manifest.json` это `/demo-layout` и всё под ним, включая
+GET `/demo-layout/settings`, POST `/demo-layout/collect.json` и WebSocket
+`/demo-layout/live`. Chef передаёт остаток пути серверу remote. Для абсолютного
+entry правило то же. Если manifest лежит в корне, путь берётся из имени remote,
+например `/demo-layout` для `@demo/layout`, и снимается при пересылке.
+
+Обработчики, `backends` и локальные файлы host имеют приоритет. Публичный
+маршрут remote обрабатывается до SPA fallback. Он доступен даже без
+`serverProxy`. Чтобы передавать сессию по этому пути, укажите
+`serverProxy: { credentials: true }` у доверенного remote и пересоберите host.
+У standalone публичного маршрута нет.
 
 Запросы host к `/api/...` обслуживают его собственные `backends`. Если в dev
 они работают, а в preview возвращают 404, сравните адреса в блоке «Бекенды»
 обеих команд. Preview использует адреса, вычисленные при build. По умолчанию
 dev читает `.env.development`, а build — `.env.production`.
 
-Чтобы добавить API/WS remote, используйте объектный remote:
+Чтобы добавить служебный маршрут API/WS для `appUrl`, используйте объектный remote:
 
 ```ts
 import { defineConfig } from "@micro-chef/cli";

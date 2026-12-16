@@ -16,6 +16,9 @@ for (const command of ["dev", "preview"]) {
       async fetch(request) {
         const url = new URL(request.url);
         upstreamRequests.push(url.pathname + url.search);
+        if (url.pathname === "/test-catalog/preferences/current") {
+          return Response.json({ theme: "light" });
+        }
         const custom = url.pathname.startsWith("/custom/reports/");
         const path = custom
           ? url.pathname.slice("/custom/reports".length)
@@ -146,6 +149,12 @@ for (const command of ["dev", "preview"]) {
       expect(await page.locator("body").getAttribute("data-sdk")).toBe(
         "loaded",
       );
+      expect(
+        await page.evaluate(async () => {
+          const response = await fetch("/test-catalog/preferences/current");
+          return response.json();
+        }),
+      ).toEqual({ theme: "light" });
       expect(
         requests.every(
           (url) => new URL(url).origin === "http://127.0.0.1:31960",

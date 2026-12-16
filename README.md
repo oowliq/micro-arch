@@ -285,11 +285,12 @@ bun dist/server/index.js
 Флаг использует те же `federation.devOrigin` и абсолютные entry, что и dev.
 Маршруты и upstream-адреса фиксируются при build; preview и standalone берут
 их из артефакта. Служебные пути прокси находятся под `basePath` приложения.
-Preview также поддерживает [прямые пути к файлам remote](docs/SERVER.md#прокси-ресурсов-микрофронтов-в-сборке).
+Preview также проксирует [весь публичный путь каждого remote](docs/SERVER.md#прокси-ресурсов-микрофронтов-в-сборке)
+по HTTP и WebSocket, например `/admin-widgets/*`. По умолчанию credentials не передаются.
 Без флага прокси не создаются. При раздаче только статики нужен внешний
 сервер с этими маршрутами.
 
-В `build --proxy-remotes` для API remote через host включите `serverProxy: {}`.
+В `build --proxy-remotes` для вызовов API remote через `appUrl` включите `serverProxy: {}`.
 Это отдельный HTTP/WebSocket-транспорт; credentials передаются только при
 `serverProxy: { credentials: true }`. `appUrl` выбирает маршрут автоматически.
 `@micro-chef/runtime` запрещён в `shared`; при CDN задайте `server.publicUrl`.

@@ -128,4 +128,4 @@ Production использует `backends`, сохранённые после т
 
 Для переносимого образа подходят одинаковые service DNS в окружениях либо собственная runtime-логика сервера. `runtimeConfig` публикует строки браузеру и не изменяет backend mappings. `--target kubernetes` предоставляет контекст трансформерам, но сам не создаёт кластер, DNS или маршруты.
 
-Обычные backends и прокси remotes — разные контракты credentials. Dev автоматически разрешает серверный транспорт объявленных remotes; build требует `--proxy-remotes` и явного `serverProxy` для API. См. [проксирование микрофронтендов](../../federation/proxy/).
+Dev автоматически разрешает серверный транспорт объявленных remotes. Для API через `appUrl` в сборке нужны `--proxy-remotes` и явный `serverProxy`. В preview прямые запросы ко всему пути remote, например `/demo-layout/*`, работают и без `serverProxy`, по умолчанию без credentials. См. [проксирование микрофронтендов](../../federation/proxy/).

@@ -691,14 +691,24 @@ Authorization приложения не отправляются upstream, Set-C
 Redirect даёт 502, недоступный upstream — 502, таймаут до ответа — 504.
 Manifest не переписывается: явные publicPath/getPublicPath могут вести на CDN.
 
-В `chef preview` после `build --proxy-remotes` доступен также исходный путь
-файлов объявленного remote с entry от корня. Например, для `@demo/catalog`
-запрос `/demo-catalog/static-assets/sdk.js` идёт на тот же путь на
-`federation.devOrigin`, если в локальной сборке такого файла нет.
-Действуют те же ограничения на credentials. Обрабатываются только GET/HEAD
-для путей с расширением под непустым каталогом manifest. Абсолютный entry
-и manifest в корне не добавляют маршрута. Ответы обработчиков и `backends`,
-включая 404, сохраняются. Standalone обслуживает только служебные пути прокси.
+После `build --proxy-remotes` команда `chef preview` проксирует весь публичный
+путь каждого объявленного remote по HTTP и WebSocket. Каталог manifest
+задаёт префикс независимо от того, указан относительный или абсолютный entry.
+Например, для `/demo-layout/mf-manifest.json` запросы к `/demo-layout`,
+`/demo-layout/settings`, `/demo-layout/events.json` и `/demo-layout/live`
+попадают на сервер remote. Метод, расширение и имя вложенного пути не участвуют
+в выборе remote. Если manifest лежит в корне, Chef использует `/<scope-name>`
+и снимает этот префикс при пересылке. Корень host остаётся локальным.
+
+Побеждает самый длинный совпавший префикс по границе сегмента. Разные адреса
+или правила передачи credentials для одного публичного пути вызывают ошибку
+при запуске preview. Ответы обработчиков и `backends`, включая 404, сохраняются.
+Для GET/HEAD локальные файлы имеют приоритет. SPA fallback host не подменяет
+ответ remote. Публичный путь использует серверный транспорт, Cookie,
+Authorization и ответный Set-Cookie передаются только при
+`serverProxy: { credentials: true }` у этого remote. Служебный ресурсный
+прокси всегда работает без credentials. В standalone публичный путь
+не добавляется. [Подробнее о serverProxy и appUrl](DEPLOYMENT.md#прокси-remotes).
 
 Rsbuild contributor получает `proxyRemotes` и `addResourceProxy(mapping)`.
 MF регистрирует сериализуемые `{ name, prefix, upstream }`, где upstream — полный

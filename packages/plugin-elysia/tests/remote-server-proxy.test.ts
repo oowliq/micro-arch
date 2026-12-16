@@ -1,10 +1,37 @@
 import { expect, test } from "bun:test";
-import { createRemoteServerProxy } from "../src/remote-server-proxy";
+import {
+  createPreviewRemoteProxy,
+  createRemoteServerProxy,
+} from "../src/remote-server-proxy";
 import { startProduction } from "../src/production";
 import { WebSocketClient } from "../src/websocket-client";
 import { tmpdir } from "node:os";
 
 const logger = { info() {}, warn() {}, error() {} };
+
+test("preview rejects ambiguous public mounts before forwarding credentials", () => {
+  const remotes = ["first", "second"].map((id) => ({
+    name: `@demo/${id}`,
+    entry: `https://${id}.test/shared/mf-manifest.json`,
+  }));
+  const resourceProxies = remotes.map(({ name, entry }, index) => ({
+    name,
+    upstream: entry,
+    prefix: `/__chef/apps/${index}/assets/`,
+    server: {
+      prefix: `/__chef/apps/${index}/server/`,
+      credentials: index === 0,
+    },
+  }));
+  expect(() =>
+    createPreviewRemoteProxy(
+      { remotes, resourceProxies },
+      logger,
+      async () => undefined,
+      async () => new Response(),
+    ),
+  ).toThrow("/shared");
+});
 
 test("public remote paths support URL characters and select the most specific mount", async () => {
   const upstream = Bun.serve({
@@ -162,7 +189,13 @@ test("remote WebSocket proxy preserves upgrade while filtering upstream credenti
     },
   });
   try {
-    for (const credentials of [false, true]) {
+    const entry = new URL("/mf-manifest.json", upstream.url).href;
+    for (const [command, path, credentials] of [
+      ["start", "/__chef/apps/layout/server/events", false],
+      ["start", "/__chef/apps/layout/server/events", true],
+      ["preview", "/demo-layout/live", false],
+      ["preview", "/demo-layout/live", true],
+    ] as const) {
       const server = await startProduction(
         { routes() {} },
         {
@@ -174,21 +207,22 @@ test("remote WebSocket proxy preserves upgrade while filtering upstream credenti
           headers: {},
           silent: true,
           files: [],
+          remotes: [{ name: "@demo/layout", entry }],
           resourceProxies: [
             {
               name: "@demo/layout",
               prefix: "/__chef/apps/layout/assets/",
-              upstream: new URL("/mf-manifest.json", upstream.url).href,
+              upstream: entry,
               server: { prefix: "/__chef/apps/layout/server/", credentials },
             },
           ],
         },
         tmpdir(),
+        { command },
       );
-      const socket = new WebSocketClient(
-        "ws://127.0.0.1:32534/__chef/apps/layout/server/events",
-        { headers: { cookie: "session=host" } },
-      );
+      const socket = new WebSocketClient(`ws://127.0.0.1:32534${path}`, {
+        headers: { cookie: "session=host" },
+      });
       try {
         const reply = await new Promise<string>((resolve, reject) => {
           const timeout = setTimeout(

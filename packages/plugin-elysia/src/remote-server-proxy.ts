@@ -1,5 +1,6 @@
-import type { Logger } from "@micro-chef/core";
+import { ChefError, type Logger } from "@micro-chef/core";
 import type { ResourceProxy } from "@micro-chef/server";
+import type { ProductionMetadata } from "./types";
 import { createBackendTransport } from "./backends";
 import type { BackendUpgrade, BackendProxyServer } from "./backend-websocket";
 
@@ -13,27 +14,88 @@ export function createRemoteServerProxy(
   upgrade?: BackendUpgrade,
   mount: "internal" | "public" = "internal",
 ) {
-  const routes = remotes
-    .flatMap((remote) => {
-      const path =
-        mount === "public" ? remote.server?.publicPath : remote.server?.prefix;
-      if (!remote.server || !path) {
-        return [];
-      }
-      const prefix = path.replace(/\/$/, "");
-      const target = new URL(".", remote.upstream).href.replace(/\/$/, "");
-      return [
-        {
-          prefix,
-          forward: createBackendTransport(
-            [{ from: prefix, to: target }],
-            logger,
-            upgrade,
-            remote.server.credentials,
-          ),
-        },
-      ];
-    })
+  const mappings: RemoteServerRoute[] = [];
+  for (const { server, upstream } of remotes) {
+    const path = mount === "public" ? server?.publicPath : server?.prefix;
+    if (!server || !path) {
+      continue;
+    }
+    mappings.push({
+      from: path.replace(/\/$/, ""),
+      to: new URL(".", upstream).href.replace(/\/$/, ""),
+      credentials: server.credentials,
+    });
+  }
+  return createRemoteServerHandler(mappings, logger, upgrade);
+}
+
+/** Legacy remotes use their original public URLs instead of Chef's internal paths. */
+export function createPreviewRemoteProxy(
+  metadata: Pick<ProductionMetadata, "remotes" | "resourceProxies">,
+  logger: Logger,
+  upgrade: BackendUpgrade,
+  localFile: (request: Request) => Promise<Response>,
+) {
+  const proxies = new Map(
+    metadata.resourceProxies?.map((proxy) => [proxy.name, proxy]),
+  );
+  const routes = new Map<string, RemoteServerRoute>();
+  for (const { name } of metadata.remotes ?? []) {
+    const proxy = proxies.get(name);
+    if (!proxy) {
+      continue;
+    }
+
+    const directory = new URL(".", proxy.upstream);
+    const from =
+      directory.pathname.slice(0, -1) || `/${name.slice(1).replace("/", "-")}`;
+    const to = directory.href.slice(0, -1);
+    const credentials = proxy.server?.credentials ?? false;
+    const existing = routes.get(from);
+    if (
+      existing &&
+      (existing.to !== to || existing.credentials !== credentials)
+    ) {
+      throw new ChefError(
+        `Конфликт настроек прокси remote для пути ${from} в preview`,
+      );
+    }
+    routes.set(from, { from, to, credentials });
+  }
+
+  if (!routes.size) {
+    return undefined;
+  }
+  return createRemoteServerHandler(
+    [...routes.values()],
+    logger,
+    upgrade,
+    localFile,
+  );
+}
+
+interface RemoteServerRoute {
+  from: string;
+  to: string;
+  credentials: boolean;
+}
+
+function createRemoteServerHandler(
+  mappings: readonly RemoteServerRoute[],
+  logger: Logger,
+  upgrade?: BackendUpgrade,
+  localFile?: (request: Request) => Promise<Response>,
+) {
+  const routes = mappings
+    .map(({ from, to, credentials }) => ({
+      prefix: from,
+      forward: createBackendTransport(
+        [{ from, to }],
+        logger,
+        upgrade,
+        credentials,
+      ),
+    }))
     .sort((left, right) => right.prefix.length - left.prefix.length);
 
   return async (request: Request, server?: BackendProxyServer | null) => {
@@ -59,6 +121,17 @@ export function createRemoteServerProxy(
       return new Response("Некорректный путь сервера микрофронта", {
         status: 400,
       });
+    }
+
+    if (
+      localFile &&
+      !request.headers.has("upgrade") &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      const file = await localFile(request);
+      if (file.status !== 404) {
+        return file;
+      }
     }
     return route.forward(request, server);
   };

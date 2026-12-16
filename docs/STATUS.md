@@ -1,5 +1,27 @@
 # Состояние Micro Chef
 
+## Публичные пути remote в preview — 2026-12-16
+
+- После `build --proxy-remotes` preview проксирует весь путь объявленного
+  remote по HTTP и WebSocket. Ограничения на имя пути и расширение сняты.
+  Обработчики, backends и файлы host сохраняют приоритет, SPA fallback
+  не перехватывает запросы remote. Передача credentials требует
+  `serverProxy.credentials: true`. Standalone не менялся.
+  [Контракт](SERVER.md#прокси-ресурсов-микрофронтов-в-сборке).
+- Воспроизведены 404 для GET настроек, POST событий и POST вне `/api`.
+  Проверки охватывают границы путей, корневой manifest, query, тело,
+  OPTIONS, HTML, WebSocket, credentials и конфликты маршрутов.
+  Чтобы применить исправление, пересоберите host с обновлённым
+  `@micro-chef/plugin-elysia`.
+- При аудите обычных backends и dev не найдено фильтров по имени API.
+  Feature-прокси отдельно полагается на имя `mf-manifest.json` для выбора
+  стенда. Локально подтверждено, что `custom.json` не проходит через
+  feature gateway. Условия автообнаружения вложенных remote и совместимости
+  со старым локальным host не менялись.
+- На macOS arm64 прошёл `pnpm check` (52/52 задачи, 33 из кеша,
+  188 интеграционных и 57 браузерных тестов, 15 архивов).
+  На внешнем стенде и в Windows/Linux CI проверка не проводилась.
+
 ## Запуск Storybook под Bun — 2026-12-15
 
 - Команды `chef storybook` и `chef storybook-build` используют `process.execPath`
