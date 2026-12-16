@@ -83,6 +83,8 @@ export interface ServerHandle {
 export interface RemoteConnection {
   readonly name: string;
   readonly entry: string;
+  /** Original options before applying standalone defaults. */
+  readonly serverProxy?: { readonly credentials?: boolean };
 }
 
 export interface ServerBuildSettings extends ServerAddress {

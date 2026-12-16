@@ -294,7 +294,7 @@ loopback-страница, отсутствие Chef meta/bootstrap, автом�
 стенда; ingress снимает оба. `appUrl` использует собственный publicPath компиляции или явный `server.publicUrl`
 при CDN. `getRuntimeConfig` читает настройки прямо из runtime компиляции.
 `@micro-chef/runtime` запрещён в shared. Отдельный opt-in `serverProxy` не меняет
-политику readonly proxy ресурсов; credentials требуют явного разрешения.
+политику readonly proxy ресурсов. В standalone credentials требуют явного разрешения. В локальных dev и preview серверные маршруты передают их по умолчанию.
 Core не меняется. Старый dev middleware удалён: dev/production используют
 общий provider и транспорт. Сегмент `__chef` зарезервирован для proxy.
 Это намеренная миграция до публикации; [контракт и переход](DEPLOYMENT.md).

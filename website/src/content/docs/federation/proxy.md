@@ -11,15 +11,15 @@ sidebar:
 
 ## Сравнение режимов
 
-| Режим                                             | Ресурсы через host | API/WS через host                    | Credentials API по умолчанию |
-| ------------------------------------------------- | ------------------ | ------------------------------------ | ---------------------------- |
-| `chef dev`                                        | Да                 | Да, включая обнаруженные зависимости | Передаются                   |
-| `chef build`                                      | Нет                | Нет                                  | Не применяется               |
-| `chef build --proxy-remotes`, без `serverProxy`   | Да, GET/HEAD       | Весь публичный путь в preview        | Удаляются                    |
-| `chef build --proxy-remotes`, с `serverProxy: {}` | Да                 | Да                                   | Удаляются                    |
-| То же, `serverProxy: { credentials: true }`       | Да                 | Да                                   | Передаются                   |
+| Режим                                          | Ресурсы через host | API/WS через host                    | Credentials API по умолчанию |
+| ---------------------------------------------- | ------------------ | ------------------------------------ | ---------------------------- |
+| `chef dev`                                     | Да                 | Да, включая обнаруженные зависимости | Передаются                   |
+| `chef build`                                   | Нет                | Нет                                  | Не применяется               |
+| Preview после `chef build --proxy-remotes`     | Да, GET/HEAD       | Весь публичный путь remote           | Передаются                   |
+| Standalone с флагом сборки, без `serverProxy`  | Да, GET/HEAD       | Нет                                  | Не применяется               |
+| Standalone с флагом сборки и `serverProxy: {}` | Да, GET/HEAD       | Да, через служебный маршрут          | Удаляются                    |
 
-Resource-транспорт всегда отдельный: только GET/HEAD и без credentials, даже когда серверный API-транспорт их разрешает. В dev `serverProxy: { credentials: false }` отключает передачу credentials конкретному remote, но не отключает сам API proxy.
+Resource-транспорт всегда отдельный: только GET/HEAD и без credentials, даже когда серверный API-транспорт их разрешает. В dev и preview `serverProxy: { credentials: false }` отключает передачу credentials конкретному remote, но не отключает сам API proxy.
 
 ## Источник remote
 
@@ -147,8 +147,9 @@ entry правило то же. Если manifest лежит в корне, пу
 
 Обработчики, `backends` и локальные файлы host имеют приоритет. Публичный
 маршрут remote обрабатывается до SPA fallback. Он доступен даже без
-`serverProxy`. Чтобы передавать сессию по этому пути, укажите
-`serverProxy: { credentials: true }` у доверенного remote и пересоберите host.
+`serverProxy`. Cookie и Authorization передаются по умолчанию, в том числе
+при абсолютном entry. Для remote, которому нельзя передавать сессию,
+задайте `serverProxy: { credentials: false }` и пересоберите host.
 У standalone публичного маршрута нет.
 
 Запросы host к `/api/...` обслуживают его собственные `backends`. Если в dev
@@ -177,7 +178,7 @@ export default defineConfig({
 
 При сборке с `--proxy-remotes` появятся отдельные `/__chef/apps/demo-layout/assets/` и `/__chef/apps/demo-layout/server/`. Поле `serverProxy` само по себе не включает proxy в обычном build. Preview и standalone читают сохранённые маршруты; изменение исходной конфигурации или env devOrigin после build не перенаправит уже собранный proxy.
 
-В production API-транспорте Cookie, Authorization, Proxy-Authorization и ответный Set-Cookie удаляются по умолчанию. Если upstream должен обслуживать сессию host, укажите `serverProxy: { credentials: true }` именно для него. Это разрешение передачи credentials выбранному серверу, а не автоматическая настройка его аутентификации или cookies.
+В preview служебный серверный маршрут с `serverProxy: {}` передаёт сессию по умолчанию. В standalone Cookie, Authorization и ответный Set-Cookie по умолчанию удаляются. Если upstream должен обслуживать сессию host, укажите `serverProxy: { credentials: true }` именно для него. Это разрешение передачи credentials выбранному серверу, а не автоматическая настройка его аутентификации или cookies.
 
 ## Границы транспорта
 

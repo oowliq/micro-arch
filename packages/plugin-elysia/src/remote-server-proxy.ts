@@ -29,6 +29,27 @@ export function createRemoteServerProxy(
   return createRemoteServerHandler(mappings, logger, upgrade);
 }
 
+/** A build resolves serverProxy: {} for standalone, but preview uses the dev default. */
+export function resolvePreviewProxies({
+  remotes,
+  resourceProxies,
+}: Pick<ProductionMetadata, "remotes" | "resourceProxies">) {
+  const options = new Map(
+    remotes?.map(({ name, serverProxy }) => [name, serverProxy]),
+  );
+  return resourceProxies?.map((proxy) => {
+    const serverProxy = options.get(proxy.name);
+    if (
+      !proxy.server ||
+      !serverProxy ||
+      serverProxy.credentials !== undefined
+    ) {
+      return proxy;
+    }
+    return { ...proxy, server: { ...proxy.server, credentials: true } };
+  });
+}
+
 /** Legacy remotes use their original public URLs instead of Chef's internal paths. */
 export function createPreviewRemoteProxy(
   metadata: Pick<ProductionMetadata, "remotes" | "resourceProxies">,
@@ -50,7 +71,7 @@ export function createPreviewRemoteProxy(
     const from =
       directory.pathname.slice(0, -1) || `/${name.slice(1).replace("/", "-")}`;
     const to = directory.href.slice(0, -1);
-    const credentials = proxy.server?.credentials ?? false;
+    const credentials = proxy.server?.credentials ?? true;
     const existing = routes.get(from);
     if (
       existing &&

@@ -12,6 +12,7 @@ import { createBackendWebSocketProxy } from "./backend-websocket";
 import {
   createPreviewRemoteProxy,
   createRemoteServerProxy,
+  resolvePreviewProxies,
 } from "./remote-server-proxy";
 import {
   createResourceProxyHandler,
@@ -96,16 +97,17 @@ async function startProductionServer(
     metadata.responseHeaders,
     metadata.backends,
   );
+  const resourceProxies =
+    command === "preview"
+      ? resolvePreviewProxies(metadata)
+      : metadata.resourceProxies;
   const remoteServers = createRemoteServerProxy(
-    metadata.resourceProxies,
+    resourceProxies,
     logger,
     websockets.upgrade,
   );
 
-  const resources = createResourceProxyHandler(
-    metadata.resourceProxies,
-    logger,
-  );
+  const resources = createResourceProxyHandler(resourceProxies, logger);
   const app = await createApplication(
     configuration,
     {
@@ -145,7 +147,7 @@ async function startProductionServer(
     const previewRemotes =
       command === "preview"
         ? createPreviewRemoteProxy(
-            metadata,
+            { remotes: metadata.remotes, resourceProxies },
             logger,
             websockets.upgrade,
             (request) => assets(request, "file"),

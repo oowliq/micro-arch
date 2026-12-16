@@ -60,26 +60,47 @@ test("build optionally persists remote proxies in preview and relocated standalo
     fetch(request) {
       const url = new URL(request.url);
       requests.push(url.pathname + url.search);
-      return Response.json({ path: url.pathname, query: url.search });
+      return Response.json(
+        { path: url.pathname, query: url.search },
+        {
+          headers: {
+            "X-Cookie": request.headers.get("cookie") ?? "none",
+            "Set-Cookie": "session=remote",
+          },
+        },
+      );
     },
   });
   const project = await fixture(
     `export default {
     app: { scope: "test", name: "proxy-build" }, basePath: "/app",
     dev: { host: "127.0.0.1", port: 31964 }, server: { host: "127.0.0.1", port: 31964 },
-    federation: { devOrigin: "${upstream.url.origin}", remotes: ["@test/remote"] }
+    federation: { devOrigin: "${upstream.url.origin}", remotes: [
+      "@test/remote", { name: "@test/session", serverProxy: {} },
+    ] }
   }`,
     'import("@test/remote/value");',
   );
   const resource =
     "http://127.0.0.1:31964/app/__chef/remotes/test-remote/chunk.js?v=2";
-  const verify = async () => {
-    const response = await fetch(resource);
+  const verify = async (command: "preview" | "start") => {
+    const headers = { Cookie: "session=host" };
+    const response = await fetch(resource, { headers });
+    expect(response.headers.get("x-cookie")).toBe("none");
+    expect(response.headers.has("set-cookie")).toBe(false);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       path: "/test-remote/chunk.js",
       query: "?v=2",
     });
+    const api = await fetch(
+      "http://127.0.0.1:31964/app/__chef/apps/test-session/server/profile",
+      { headers },
+    );
+    expect(api.headers.get("x-cookie")).toBe(
+      command === "preview" ? "session=host" : "none",
+    );
+    expect(api.headers.has("set-cookie")).toBe(command === "preview");
   };
 
   try {
@@ -108,7 +129,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
     const preview = start(project.root, ["preview"]);
     try {
       await ready(31964, preview, "/app/");
-      await verify();
+      await verify("preview");
       const script = await fetch(
         "http://127.0.0.1:31964/test-remote/public.js",
       );
@@ -161,7 +182,7 @@ test("build optionally persists remote proxies in preview and relocated standalo
     };
     try {
       await ready(31964, standalone, "/app/");
-      await verify();
+      await verify("start");
       expect(
         (await fetch("http://127.0.0.1:31964/test-remote/public.js")).status,
       ).toBe(404);
@@ -222,6 +243,8 @@ test("preview proxies whole remote mounts after local files and explicit backend
       devOrigin: "${upstream.url.origin}",
       remotes: [
         "@test/remote",
+        { name: "@test/private", serverProxy: { credentials: false } },
+        { name: "@test/default", serverProxy: {} },
         { name: "@test/session", entry: "/custom/session/mf-manifest.json", serverProxy: { credentials: true } },
         { name: "@test/external", entry: "${upstream.url.origin}/external/mf-manifest.json" },
         { name: "@test/root", entry: "/mf-manifest.json" },
@@ -256,8 +279,8 @@ test("preview proxies whole remote mounts after local files and explicit backend
       );
       expect(script.status).toBe(200);
       expect(script.headers.get("content-type")).toContain("javascript");
-      expect(script.headers.get("x-credentials")).toBe("false");
-      expect(script.headers.has("set-cookie")).toBe(false);
+      expect(script.headers.get("x-credentials")).toBe("true");
+      expect(script.headers.has("set-cookie")).toBe(true);
       expect(await script.text()).toBe("remote script");
       const head = await fetch(`${origin}/test-remote/sdk.js`, {
         method: "HEAD",
@@ -272,9 +295,12 @@ test("preview proxies whole remote mounts after local files and explicit backend
       expect(api.status).toBe(404);
       expect(await api.text()).toBe("backend missing");
       for (const [path, credentials] of [
-        ["/test-remote/api/activity/v1/events", false],
+        ["/test-remote/api/activity/v1/events", true],
+        ["/test-private/messages", false],
+        ["/test-default/messages", true],
+        ["/__chef/apps/test-private/server/messages", false],
         ["/custom/session/collect.json", true],
-        ["/external/messages", false],
+        ["/external/messages", true],
       ] as const) {
         const events = await fetch(`${origin}${path}?batch=1`, {
           method: "POST",
@@ -318,6 +344,9 @@ test("preview proxies whole remote mounts after local files and explicit backend
         "HEAD /test-remote/sdk.js",
         "GET /service/missing.json",
         "POST /test-remote/api/activity/v1/events?batch=1",
+        "POST /test-private/messages?batch=1",
+        "POST /test-default/messages?batch=1",
+        "POST /test-private/messages?batch=1",
         "POST /custom/session/collect.json?batch=1",
         "POST /external/messages?batch=1",
         "GET /test-remote",

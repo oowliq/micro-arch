@@ -262,9 +262,11 @@ Assets идут через `<B>/__chef/apps/<name>/assets/`, серверные 
 Upstream ограничен каталогом manifest объявленного remote; произвольные адреса
 и выход из этого пути не разрешаются. При CDN используйте `server.publicUrl`.
 
-В сборке Cookie, Authorization, Proxy-Authorization и ответный Set-Cookie
-по умолчанию удаляются. `serverProxy: { credentials: true }` разрешает их передачу
-выбранному upstream. Cookie Path/Domain и Location не переписываются.
+В preview, как и в dev, серверные маршруты по умолчанию передают Cookie,
+Authorization и ответный Set-Cookie. Это относится и к абсолютным entry.
+Для отключения у конкретного remote задайте `serverProxy: { credentials: false }`.
+В standalone для передачи сессии требуется `serverProxy: { credentials: true }`.
+Cookie Path/Domain и Location не переписываются.
 Обычный build без `--proxy-remotes` использует прямой entry; `serverProxy`
 не включает прокси в таком build. Сквозной HMR удалённого приложения не гарантируется.
 

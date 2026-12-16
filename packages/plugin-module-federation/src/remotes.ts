@@ -4,16 +4,15 @@ import {
   remoteProxyPaths,
 } from "@micro-chef/runtime/internal";
 import type { FederationOptions, FederationRemote } from "./config";
-import type { ResourceProxy } from "@micro-chef/server";
+import type { RemoteConnection, ResourceProxy } from "@micro-chef/server";
 
 function remotePathSegment(name: string): string {
   return name.slice(1).replace("/", "-");
 }
 
-export function resolveFederationRemote(remote: FederationRemote): {
-  name: string;
-  entry: string;
-} {
+export function resolveFederationRemote(
+  remote: FederationRemote,
+): RemoteConnection {
   const options = typeof remote === "string" ? { name: remote } : remote;
 
   return {

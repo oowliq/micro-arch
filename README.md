@@ -286,13 +286,14 @@ bun dist/server/index.js
 Маршруты и upstream-адреса фиксируются при build; preview и standalone берут
 их из артефакта. Служебные пути прокси находятся под `basePath` приложения.
 Preview также проксирует [весь публичный путь каждого remote](docs/SERVER.md#прокси-ресурсов-микрофронтов-в-сборке)
-по HTTP и WebSocket, например `/admin-widgets/*`. По умолчанию credentials не передаются.
+по HTTP и WebSocket, например `/admin-widgets/*`. Как и в dev, Cookie и Authorization
+передаются по умолчанию. Отключить их можно через `serverProxy: { credentials: false }` у remote.
 Без флага прокси не создаются. При раздаче только статики нужен внешний
 сервер с этими маршрутами.
 
 В `build --proxy-remotes` для вызовов API remote через `appUrl` включите `serverProxy: {}`.
-Это отдельный HTTP/WebSocket-транспорт; credentials передаются только при
-`serverProxy: { credentials: true }`. `appUrl` выбирает маршрут автоматически.
+В preview этот маршрут передаёт credentials по умолчанию. В standalone
+для передачи credentials укажите `serverProxy: { credentials: true }`.
 `@micro-chef/runtime` запрещён в `shared`; при CDN задайте `server.publicUrl`.
 Подробности и миграция — [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 

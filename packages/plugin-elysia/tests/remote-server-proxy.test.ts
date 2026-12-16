@@ -193,6 +193,7 @@ test("remote WebSocket proxy preserves upgrade while filtering upstream credenti
     for (const [command, path, credentials] of [
       ["start", "/__chef/apps/layout/server/events", false],
       ["start", "/__chef/apps/layout/server/events", true],
+      ["preview", "/demo-layout/live", undefined],
       ["preview", "/demo-layout/live", false],
       ["preview", "/demo-layout/live", true],
     ] as const) {
@@ -213,7 +214,10 @@ test("remote WebSocket proxy preserves upgrade while filtering upstream credenti
               name: "@demo/layout",
               prefix: "/__chef/apps/layout/assets/",
               upstream: entry,
-              server: { prefix: "/__chef/apps/layout/server/", credentials },
+              server:
+                credentials === undefined
+                  ? undefined
+                  : { prefix: "/__chef/apps/layout/server/", credentials },
             },
           ],
         },
@@ -238,7 +242,9 @@ test("remote WebSocket proxy preserves upgrade while filtering upstream credenti
             reject(new Error("WebSocket failed"));
           };
         });
-        expect(reply).toBe(credentials ? "session=host" : "anonymous");
+        expect(reply).toBe(
+          credentials === false ? "anonymous" : "session=host",
+        );
       } finally {
         socket.close();
         await server.close();

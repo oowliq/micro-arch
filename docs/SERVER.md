@@ -704,11 +704,12 @@ Manifest не переписывается: явные publicPath/getPublicPath 
 или правила передачи credentials для одного публичного пути вызывают ошибку
 при запуске preview. Ответы обработчиков и `backends`, включая 404, сохраняются.
 Для GET/HEAD локальные файлы имеют приоритет. SPA fallback host не подменяет
-ответ remote. Публичный путь использует серверный транспорт, Cookie,
-Authorization и ответный Set-Cookie передаются только при
-`serverProxy: { credentials: true }` у этого remote. Служебный ресурсный
-прокси всегда работает без credentials. В standalone публичный путь
-не добавляется. [Подробнее о serverProxy и appUrl](DEPLOYMENT.md#прокси-remotes).
+ответ remote. Публичный путь и служебный серверный маршрут в preview,
+как и в dev, передают Cookie, Authorization и ответный Set-Cookie по умолчанию.
+Для отключения у конкретного remote задайте `serverProxy: { credentials: false }`.
+Служебный ресурсный прокси всегда работает без credentials. В standalone
+публичный путь не добавляется, серверный маршрут передаёт credentials
+только при `serverProxy: { credentials: true }`. [Подробнее о serverProxy и appUrl](DEPLOYMENT.md#прокси-remotes).
 
 Rsbuild contributor получает `proxyRemotes` и `addResourceProxy(mapping)`.
 MF регистрирует сериализуемые `{ name, prefix, upstream }`, где upstream — полный

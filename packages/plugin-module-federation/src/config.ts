@@ -1,3 +1,4 @@
+import type { RemoteConnection } from "@micro-chef/server";
 import type { pluginModuleFederation } from "@module-federation/rsbuild-plugin";
 
 type NativeOptions = Parameters<typeof pluginModuleFederation>[0];
@@ -8,8 +9,8 @@ export type FederationRemote =
       name: string;
       /** Defaults to /scope-name/mf-manifest.json, as for string remotes. */
       entry?: string;
-      /** API proxy is automatic in dev; build --proxy-remotes requires this field. */
-      serverProxy?: { readonly credentials?: boolean };
+      /** Enables appUrl in proxy builds. Credentials default to true in dev/preview and false in standalone. */
+      serverProxy?: RemoteConnection["serverProxy"];
       attributes?: Readonly<Record<string, string>>;
     };
 
