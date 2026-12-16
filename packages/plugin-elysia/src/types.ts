@@ -11,6 +11,8 @@ export type {
 export interface ServerModule {
   setup?: ServerHook;
   routes?: ServerHook;
+  /** Output-relative files to omit from the built server's public assets at startup. */
+  excludeAssets?(command: "start" | "preview"): readonly string[];
 }
 
 export type ServerHook = (

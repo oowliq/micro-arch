@@ -53,6 +53,7 @@ try {
     "plugin-storybook",
     "plugin-tanstack-router",
     "server-feature-proxy",
+    "server-entry-point",
     "transformer-override-url",
     "cli",
   ]) {
@@ -181,7 +182,7 @@ export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
   plugins:[createStorybookPlugin(), createEnvTypesPlugin(), createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
-  server:{modules:["@micro-chef/server-feature-proxy"]},
+  server:{modules:["@micro-chef/server-feature-proxy","@micro-chef/server-entry-point"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
 });`,
@@ -308,10 +309,12 @@ const requiredValue: string = import.meta.env.PUBLIC_TEST;
 const routerOptions: TanStackRouterOptions = { autoCodeSplitting: false };
 const routerPlugin = createTanStackRouterPlugin(routerOptions);
 import featureProxy from "@micro-chef/server-feature-proxy";
+import entryPoint from "@micro-chef/server-entry-point";
 import featureProxyRuntime from "@micro-chef/server-feature-proxy/runtime";
 const featureRuntimeName: string = featureProxyRuntime().name;
 import type { ServerModule } from "@micro-chef/cli/server";
 const featureProxyModule: ServerModule = featureProxy;
+const entryPointModule: ServerModule = entryPoint;
 import type { ServerProvider } from "@micro-chef/server";
 const preset: ChefPreset = createDefaultPreset({ federation: false });
 const transform: ChefConfigTransformer = async (config, context: ChefConfigTransformContext) => {

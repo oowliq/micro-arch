@@ -24,6 +24,7 @@ import {
 import { createApplication } from "./application";
 import { createServerLifecycle } from "./lifecycle";
 import { createResponseHeaderPolicy } from "./response-headers";
+import { collectExcludedAssets } from "./server-module";
 import { createAssetHandler } from "./static";
 import type { ProductionMetadata, ServerModule } from "./types";
 
@@ -108,8 +109,11 @@ async function startProductionServer(
   );
 
   const resources = createResourceProxyHandler(resourceProxies, logger);
+  const modules = Array.isArray(configuration)
+    ? configuration
+    : [configuration];
   const app = await createApplication(
-    configuration,
+    modules,
     {
       command,
       target: metadata.target,
@@ -142,6 +146,7 @@ async function startProductionServer(
       metadata,
       deploymentPrefix,
       appPrefix,
+      collectExcludedAssets(modules, command),
     );
 
     const previewRemotes =

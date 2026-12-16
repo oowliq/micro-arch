@@ -55,13 +55,35 @@ export function validateServerModule(
       Object.getPrototypeOf(value) !== null) ||
     Object.entries(value).some(
       ([key, hook]) =>
-        !["setup", "routes"].includes(key) || typeof hook !== "function",
+        !["setup", "routes", "excludeAssets"].includes(key) ||
+        typeof hook !== "function",
     )
   ) {
     throw new ChefError(
-      `${source} должен экспортировать объект с необязательными функциями setup и routes; configure заменён на setup/routes`,
+      `${source} должен экспортировать объект с необязательными функциями setup, routes и excludeAssets. Вместо configure используйте setup/routes`,
     );
   }
+}
+
+export function collectExcludedAssets(
+  modules: readonly ServerModule[],
+  command: "start" | "preview",
+): string[] {
+  return modules.flatMap(({ excludeAssets }) => {
+    if (!excludeAssets) {
+      return [];
+    }
+    const names = excludeAssets(command);
+    if (
+      !Array.isArray(names) ||
+      names.some((name) => typeof name !== "string")
+    ) {
+      throw new ChefError(
+        "Серверный модуль: excludeAssets должен вернуть массив имён файлов",
+      );
+    }
+    return names;
+  });
 }
 
 export async function findServerModules(

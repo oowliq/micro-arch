@@ -16,9 +16,14 @@ export async function createAssetHandler(
   metadata: ProductionMetadata,
   deploymentPrefix = "",
   appPrefix = "",
+  excludedAssets: readonly string[] = [],
 ) {
   const root = await realpath(directory);
   const files = new Set(metadata.files);
+  for (const name of excludedAssets) {
+    files.delete(name);
+  }
+
   const immutable = new Set(metadata.immutableAssets);
   const base = metadata.base.replace(/\/+$/, "");
   const prefix = `${base}/`;

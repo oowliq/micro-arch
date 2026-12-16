@@ -39,7 +39,7 @@ proxy, static и dev/HMR.
 ## Серверные модули пресетов
 
 Пресет или приложение может подключить несколько модулей через
-`server.modules`. Каждый экспортирует такой же `defineServer({ setup?, routes? })`:
+`server.modules`. Каждый экспортирует такой же `defineServer({ setup?, routes?, excludeAssets? })`:
 
 ```ts
 import { createDefaultPreset, definePreset } from "@micro-chef/cli";
@@ -123,7 +123,43 @@ Chef прокси запросов или resolver адресов backend, за�
 по DNS перед отправкой запроса.
 [Подключение через пресет](FEATURE-PROXY.md).
 
+## Доступ к точке входа и типам
+
+Добавьте `@micro-chef/server-entry-point` в зависимости приложения и подключите
+в `chef.config.ts` перед сборкой.
+
+```ts
+import { defineConfig } from "@micro-chef/cli";
+
+export default defineConfig({
+  app: { scope: "demo", name: "widgets" },
+  server: { modules: ["@micro-chef/server-entry-point"] },
+});
+```
+
+В общем пресете используйте `import.meta.resolve("@micro-chef/server-entry-point")`
+из пакета пресета. При запуске `bun dist/server/index.js` модуль проверяет
+`CHEF_ENABLE_ENTRY_POINT`. Только `true` без учёта регистра или `1` открывают
+корневые `index.html`, `@mf-types.d.ts` и `@mf-types.zip`. Для смены значения
+достаточно перезапустить сервер.
+
+Когда доступ закрыт, встроенная статика возвращает 404 и для запросов,
+которые обычно получают корневой HTML через `basePath` или SPA fallback.
+Вложенные файлы, `mf-manifest.json`, чанки, API, dev и preview работают
+как раньше. Если потребители скачивают типы с этого сервера, укажите
+доступный источник типов или откройте доступ.
+
+Файлы остаются в сборке. При прямой раздаче через nginx или CDN ограничения
+нужно настроить и там. Если [плагин Kubernetes](CONFIGURATION.md#точка-входа-для-kubernetes)
+удалил страницу при сборке, флаг её не восстановит.
+
 ## Lifecycle серверного модуля
+
+После `setup` и `routes` собранный сервер однократно вызывает синхронный
+`excludeAssets(command)` у каждого модуля с этим методом. Аргумент равен
+`"preview"` или `"start"`. Метод возвращает массив точных путей относительно
+каталога сборки без начального слеша. Сервер объединяет исключения перед
+подготовкой статики. В dev этот метод не вызывается.
 
 `setup` и `routes` получают Elysia и контекст `{ command, target, mode, logger, options }`.
 `target` приходит из build metadata в production и из команды в dev.

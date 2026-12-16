@@ -27,7 +27,15 @@ export function start(
   args: string[],
   env: Record<string, string> = {},
 ) {
-  const p = Bun.spawn([process.execPath, "--no-env-file", bin, ...args], {
+  return startBun(root, [bin, ...args], env);
+}
+
+export function startBun(
+  root: string,
+  args: string[],
+  env: Record<string, string | undefined>,
+) {
+  const p = Bun.spawn([process.execPath, "--no-env-file", ...args], {
     cwd: root,
     env: { ...process.env, ...env },
     stdout: "pipe",

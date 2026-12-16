@@ -435,7 +435,7 @@ chef.config.ts не включается в серверный артефакт.
 `context.options`. Это JSON-объект без функций и циклов, заменяемый целиком
 при композиции. Снимок глубоко заморожен в обоих режимах.
 
-Модуль экспортирует `defineServer({ setup?, routes? })` из
+Модуль экспортирует `defineServer({ setup?, routes?, excludeAssets? })` из
 `@micro-chef/cli/server`. `setup` настраивает реальный корневой Elysia, включая
 middleware для frontend-ресурсов; `routes` регистрирует маршруты приложения
 под `basePath`. Это runtime-код, а не второй build-конфиг.

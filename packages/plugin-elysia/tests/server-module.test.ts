@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Elysia } from "elysia";
 import { createApplication } from "../src/application";
-import { findServerModule, loadServerModules } from "../src/server-module";
+import {
+  collectExcludedAssets,
+  findServerModule,
+  loadServerModules,
+  validateServerModule,
+} from "../src/server-module";
 
 const context = {
   command: "dev" as const,
@@ -12,6 +17,26 @@ const context = {
   options: {},
   logger: { info() {}, warn() {}, error() {} },
 };
+
+test("asset exclusions compose across server modules and reject invalid lists", () => {
+  const names = collectExcludedAssets(
+    [
+      { excludeAssets: () => ["index.html"] },
+      {},
+      { excludeAssets: (command) => [`${command}.js`] },
+    ],
+    "preview",
+  );
+  expect(names).toEqual(["index.html", "preview.js"]);
+
+  for (const invalid of ["index.html", [42]]) {
+    const module: unknown = { excludeAssets: () => invalid };
+    validateServerModule(module);
+    expect(() => collectExcludedAssets([module], "start")).toThrow(
+      "excludeAssets",
+    );
+  }
+});
 
 test("server module discovery rejects the obsolete filename even beside a new module", async () => {
   const root = await mkdtemp(join(tmpdir(), "chef module "));

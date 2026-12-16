@@ -23,6 +23,7 @@ Micro Chef объединяет конфигурацию приложения, �
 | `@micro-chef/plugin-tailwind`               | Подключение Tailwind CSS 3 при наличии конфигурации в приложении                                                                                |
 | `@micro-chef/plugin-tanstack-router`        | Генерация маршрутов и разделение кода для приложений с TanStack Router                                                                          |
 | `@micro-chef/plugin-kubernetes-entry-point` | Удаление корневого `index.html` после сборки в режиме `prod` для Kubernetes                                                                     |
+| `@micro-chef/server-entry-point`            | Управление доступом к странице и типам remote при запуске standalone                                                                            |
 | `@micro-chef/server-feature-proxy`          | Выбор источника микрофронтов на feature-стенде и выбор backend в Kubernetes                                                                     |
 | `@micro-chef/runtime`                       | Браузерные `appUrl`, `deploymentPath` и синхронный `getRuntimeConfig`                                                                           |
 

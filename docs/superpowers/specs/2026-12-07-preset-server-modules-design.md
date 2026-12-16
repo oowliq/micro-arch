@@ -5,7 +5,7 @@
 Пресеты должны подключать общие middleware и маршруты без копирования
 `chef.server.ts` в приложения. По согласованному уточнению допускается несколько
 модулей: `server.modules: string[]`. Каждый экспортирует обычный
-`defineServer({ setup?, routes? })` из `@micro-chef/cli/server`.
+`defineServer({ setup?, routes?, excludeAssets? })` из `@micro-chef/cli/server`.
 
 Рассмотрены локальный импорт общего middleware из каждого `chef.server.ts`,
 передача готовых функций в build-конфигурации и ссылки на серверные модули.

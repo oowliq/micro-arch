@@ -68,7 +68,7 @@ CLI также реэкспортирует `BackendProxy`, `ServerHeaders`, `Ru
 
 ## `@micro-chef/cli/server`
 
-Отдельная точка входа экспортирует `defineServer`, `ServerModule`, `ServerContext`, `ServerOptionsData`, `ServerValue`. `defineServer` принимает объект с необязательными `setup` и `routes`; он сохраняет описание Elysia-модуля.
+Отдельная точка входа экспортирует `defineServer`, `ServerModule`, `ServerContext`, `ServerOptionsData`, `ServerValue`. `defineServer` принимает объект с необязательными `setup`, `routes` и `excludeAssets`.
 
 ```ts
 import { defineServer } from "@micro-chef/cli/server";
