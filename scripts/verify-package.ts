@@ -49,6 +49,7 @@ try {
     "plugin-openapi",
     "plugin-env-types",
     "plugin-kubernetes-entry-point",
+    "plugin-robots-txt",
     "plugin-tailwind",
     "plugin-storybook",
     "plugin-tanstack-router",
@@ -172,6 +173,7 @@ try {
     `import {defineConfig,definePreset,createDefaultPreset} from '@micro-chef/cli';
 import { createEnvTypesPlugin } from '@micro-chef/plugin-env-types';
 import { createKubernetesEntryPointPlugin } from '@micro-chef/plugin-kubernetes-entry-point';
+import { createRobotsTxtPlugin } from '@micro-chef/plugin-robots-txt';
 import { createTailwindPlugin } from '@micro-chef/plugin-tailwind';
 import { createStorybookPlugin } from '@micro-chef/plugin-storybook';
 import { createTanStackRouterPlugin } from '@micro-chef/plugin-tanstack-router';
@@ -181,7 +183,7 @@ const company = definePreset({extends:createDefaultPreset({federation:false}),co
 export default defineConfig({
   app: {scope:'test',name:'packaged',entry:'./src/index.tsx'},
   preset:company,
-  plugins:[createStorybookPlugin(), createEnvTypesPlugin(), createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
+  plugins:[createStorybookPlugin(), createEnvTypesPlugin(), createRobotsTxtPlugin(), createTailwindPlugin(), createTanStackRouterPlugin(), createKubernetesEntryPointPlugin()],
   server:{modules:["@micro-chef/server-feature-proxy","@micro-chef/server-entry-point"]},
   runtimeConfig: {apiUrl:'APP_API_URL'},
   backends:[{from:'/api',to:'{{BACKEND}}'}]
@@ -204,6 +206,10 @@ export default defineServer({ routes(app, context) {
   await command(
     [installedBin, "build", "--mode", "smoke", "--target", "kubernetes"],
     consumer,
+  );
+  assert.equal(
+    await readFile(join(consumer, "dist/robots.txt"), "utf8"),
+    "User-agent: *\nDisallow: /",
   );
   const clientTypes = await readFile(join(consumer, "src/env.d.ts"), "utf8");
   assert(clientTypes.includes("@micro-chef/cli/client"));
@@ -289,6 +295,7 @@ import {
 
 import { overrideUrls } from "@micro-chef/transformer-override-url";
 import { createEnvTypesPlugin } from "@micro-chef/plugin-env-types";
+import { createRobotsTxtPlugin } from "@micro-chef/plugin-robots-txt";
 import { createKubernetesEntryPointPlugin } from "@micro-chef/plugin-kubernetes-entry-point";
 import { createTanStackRouterPlugin, type TanStackRouterOptions } from "@micro-chef/plugin-tanstack-router";
 import logo from "./logo.png";
@@ -333,6 +340,7 @@ const csp: CspOptions = { directives };
 const security: SecurityOptions = { csp };
 const runtimeConfig: RuntimeConfigBindings = {apiUrl:"APP_API_URL"};
 const explicitElysia = defineConfig({
+  plugins: [createRobotsTxtPlugin()],
   runtimeConfig,
   security,
   app: { scope: "test", name: "explicit" },

@@ -1,5 +1,16 @@
 # Состояние Micro Chef
 
+## Файл robots.txt — 2026-12-16
+
+- Добавлен опциональный [`@micro-chef/plugin-robots-txt`](../website/src/content/docs/guides/build-preview.md#файл-robotstxt).
+  При `chef build` плагин выпускает `robots.txt` с правилами `User-agent: *`
+  и `Disallow: /`. Файл входит в список публичной статики сервера.
+- Проверены `--out-dir`, раздача под `basePath` в preview и standalone,
+  приоритет правил плагина над копией из `public` и сохранение исходника в dev.
+- На macOS arm64 прошёл `pnpm check` (57/57 задач, 48 из кеша,
+  191 интеграционный тест, 57 браузерных тестов и 17 архивов).
+  Пакет не опубликован. Windows и Linux CI не запускались.
+
 ## Доступ к точке входа и типам в standalone — 2026-12-16
 
 - Добавлен опциональный `@micro-chef/server-entry-point`. Через новый метод

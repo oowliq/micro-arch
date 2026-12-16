@@ -38,6 +38,35 @@ server provider reserved paths для клиентских assets.
 JS/CSS допустима, если они не пересекаются с резервами provider.
 Elysia резервирует каталог `server`.
 
+## Файл robots.txt
+
+Чтобы попросить поисковых роботов не обходить сайт, подключите
+`@micro-chef/plugin-robots-txt` в `chef.config.ts`.
+
+```ts
+import { defineConfig } from "@micro-chef/cli";
+import { createRobotsTxtPlugin } from "@micro-chef/plugin-robots-txt";
+
+export default defineConfig({
+  app: { scope: "demo", name: "catalog" },
+  plugins: [createRobotsTxtPlugin()],
+});
+```
+
+При каждом `chef build` плагин создаёт `robots.txt` в корне выходного
+каталога (по умолчанию `dist`) с двумя строками в UTF-8.
+
+```text
+User-agent: *
+Disallow: /
+```
+
+Если есть `public/robots.txt`, плагин заменяет только копию в сборке.
+`chef dev` продолжает раздавать исходный файл. Preview и standalone
+раздают готовый файл под `basePath`. Если приложение смонтировано по
+`/catalog`, для роботов настройте выдачу файла с корня сайта по
+`/robots.txt`. Правила в корне действуют на весь сайт.
+
 ## Манифест assets
 
 Встроенный `RspackManifestPlugin` создаёт `manifest.json` в каталоге сборки:
