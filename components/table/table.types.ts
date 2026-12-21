@@ -6,7 +6,7 @@ export interface TableProps {
   columns: readonly string[];
   variant?: "normal" | "boolean";
   stickyFirstColumn?: boolean;
-  /** Ширина первой колонки и минимальная ширина остальных в пикселях. */
+  /** Ширина первой колонки и минимальная ширина остальных при базовом размере шрифта 16 px. Значения масштабируются в rem. */
   firstColumnWidth?: number;
   minColumnWidth?: number;
   children: ReactNode;

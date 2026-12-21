@@ -21,23 +21,23 @@
   .scrollbar {
     position: absolute;
     bottom: 0;
-    left: var(--start);
+    left: calc(var(--first-share) + #{$inset});
     box-sizing: border-box;
-    width: calc(100% - var(--start) - 24px);
-    height: 16px;
+    width: calc(100% - var(--first-share) - #{$inset} - size(6));
+    height: size(4);
     margin: 0;
     padding: 0;
     border: 0;
     appearance: none;
     cursor: pointer;
-    background: linear-gradient($muted, $muted) center / 100% 4px no-repeat;
+    background: linear-gradient($muted, $muted) center / 100% size(1) no-repeat;
 
     @mixin thumb {
       appearance: none;
-      height: 4px;
-      width: max(24px, var(--thumb));
+      height: size(1);
+      width: max(size(6), var(--thumb));
       border: none;
-      border-radius: 2px;
+      border-radius: size(0.5);
       background: $line;
     }
     &::-webkit-slider-thumb { @include thumb; }

@@ -7,19 +7,27 @@
 
   background: $surface;
   color: $text;
-  font: 400 14px/18px "Gratimo Grotesk", Arial, sans-serif; // Font/Family Universal
-  --toggle: 0px;
-  --row-height: 78px;
-  --group-gap: 20px;
+  font: 400 #{size(3.5)}/#{size(4.5)} "Gratimo Grotesk", Arial, sans-serif; // Font/Family Universal
+  --preferred-first: var(--first-override, #{size(60)});
+  --column-min: var(--min-override, #{size(50)});
+  --data-width: calc(var(--column-count) * var(--column-min));
+  --toggle: #{size(0)};
+  --row-height: #{size(20)};
+  --group-gap: #{size(5)};
 
   &[data-variant="boolean"] {
-    --toggle: 64px;
-    --row-height: 62px;
-    --group-gap: 12px;
+    --preferred-first: var(--first-override, #{size(90)});
+    --column-min: var(--min-override, #{size(32)});
+    --toggle: #{size(16)};
+    --row-height: #{size(16)};
+    --group-gap: #{size(3)};
+
+    table { --first-width: var(--first-override, 33.333cqi); }
   }
 
   table {
-    --first: clamp(min(144px, 50cqi), var(--first-width), 55cqi);
+    --first-width: var(--first-override, 19cqi);
+    --first: clamp(min(#{size(36)}, 50cqi), var(--first-width), 55cqi);
     width: 100%;
     min-width: calc(var(--first) + var(--data-width) + var(--toggle));
     table-layout: fixed;
@@ -35,27 +43,27 @@
   th, td {
     position: relative;
     box-sizing: border-box;
-    padding: 10px $inset;
+    padding: size(3) $inset;
     background: $surface;
     text-align: left;
     vertical-align: middle;
     overflow-wrap: anywhere;
     font: inherit;
-    &:first-child { padding-left: 32px; } // dimension-400
+    &:first-child { padding-left: size(8); } // dimension-400
   }
 
   thead th {
-    height: 40px;
+    height: size(10);
     color: $secondary;
     background: $muted;
-    font-size: 10px;
-    line-height: 14px;
+    font-size: size(2.5);
+    line-height: size(3.5);
     &:first-child { border-radius: $radius 0 0 $radius; }
     &:last-child { border-radius: 0 $radius $radius 0; }
   }
 
   &[data-variant="boolean"] tr > :nth-child(2):not(:last-child) {
-    padding-left: 32px; // dimension-400
+    padding-left: size(8); // dimension-400
   }
 
   &[data-variant="boolean"] thead th:nth-child(n+3):not(:last-child)::before {
@@ -63,21 +71,23 @@
     position: absolute;
     top: 50%;
     left: 0;
-    height: 16px;
-    width: 1px;
+    height: size(4);
+    width: size(0.25);
     transform: translateY(-50%);
     background: $line;
   }
 
   .row > * {
     height: var(--row-height);
-    border-bottom: 1px solid $line;
+    // Линия ограничена внутренними краями ячейки, без серых боковых рамок.
+    box-shadow: inset 0 size(-0.25) $line;
   }
 
   .row:not([data-depth="0"]) {
     > :first-child { border-left: $inset solid $muted; padding-left: $inset; }
     > :last-child { border-right: $inset solid $muted; }
     &:not(:has(+ .row)) > * {
+      box-shadow: none;
       border-bottom: $inset solid $muted;
       height: calc(var(--row-height) + #{$inset});
     }
@@ -85,18 +95,18 @@
 
   .group {
     > * {
-      height: 70px;
+      height: size(18);
       background: $muted;
       font-weight: 700;
     }
 
     &[data-depth="0"] > * {
-      height: calc(70px + var(--group-gap));
+      height: calc(size(18) + var(--group-gap));
       border-top: var(--group-gap) solid $surface;
       background: $group;
       background-clip: padding-box;
-      font-size: 16px;
-      line-height: 20px;
+      font-size: size(4);
+      line-height: size(5);
     }
 
     &[data-depth="0"] > :first-child { border-top-left-radius: $radius calc(#{$radius} + var(--group-gap)); }
@@ -108,7 +118,7 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      min-height: 70px;
+      min-height: size(18);
       border: 0;
       padding: 0 $inset;
       color: inherit;
@@ -116,14 +126,14 @@
       text-align: left;
       background: transparent;
       cursor: pointer;
-      &:focus-visible { outline-offset: -3px; }
+      &:focus-visible { outline-offset: size(-1); }
     }
     th[colspan] button {
       position: sticky;
       left: 0;
       width: 100cqi;
       justify-content: space-between;
-      padding: 12px 32px;
+      padding: size(3) size(8);
       gap: $inset;
     }
     button[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -137,8 +147,8 @@
   .mark, .group button svg {
     display: block;
     flex: none;
-    width: 24px;
-    height: 24px;
+    width: size(6);
+    height: size(6);
     stroke: $icon;
     stroke-width: 1.5;
     stroke-linecap: round;
@@ -153,8 +163,8 @@
     &::after {
       content: "";
       position: absolute;
-      inset: 0 -12px 0 auto;
-      width: 12px;
+      inset: 0 size(-3) 0 auto;
+      width: size(3);
       background: linear-gradient(to right, $shadow, transparent);
       opacity: .4;
       pointer-events: none;

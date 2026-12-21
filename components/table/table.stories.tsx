@@ -1,4 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import {
+  playPlayground,
+  playBooleanTable,
+  playCentered,
+  playFlat,
+} from "./table.play";
 import { Table } from "./table";
 
 const meta = {
@@ -11,9 +17,9 @@ const meta = {
     variant: { control: false },
     stickyFirstColumn: { control: "boolean" },
     firstColumnWidth: {
-      control: { type: "range", min: 140, max: 600, step: 10 },
+      control: { type: "range", min: 140, max: 600, step: 4 },
     },
-    minColumnWidth: { control: { type: "range", min: 80, max: 400, step: 10 } },
+    minColumnWidth: { control: { type: "range", min: 80, max: 400, step: 4 } },
   },
 } satisfies Meta<typeof Table>;
 
@@ -21,6 +27,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
+  play: playPlayground,
   name: "Обычная таблица",
   args: {
     label: "Назначения платежей",
@@ -140,6 +147,7 @@ const requests = [
 ];
 
 export const BooleanTable = {
+  play: playBooleanTable,
   name: "Матрица прав",
   args: {
     label: "Матрица прав",
@@ -260,19 +268,27 @@ export const BooleanTable = {
 } satisfies Story;
 
 export const Centered: Story = {
+  play: playCentered,
   name: "Матрица прав в узком flex-контейнере",
   parameters: { layout: "centered" },
   args: BooleanTable.args,
   decorators: [
     (Story) => (
-      <div style={{ maxWidth: "min(720px, 85vw)" }}>
+      <div style={{ maxWidth: "min(45rem, 85vw)" }}>
         <Story />
       </div>
     ),
   ],
 };
 
+export const Unpinned: Story = {
+  ...Centered,
+  name: "Прокрутка без закрепления первой колонки",
+  args: { ...BooleanTable.args, stickyFirstColumn: false },
+};
+
 export const Flat: Story = {
+  play: playFlat,
   name: "Без групп",
   args: {
     label: "Документы",

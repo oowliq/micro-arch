@@ -31,14 +31,17 @@ export function TableViewport({
         0,
         viewport.clientWidth - first.offsetWidth - toggleWidth,
       );
-      slider.hidden = overflow <= 0;
+      slider.hidden = overflow <= 0 || available === 0;
       if (slider.hidden) {
         return;
       }
 
       slider.max = String(overflow);
       slider.valueAsNumber = viewport.scrollLeft;
-      slider.style.setProperty("--start", `${first.offsetWidth + 16}px`);
+      slider.style.setProperty(
+        "--first-share",
+        `${(100 * first.offsetWidth) / viewport.clientWidth}%`,
+      );
       slider.style.setProperty(
         "--thumb",
         `${(100 * available) / (available + overflow)}%`,

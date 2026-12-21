@@ -8,6 +8,10 @@ import styles from "./table.module.scss";
 
 export type { TableProps, TableGroupProps, TableRowProps } from "./table.types";
 
+function toRem(width?: number) {
+  return width === undefined ? undefined : `${width / 16}rem`;
+}
+
 function TableRoot({
   label,
   columns,
@@ -24,15 +28,11 @@ function TableRoot({
       "Нужны заголовки первой колонки и хотя бы одной колонки данных.",
     );
   }
+
   const style = {
-    "--preferred-first": `${firstColumnWidth ?? (boolean ? 360 : 240)}px`,
-    "--first-width":
-      firstColumnWidth === undefined
-        ? boolean
-          ? "33.333cqi"
-          : "19cqi"
-        : `${firstColumnWidth}px`,
-    "--data-width": `${(minColumnWidth ?? (boolean ? 128 : 200)) * count}px`,
+    "--column-count": count,
+    "--first-override": toRem(firstColumnWidth),
+    "--min-override": toRem(minColumnWidth),
   } as CSSProperties;
 
   return (
