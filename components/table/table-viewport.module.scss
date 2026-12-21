@@ -1,0 +1,50 @@
+@use "./tokens" as *;
+
+.wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+
+  .viewport {
+    overflow-x: auto;
+    container-type: inline-size;
+    // Flex-родитель с автоматической шириной измеряет таблицу до расчёта cqi.
+    contain-intrinsic-inline-size: calc(var(--preferred-first) + var(--data-width) + var(--toggle));
+  }
+
+  &[data-sticky="true"] .viewport {
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+
+  .scrollbar {
+    position: absolute;
+    bottom: 0;
+    left: var(--start);
+    box-sizing: border-box;
+    width: calc(100% - var(--start) - 24px);
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    appearance: none;
+    cursor: pointer;
+    background: linear-gradient($muted, $muted) center / 100% 4px no-repeat;
+
+    @mixin thumb {
+      appearance: none;
+      height: 4px;
+      width: max(24px, var(--thumb));
+      border: none;
+      border-radius: 2px;
+      background: $line;
+    }
+    &::-webkit-slider-thumb { @include thumb; }
+    &::-moz-range-thumb { @include thumb; }
+    &:is(:hover, :focus-visible) {
+      &::-webkit-slider-thumb { background: $secondary; }
+      &::-moz-range-thumb { background: $secondary; }
+    }
+  }
+}
