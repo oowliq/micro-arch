@@ -183,8 +183,32 @@ export const playCentered: TablePlay = async ({ canvas, step, args }) => {
       }
     });
 
-    await step("Прокрутка таблицы обновляет ползунок", async () => {
+    await step("Права не просвечивают под названиями и стрелками", async () => {
       viewport.scrollLeft = Math.floor(maxScroll / 2);
+      const group = canvas.getByRole("rowheader", { name: "Договоры" });
+      for (const header of [first, group, row]) {
+        const cells = header.closest("tr")?.cells;
+        if (!cells) {
+          throw new Error("Не найдена строка закреплённой ячейки.");
+        }
+        // Даже иконка с собственным z-index должна оставаться внутри слоя ячейки.
+        const moving = getComputedStyle(cells[1]);
+        await expect(moving.zIndex).not.toBe("auto");
+        for (const fixed of [header, cells[cells.length - 1]]) {
+          const style = getComputedStyle(fixed);
+          await expect(style.position).toBe("sticky");
+          await expect(Number(style.zIndex)).toBeGreaterThan(
+            Number(moving.zIndex),
+          );
+          await expect(style.backgroundColor).not.toMatch(
+            /^rgba\(|transparent/,
+          );
+        }
+      }
+    });
+
+    await step("Прокрутка таблицы обновляет ползунок", async () => {
+      viewport.scrollLeft = Math.floor(maxScroll / 3);
       await waitFor(() =>
         expect(slider).toHaveValue(String(viewport.scrollLeft)),
       );
