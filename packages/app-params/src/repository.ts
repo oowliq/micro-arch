@@ -1,6 +1,6 @@
 import { parseDocument } from "yaml";
 
-function filesEndpoint(repository: string): string {
+function repositoryEndpoint(repository: string): string {
   const url = URL.parse(repository);
   if (
     url?.protocol !== "https:" ||
@@ -25,20 +25,17 @@ function filesEndpoint(repository: string): string {
   ) {
     throw new Error("Укажите путь GitLab с группой и названием репозитория");
   }
-  return `${url.origin}/api/v4/projects/${encodeURIComponent(path)}/repository/files`;
+  return `${url.origin}/api/v4/projects/${encodeURIComponent(path)}/repository`;
 }
 
-export function createReader(repository: string, branch: string) {
-  const endpoint = filesEndpoint(repository);
-  const token = process.env.GL_TOKEN?.trim();
+export async function createReader(repository: string, branch: string) {
+  const endpoint = repositoryEndpoint(repository);
+  const token = process.env.GL_TOKEN?.trim() ?? "";
   if (!token) {
     throw new Error("Для чтения app-params задайте GL_TOKEN в окружении");
   }
 
-  return async function read(path: string, required = false): Promise<unknown> {
-    const url = new URL(`${endpoint}/${encodeURIComponent(path)}/raw`);
-    url.searchParams.set("ref", branch);
-
+  async function request(url: URL, path: string, required: boolean) {
     let response: Response;
     try {
       response = await fetch(url, {
@@ -56,6 +53,28 @@ export function createReader(repository: string, branch: string) {
         return undefined;
       }
       throw new Error(`GitLab не отдал ${path} (HTTP ${response.status})`);
+    }
+
+    return response;
+  }
+
+  let ref = branch;
+  if (branch !== "develop") {
+    const url = new URL(`${endpoint}/branches/${encodeURIComponent(branch)}`);
+    const response = await request(url, "сведения о ветке", false);
+    if (response) {
+      await response.body?.cancel();
+    } else {
+      ref = "develop";
+    }
+  }
+
+  return async function read(path: string, required = false): Promise<unknown> {
+    const url = new URL(`${endpoint}/files/${encodeURIComponent(path)}/raw`);
+    url.searchParams.set("ref", ref);
+    const response = await request(url, path, required);
+    if (!response) {
+      return undefined;
     }
 
     const source = await response.text().catch(() => {

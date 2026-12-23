@@ -90,7 +90,7 @@ export async function loadAppParams({
     }
   }
 
-  const read = createReader(repository, branch);
+  const read = await createReader(repository, branch);
   async function loadPair(prefix: string, required: boolean) {
     const [base, override] = await Promise.all([
       read(`${prefix}.yml`, required),
@@ -104,4 +104,26 @@ export async function loadAppParams({
     project ? loadPair(`_front/${project}/${project}`, false) : {},
   ]);
   return { ...group(application), project: projectParams };
+}
+
+export interface CurrentProjectContext {
+  root: string;
+  mode: string;
+  app: { scope: string; name: string };
+  repository?: string;
+}
+
+export async function loadAppParamsForCurrentProject({
+  root,
+  mode,
+  app,
+  repository,
+}: CurrentProjectContext): Promise<AppParams> {
+  const { currentBranch } = await import("./current-branch");
+  return loadAppParams({
+    repository,
+    branch: await currentBranch(root),
+    mode,
+    project: `${app.scope}-${app.name}`,
+  });
 }

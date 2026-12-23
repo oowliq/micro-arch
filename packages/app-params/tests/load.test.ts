@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { loadAppParams } from "../src";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadAppParams, loadAppParamsForCurrentProject } from "../src";
 
 const repository = "https://gitlab.example.com/team/tools/app-params.git";
 const originalFetch = globalThis.fetch;
@@ -7,11 +11,13 @@ const originalToken = process.env.GL_TOKEN;
 const originalRepository = process.env.CHEF_APP_PARAMS_REPOSITORY;
 const files = new Map<string, string | number>();
 const requests: URL[] = [];
+let branchStatus = 200;
 const application = "_front/application.yml";
 
 beforeEach(() => {
   process.env.GL_TOKEN = "test-token";
   process.env.CHEF_APP_PARAMS_REPOSITORY = repository;
+  branchStatus = 200;
   files.clear();
   requests.length = 0;
   files.set(application, "port: 80");
@@ -23,6 +29,13 @@ beforeEach(() => {
       expect(new Headers(init?.headers).get("PRIVATE-TOKEN")).toBe(
         "test-token",
       );
+      if (
+        url.pathname.startsWith(
+          "/api/v4/projects/team%2Ftools%2Fapp-params/repository/branches/",
+        )
+      ) {
+        return new Response("{}", { status: branchStatus });
+      }
       const prefix =
         "/api/v4/projects/team%2Ftools%2Fapp-params/repository/files/";
       expect(url.pathname.startsWith(prefix)).toBe(true);
@@ -99,9 +112,12 @@ nested: {items: [c]}
     other: { ui_image: "base", nested: { UI_ITEM: 1, items: ["c"] } },
     project: { flags: { one: false, two: null }, UI_TITLE: "test" },
   });
-  expect(requests).toHaveLength(4);
+  expect(requests).toHaveLength(5);
+  expect(requests[0].pathname.endsWith("/branches/feature%2Fa%2Bb")).toBe(true);
   expect(
-    requests.every((url) => url.searchParams.get("ref") === "feature/a+b"),
+    requests
+      .slice(1)
+      .every((url) => url.searchParams.get("ref") === "feature/a+b"),
   ).toBe(true);
 });
 
@@ -158,4 +174,60 @@ test("сохраняет циклические YAML-ссылки при сли�
   );
   const { front } = await loadAppParams({ mode: "dev" });
   expect(Reflect.get(front.UI_SITE as object, "self")).toBe(front.UI_SITE);
+});
+
+test("404 ветки переключает все файлы на develop", async () => {
+  branchStatus = 404;
+  await loadAppParams({ branch: "feature/demo", project: "site", mode: "dev" });
+  expect(requests).toHaveLength(5);
+  expect(requests.slice(1).every((url) => url.search === "?ref=develop")).toBe(
+    true,
+  );
+});
+
+test("нет перехода на develop при ошибке доступа или отсутствии application.yml", async () => {
+  branchStatus = 403;
+  await expect(loadAppParams({ branch: "demo" })).rejects.toThrow("HTTP 403");
+  expect(requests).toHaveLength(1);
+  branchStatus = 200;
+  files.delete(application);
+  await expect(loadAppParams({ branch: "demo" })).rejects.toThrow("HTTP 404");
+  expect(requests).toHaveLength(3);
+  expect(requests[2].search).toBe("?ref=demo");
+});
+
+test("ветка берётся из root, режим и имя проекта из контекста Chef", async () => {
+  const root = await mkdtemp(join(tmpdir(), "chef app params "));
+  try {
+    execFileSync("git", ["init", "-q", "--initial-branch=feature/site"], {
+      cwd: root,
+    });
+    const context = {
+      root,
+      mode: "demo",
+      app: { scope: "team", name: "site" },
+    };
+    files.set("_front/team-site/team-site.yml", "name: site");
+    files.set("_front/team-site/team-site-demo.yml", "enabled: true");
+    files.set("_front/application-demo.yml", "UI_SITE: demo");
+    const result = await loadAppParamsForCurrentProject(context);
+    expect(result.project).toEqual({ name: "site", enabled: true });
+    expect(result.front).toEqual({ UI_SITE: "demo" });
+    expect(requests[0].pathname.endsWith("/branches/feature%2Fsite")).toBe(
+      true,
+    );
+    expect(
+      requests
+        .slice(1)
+        .every((url) => url.searchParams.get("ref") === "feature/site"),
+    ).toBe(true);
+    requests.length = 0;
+    branchStatus = 404;
+    await loadAppParamsForCurrentProject(context);
+    expect(
+      requests.slice(1).every((url) => url.search === "?ref=develop"),
+    ).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

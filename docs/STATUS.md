@@ -1,5 +1,16 @@
 # Состояние Micro Chef
 
+## Параметры текущего проекта — 2026-12-23
+
+- `loadAppParamsForCurrentProject(ctx)` берёт ветку из Git в `ctx.root`,
+  режим из `ctx.mode`, проект из `ctx.app`. Обе функции переходят на
+  `develop` при HTTP 404 запроса ветки. Отсутствие файла ветку не меняет.
+- На macOS arm64 прошли 10 тестов с подменой GitLab, сборка, lint и
+  проверка типов workspace. DNS для npm недоступен, поэтому используется
+  `simple-git` из проекта с резервным вызовом Git. Собранный пакет проверен
+  с локальной сборкой simple-git из кеша через адаптер экспорта.
+  Чистая установка simple-git, реальный GitLab и Windows CI не проверены.
+
 ## Параметры приложений — 2026-12-23
 
 - [@micro-chef/app-params](../packages/app-params/README.md) читает YAML

@@ -31,3 +31,28 @@ const { bff, front, other, project } = await loadAppParams({
 Поле `project` содержит данные проекта без группировки или `{}`, если
 проект не указан или оба файла отсутствуют. У `other` и `project` тип
 `unknown`, проверяйте их структуру перед использованием.
+
+## Текущий проект
+
+В обработчике команды или хука Chef передайте контекст целиком.
+
+```ts
+import { loadAppParamsForCurrentProject } from "@micro-chef/app-params";
+
+const params = await loadAppParamsForCurrentProject(ctx);
+```
+
+Функция использует `ctx.root` как каталог Git, `ctx.mode` без преобразований
+и имя проекта `${ctx.app.scope}-${ctx.app.name}`. Например, для `team`, `site`
+и режима `demo` читаются `_front/team-site/team-site.yml` и
+`_front/team-site/team-site-demo.yml`. Адрес берётся из
+`CHEF_APP_PARAMS_REPOSITORY` или поля `repository` в переданном объекте.
+
+Для определения ветки используется `simple-git` из зависимостей проекта.
+Если он отсутствует, функция вызывает `git branch --show-current` напрямую.
+В detached HEAD выбирается `develop`. Ошибка запуска Git прерывает загрузку.
+
+Обе функции проверяют наличие ветки, отличной от `develop`, через GitLab
+Branches API. Если GitLab вернул 404 на запрос ветки, все файлы читаются
+из `develop`. Ошибка доступа или отсутствие файла в существующей ветке
+не переключают ветку.
