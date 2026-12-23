@@ -40,6 +40,7 @@ async function run(
       env: {
         ...process.env,
         CHEF_TEMPLATES_REPOSITORY: "",
+        CHEF_TEMPLATES_PATH: "",
         GL_TOKEN: "",
         ...environment,
       },
@@ -69,6 +70,8 @@ test("create help bypasses broken config and environment without credentials", a
   const result = await run(["--help"], root);
   expect(result.code).toBe(0);
   expect(result.out).toContain("--repository");
+  expect(result.out).toContain("--templates-path");
+  expect(result.out).toContain("CHEF_TEMPLATES_PATH");
   expect(result.out).toContain("--skip-install");
   expect(result.out).toContain("GL_TOKEN");
   expect(result.out).toContain("chef create <каталог>");
@@ -151,6 +154,7 @@ test("creates a project without loading cwd environment, renders variables and c
     expect(result.out).toContain("pnpm install");
     expect(`${result.out}${result.err}`).not.toContain("fixture-token");
     expect(requests).toHaveLength(1);
+    expect(new URL(requests[0]).searchParams.has("path")).toBe(false);
     expect(new URL(requests[0]).searchParams.get("sha")).toBe("feature/test");
   } finally {
     server.stop(true);
@@ -297,7 +301,7 @@ test.skipIf(process.platform === "win32")(
       [process.execPath, "--no-env-file", bin, "create", "my-app"],
       {
         cwd: root,
-        env: { ...process.env, ...environment },
+        env: { ...process.env, CHEF_TEMPLATES_PATH: "", ...environment },
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
@@ -336,3 +340,75 @@ test.skipIf(process.platform === "win32")(
   },
   15_000,
 );
+
+test("create requests a nested GitLab directory from env alongside ref", async () => {
+  const root = await workspace();
+  const { server, requests, environment } = await gitlab();
+  try {
+    const result = await run(["demo", "--ref", "v1", "--skip-install"], root, {
+      ...environment,
+      CHEF_TEMPLATES_PATH: "tools/app templates/",
+    });
+    expect(result.code).toBe(0);
+    expect(requests).toHaveLength(1);
+    const query = new URL(requests[0]).searchParams;
+    expect(query.get("path")).toBe("tools/app templates");
+    expect(query.get("sha")).toBe("v1");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("explicit templates path overrides env and scopes prefixed archives", async () => {
+  const root = await workspace();
+  const { server, requests, environment } = await gitlab({
+    "tools/templates/react/template.json": '{"name":"Nested"}',
+    "tools/templates/react/files/package.json": '{"name":"nested"}',
+    "tools/templates/react/files/chef.config.ts": "export default {};",
+  });
+  try {
+    const result = await run(
+      [
+        "demo",
+        "--templates-path",
+        "tools/templates",
+        "--template",
+        "react",
+        "--scope",
+        "demo",
+        "--skip-install",
+      ],
+      root,
+      { ...environment, CHEF_TEMPLATES_PATH: "other" },
+    );
+    expect(result.code).toBe(0);
+    expect(new URL(requests[0]).searchParams.get("path")).toBe(
+      "tools/templates",
+    );
+    expect(await Bun.file(join(root, "demo/package.json")).json()).toEqual({
+      name: "nested",
+    });
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("create rejects unsafe template directories before requesting GitLab", async () => {
+  const root = await workspace();
+  const { server, requests, environment } = await gitlab();
+  try {
+    for (const path of ["/absolute", "a/../b", "a//b", "C:\\templates"]) {
+      const result = await run(
+        ["demo", "--templates-path", path, "--skip-install"],
+        root,
+        environment,
+      );
+      expect(result.code).toBe(2);
+      expect(result.err).toContain("--templates-path");
+    }
+    expect(requests).toHaveLength(0);
+    expect(await readdir(root)).toEqual([]);
+  } finally {
+    server.stop(true);
+  }
+});

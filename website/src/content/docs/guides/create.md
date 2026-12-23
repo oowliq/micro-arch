@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`chef create` создаёт проект из HBS-шаблона в отдельном GitLab-репозитории и
+`chef create` создаёт проект из HBS-шаблона в GitLab-репозитории и
 запускает `pnpm install` внутри нового каталога. Команде не нужны
 `chef.config.ts` и зависимости создаваемого приложения. Сам CLI и Bun должны
 быть установлены. Конфигурация, `.env`, `chef.env.ts` и плагины текущего
@@ -18,6 +18,7 @@ sidebar:
 ```sh
 chef create my-app
 chef create my-app --template react-app --scope demo
+chef create my-app --repository https://gitlab.example.com/team/platform --templates-path tools/templates --template react-app --scope demo
 chef create my-app --repository https://gitlab.example.com/team/templates --ref v1.0.0
 chef create my-app --template react-app --scope demo --set description="Пример приложения" --skip-install
 chef create --help
@@ -35,8 +36,18 @@ chef create --help
 Без адреса команда сообщает, как его задать.
 
 `--ref` принимает ветку, тег или SHA; без него GitLab отдаёт default branch.
-Для воспроизводимого результата используйте SHA. Один архив всего репозитория
-сохраняет согласованность списка шаблонов и файлов.
+Для воспроизводимого результата используйте SHA.
+
+Для монорепозитория укажите каталог с шаблонами относительно его корня.
+Приоритет от высшего к низшему — `--templates-path`, `CHEF_TEMPLATES_PATH`,
+`defaultTemplatesPath` в `defaults.ts`. По умолчанию путь пустой, и Chef
+запрашивает весь репозиторий. При заданном пути Chef запрашивает у GitLab
+один архив выбранного каталога через параметр `path`. Используйте `/` даже
+на Windows. Завершающий слеш необязателен, сегменты `.` и `..` запрещены.
+
+Например, для `tools/templates/react-app/template.json` передайте
+`--templates-path tools/templates --template react-app`.
+
 URL проекта допускает подгруппы и завершающее `.git`. Требуется HTTPS;
 HTTP разрешён только для loopback. Установки GitLab под URL-префиксом
 не поддерживаются: используется `/api/v4` на origin указанного URL.
@@ -57,7 +68,7 @@ scope. Оба значения соответствуют правилам `app.
 
 ## Репозиторий шаблонов
 
-Каждый шаблон — отдельный каталог непосредственно в корне репозитория:
+Каждый шаблон — отдельный каталог внутри выбранной папки (по умолчанию в корне репозитория):
 
 ```text
 react-app/

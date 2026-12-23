@@ -14,6 +14,7 @@ sidebar:
 | `CHEF_REACT_SCAN`           | Dev                                  | Ровно `1` включает Scan при эффективном режиме сборщика `development`, включая custom mode вроде `staging`   |
 | `CHEF_APP_PREFIX`           | Dev и старт production-сервера       | Внешний префикс конкретного приложения                                                                       |
 | `CHEF_DEPLOYMENT_PREFIX`    | Dev и старт production-сервера       | Внешний префикс всего стенда                                                                                 |
+| `CHEF_TEMPLATES_PATH`       | Create                               | Каталог шаблонов в репозитории, если не передан `--templates-path`                                           |
 | `CHEF_TEMPLATES_REPOSITORY` | Create                               | Репозиторий шаблонов, если не передан `--repository`                                                         |
 | `GL_TOKEN`                  | Create                               | Токен GitLab API; не передаётся дочерней установке                                                           |
 | `NODE_ENV`                  | Каждое событие логгера               | Ровно `production` выбирает JSON-логи; значения из `.env`/`chef.env.ts` тоже влияют на последующие сообщения |

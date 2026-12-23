@@ -62,7 +62,8 @@ pnpm --filter @micro-chef-example/host dev
 `chef create my-app` создаёт проект из общего GitLab-репозитория HBS-шаблонов
 без существующего конфига и запускает `pnpm install`. Доступ — через `GL_TOKEN`,
 адрес — `--repository` или `CHEF_TEMPLATES_REPOSITORY` (встроенный дефолт пока
-пустой). [Формат шаблонов и параметры](docs/CREATE.md).
+пустой). Для подпапки репозитория задайте `--templates-path tools/templates`
+или `CHEF_TEMPLATES_PATH`. [Формат шаблонов и параметры](docs/CREATE.md).
 
 ## Логи
 

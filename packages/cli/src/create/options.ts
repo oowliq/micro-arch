@@ -6,6 +6,7 @@ import { rejectRepeatedFlags } from "../application/options";
 export interface CreateOptions {
   directory: string;
   repository?: string;
+  templatesPath?: string;
   template?: string;
   ref?: string;
   name?: string;
@@ -20,7 +21,11 @@ function createParser(): Command {
     .description("Создать проект из шаблона GitLab и установить зависимости")
     .argument("[каталог]", "Новый каталог проекта")
     .option("--repository <url>", "URL репозитория шаблонов GitLab")
-    .option("--template <id>", "Каталог шаблона в репозитории")
+    .option(
+      "--templates-path <путь>",
+      "Каталог шаблонов относительно корня репозитория",
+    )
+    .option("--template <id>", "Имя папки шаблона в выбранном каталоге")
     .option("--ref <ref>", "Ветка, тег или SHA; по умолчанию default branch")
     .option("--name <имя>", "Имя приложения")
     .option("--scope <scope>", "Scope приложения")
@@ -41,7 +46,7 @@ function createParser(): Command {
 
 export function createHelp(): string {
   return localizeHelp(
-    `${createParser().helpInformation()}\nРепозиторий: --repository → CHEF_TEMPLATES_REPOSITORY → встроенный адрес.\nДоступ к API: GL_TOKEN из окружения. --root задаёт базовый каталог.\n`,
+    `${createParser().helpInformation()}\nРепозиторий: --repository → CHEF_TEMPLATES_REPOSITORY → встроенный адрес.\nКаталог шаблонов: --templates-path → CHEF_TEMPLATES_PATH → встроенный путь.\nДоступ к API: GL_TOKEN из окружения. --root задаёт базовый каталог.\n`,
   );
 }
 

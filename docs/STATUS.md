@@ -1,5 +1,17 @@
 # Состояние Micro Chef
 
+## Каталог шаблонов для chef create — 2026-12-23
+
+- [Генератор](CREATE.md) принимает `--templates-path`, `CHEF_TEMPLATES_PATH`
+  и встроенный `defaultTemplatesPath`. По умолчанию остаётся корень.
+  Для подпапки CLI передаёт GitLab параметр `path` вместе с необязательным `sha`.
+- На macOS arm64 прошли сборка CLI, проверки типов CLI и workspace, lint
+  изменённого кода, 11 unit-тестов и 2 интеграционных теста без HTTP.
+  Собранный CLI с подменой fetch проверен на архивах с префиксом и без него,
+  включая приоритет флага, сброс пути и отклонение небезопасных путей.
+- Песочница блокирует запуск локального HTTP-сервера. Тесты с сервером,
+  реальный GitLab, полный `pnpm check` и Windows CI не подтверждены.
+
 ## Файл robots.txt — 2026-12-16
 
 - Добавлен опциональный [`@micro-chef/plugin-robots-txt`](../website/src/content/docs/guides/build-preview.md#файл-robotstxt).

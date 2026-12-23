@@ -1,7 +1,7 @@
 import { lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { ChefError, type Logger } from "@micro-chef/core";
-import { defaultTemplatesRepository } from "./defaults";
+import { defaultTemplatesPath, defaultTemplatesRepository } from "./defaults";
 import { downloadTemplates } from "./repository";
 import { readTemplates } from "./manifest";
 import { chooseTemplate, resolveVariables } from "./variables";
@@ -69,6 +69,9 @@ export async function runCreate(
       "Не задан репозиторий шаблонов. Укажите --repository или CHEF_TEMPLATES_REPOSITORY",
     );
   }
+  const templatesPath =
+    options.templatesPath ??
+    (process.env.CHEF_TEMPLATES_PATH?.trim() || defaultTemplatesPath);
   const directory = resolve(root, options.directory);
   await assertNewDirectory(directory);
   logger.info("Загрузка шаблонов из GitLab");
@@ -77,6 +80,7 @@ export async function runCreate(
     options.ref,
     process.env.GL_TOKEN ?? "",
     signal,
+    templatesPath,
   );
   const templates = readTemplates(archive);
   const interactive = Boolean(

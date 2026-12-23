@@ -1,5 +1,6 @@
 import { ChefError } from "@micro-chef/core";
 import {
+  assertPortablePath,
   maximumArchiveBytes,
   unpackTemplates,
   type ArchiveFile,
@@ -54,8 +55,20 @@ export async function downloadTemplates(
   ref: string | undefined,
   token: string,
   signal: AbortSignal,
+  templatesPath = "",
 ): Promise<ArchiveFile[]> {
   const endpoint = archiveUrl(repository, ref);
+  const path = templatesPath.replace(/\/$/, "");
+  if (templatesPath) {
+    try {
+      assertPortablePath(path);
+    } catch {
+      throw new ChefError(
+        "Укажите в --templates-path или CHEF_TEMPLATES_PATH относительный путь с разделителем / без сегментов . и ..",
+      );
+    }
+    endpoint.searchParams.set("path", path);
+  }
   if (!token.trim() || /[\r\n]/.test(token)) {
     throw new ChefError("Для доступа к шаблонам задайте GL_TOKEN в окружении");
   }
@@ -72,7 +85,7 @@ export async function downloadTemplates(
     if (!response.ok) {
       await response.body?.cancel();
       throw new ChefError(
-        `GitLab не отдал архив шаблонов (HTTP ${response.status}). Проверьте адрес, ref и доступ GL_TOKEN к проекту`,
+        `GitLab не отдал архив шаблонов (HTTP ${response.status}). Проверьте адрес, путь к шаблонам, ref и доступ GL_TOKEN к проекту`,
       );
     }
     if (!response.body) {
@@ -87,7 +100,22 @@ export async function downloadTemplates(
       }
       chunks.push(chunk);
     }
-    return await unpackTemplates(Buffer.concat(chunks), signal);
+    const files = await unpackTemplates(Buffer.concat(chunks), signal);
+    // В архиве путь может сохраниться под общей обёрткой GitLab.
+    const prefix = `${path}/`;
+    if (
+      path &&
+      files.some(
+        (file) =>
+          file.path.startsWith(prefix) &&
+          /^[^/]+\/template\.json$/.test(file.path.slice(prefix.length)),
+      )
+    ) {
+      return files
+        .filter((file) => file.path.startsWith(prefix))
+        .map((file) => ({ ...file, path: file.path.slice(prefix.length) }));
+    }
+    return files;
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof ChefError) {
