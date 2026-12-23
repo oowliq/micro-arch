@@ -40,6 +40,7 @@ try {
   const dependencies: Record<string, string> = {};
 
   for (const name of [
+    "app-params",
     "core",
     "runtime",
     "server",
@@ -315,6 +316,8 @@ const requiredValue: string = import.meta.env.PUBLIC_TEST;
 
 const routerOptions: TanStackRouterOptions = { autoCodeSplitting: false };
 const routerPlugin = createTanStackRouterPlugin(routerOptions);
+import { loadAppParams, type AppParams } from "@micro-chef/app-params";
+const loadParams: () => Promise<AppParams> = loadAppParams;
 import featureProxy from "@micro-chef/server-feature-proxy";
 import entryPoint from "@micro-chef/server-entry-point";
 import featureProxyRuntime from "@micro-chef/server-feature-proxy/runtime";

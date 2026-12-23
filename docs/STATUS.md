@@ -1,5 +1,15 @@
 # Состояние Micro Chef
 
+## Параметры приложений — 2026-12-23
+
+- [@micro-chef/app-params](../packages/app-params/README.md) читает YAML
+  из `_front` через GitLab с `GL_TOKEN`. Общие параметры и параметры проекта
+  объединяются с настройками режима независимо.
+- На macOS arm64 прошли 7 тестов с подменой fetch, сборка, lint, проверки
+  типов пакета и workspace. Проверен вызов из распакованного tarball
+  с локальным yaml. Для чистой офлайн-установки не хватило архива yaml
+  в кеше. Реальный GitLab, полный `pnpm check` и Windows CI не проверены.
+
 ## Каталог шаблонов для chef create — 2026-12-23
 
 - [Генератор](CREATE.md) принимает `--templates-path`, `CHEF_TEMPLATES_PATH`
