@@ -29,9 +29,13 @@ function TableRoot({
     );
   }
 
+  const relativeWidth = typeof firstColumnWidth === "string";
   const style = {
     "--column-count": count,
-    "--first-override": toRem(firstColumnWidth),
+    "--first-override": relativeWidth ? undefined : toRem(firstColumnWidth),
+    "--first-relative": relativeWidth
+      ? `${parseFloat(firstColumnWidth)}cqi`
+      : undefined,
     "--min-override": toRem(minColumnWidth),
   } as CSSProperties;
 
@@ -44,7 +48,7 @@ function TableRoot({
         style={style}
       >
         <TableViewport sticky={stickyFirstColumn}>
-          <table aria-label={label}>
+          <table aria-label={label} data-fluid-first={relativeWidth}>
             <colgroup>
               <col className={styles.first} />
               <col span={count} />

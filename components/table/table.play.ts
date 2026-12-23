@@ -238,3 +238,76 @@ export const playFlat: TablePlay = async ({ canvas, step, args }) => {
     await expect(table.queryByRole("img")).not.toBeInTheDocument();
   });
 };
+
+export const playNotifications: TablePlay = async ({
+  canvas,
+  userEvent,
+  step,
+}) => {
+  const title = "Фильтрация по IP/MAC-адресам";
+  const group = within(canvas.getByRole("row", { name: /^Фильтрация/ }));
+  const toggle = group.getByRole("button", { name: title });
+  const all = group.getByRole("checkbox");
+  const item = () =>
+    canvas.getByRole("checkbox", { name: "Успешная авторизация" });
+
+  await step(
+    "Чекбоксы группы и строк выровнены под заголовком «Пуш»",
+    async () => {
+      const column = canvas
+        .getByRole("columnheader", { name: "Пуш" })
+        .getBoundingClientRect();
+      const checkbox = all.getBoundingClientRect();
+      const counter = group.getByText("0 из 3").getBoundingClientRect();
+      await expect(checkbox.left).toBeCloseTo(
+        item().getBoundingClientRect().left,
+        0,
+      );
+      await expect(checkbox.left).toBeGreaterThanOrEqual(column.left);
+      await expect(checkbox.right).toBeLessThanOrEqual(column.right);
+      await expect(checkbox.right).toBeLessThan(counter.left);
+      await expect(counter.right).toBeLessThan(
+        toggle.getBoundingClientRect().left,
+      );
+      await expect(all).not.toBeChecked();
+    },
+  );
+
+  await step(
+    "Выбор одной строки меняет счётчик и состояние группы",
+    async () => {
+      await userEvent.click(item());
+      await expect(all).toBePartiallyChecked();
+      await expect(group.getByText("1 из 3")).toBeVisible();
+      await expect(canvas.getByText("1 из 4")).toBeVisible();
+    },
+  );
+
+  await step(
+    "Чекбокс группы выбирает все строки и не сворачивает их",
+    async () => {
+      await userEvent.click(all);
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(group.getByText("3 из 3")).toBeVisible();
+      await expect(all).toBeChecked();
+      for (const name of [
+        "Попытка входа с нового устройства",
+        "Успешная авторизация",
+        "Неуспешная авторизация",
+      ]) {
+        await expect(canvas.getByRole("checkbox", { name })).toBeChecked();
+      }
+    },
+  );
+
+  await step("В свёрнутой группе можно снять выбор с клавиатуры", async () => {
+    await userEvent.click(toggle);
+    await expect(group.getByText("3 из 3")).toBeVisible();
+    all.focus();
+    await userEvent.keyboard(" ");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(group.getByText("0 из 3")).toBeVisible();
+    await userEvent.click(toggle);
+    await expect(item()).not.toBeChecked();
+  });
+};

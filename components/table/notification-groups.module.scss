@@ -1,0 +1,42 @@
+@use "./tokens" as *;
+
+.example {
+  --table-muted: light-dark(#f5f5f8, #29292c); // Container/Static/Primary/Muted
+  --table-group: var(--table-muted);
+  --table-row-height: #{size(14)};
+  --table-row-inset: #{size(2)};
+}
+
+.checkbox {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: size(5);
+  height: size(5);
+  margin: 0;
+  cursor: pointer;
+
+  @media (forced-colors: none) {
+    appearance: none;
+    border-radius: size(1);
+    border: size(0.25) solid $line;
+    background: $surface;
+
+    &:checked, &:indeterminate {
+      background: light-dark(#df0035, #ff4163); // Checkbox/Selected, токен требует сверки
+      border-color: transparent;
+
+      &::after {
+        content: "";
+        width: size(2.5);
+        border-bottom: size(0.5) solid #fff; // Icon/Static/OnAccent
+      }
+    }
+
+    &:checked::after {
+      height: size(1.25);
+      border-left: size(0.5) solid #fff; // Icon/Static/OnAccent
+      transform: translateY(size(-0.25)) rotate(-45deg);
+    }
+  }
+}

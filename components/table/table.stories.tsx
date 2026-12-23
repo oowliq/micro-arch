@@ -4,8 +4,11 @@ import {
   playBooleanTable,
   playCentered,
   playFlat,
+  playNotifications,
 } from "./table.play";
 import { Table } from "./table";
+import { NotificationGroups } from "./notification-groups";
+import styles from "./notification-groups.module.scss";
 
 const meta = {
   title: "Components/Table",
@@ -267,6 +270,26 @@ export const BooleanTable = {
   },
 } satisfies Story;
 
+export const Notifications: Story = {
+  name: "Настройка уведомлений",
+  play: playNotifications,
+  argTypes: { firstColumnWidth: { control: false } },
+  args: {
+    label: "Категории уведомлений",
+    columns: ["Наименование", "Пуш"],
+    firstColumnWidth: "77%",
+    minColumnWidth: 136,
+    children: <NotificationGroups />,
+  },
+  decorators: [
+    (Story) => (
+      <div className={styles.example}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 export const Centered: Story = {
   play: playCentered,
   name: "Матрица прав в узком flex-контейнере",
@@ -275,6 +298,18 @@ export const Centered: Story = {
   decorators: [
     (Story) => (
       <div style={{ maxWidth: "min(45rem, 85vw)" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+export const Dark: Story = {
+  ...Centered,
+  name: "Матрица прав в тёмной теме",
+  decorators: [
+    (Story) => (
+      <div style={{ colorScheme: "dark", maxWidth: "min(45rem, 85vw)" }}>
         <Story />
       </div>
     ),

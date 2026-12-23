@@ -12,22 +12,28 @@
   --column-min: var(--min-override, #{size(50)});
   --data-width: calc(var(--column-count) * var(--column-min));
   --toggle: #{size(0)};
-  --row-height: #{size(20)};
+  --row-height: var(--table-row-height, #{size(20)});
+  --row-inset: var(--table-row-inset, #{$inset});
   --group-gap: #{size(5)};
 
   &[data-variant="boolean"] {
     --preferred-first: var(--first-override, #{size(90)});
     --column-min: var(--min-override, #{size(32)});
     --toggle: #{size(16)};
-    --row-height: #{size(16)};
+    --row-height: var(--table-row-height, #{size(16)});
     --group-gap: #{size(3)};
 
+    &:has(.extra) { --toggle: #{size(32)}; }
     table { --first-width: var(--first-override, 33.333cqi); }
   }
 
   table {
     --first-width: var(--first-override, 19cqi);
-    --first: clamp(min(#{size(36)}, 50cqi), var(--first-width), 55cqi);
+    --first-min: min(#{size(36)}, 50cqi);
+    --first: clamp(var(--first-min), var(--first-width), 55cqi);
+    &[data-fluid-first="true"] {
+      --first: clamp(var(--first-min), var(--first-relative), 100cqi - var(--data-width) - var(--toggle));
+    }
     width: 100%;
     min-width: calc(var(--first) + var(--data-width) + var(--toggle));
     isolation: isolate;
@@ -87,12 +93,15 @@
   }
 
   .row:not([data-depth="0"]) {
-    > :first-child { border-left: $inset solid $muted; padding-left: $inset; }
-    > :last-child { border-right: $inset solid $muted; }
+    > :first-child {
+      border-left: var(--row-inset) solid $muted;
+      padding-left: calc(size(8) - var(--row-inset));
+    }
+    > :last-child { border-right: var(--row-inset) solid $muted; }
     &:not(:has(+ .row)) > * {
       box-shadow: none;
-      border-bottom: $inset solid $muted;
-      height: calc(var(--row-height) + #{$inset});
+      border-bottom: var(--row-inset) solid $muted;
+      height: calc(var(--row-height) + var(--row-inset));
     }
   }
 
@@ -115,15 +124,16 @@
     &[data-depth="0"] > :first-child { border-top-left-radius: $radius calc(#{$radius} + var(--group-gap)); }
     &[data-depth="0"] > :last-child { border-top-right-radius: $radius calc(#{$radius} + var(--group-gap)); }
 
-    th[colspan], .toggle { padding: 0; }
-    button {
+    th[colspan] { padding: 0; }
+    .toggle {
       display: flex;
+      flex: none;
       align-items: center;
       justify-content: center;
-      width: 100%;
-      min-height: size(18);
+      width: size(10);
+      min-height: size(12);
       border: 0;
-      padding: 0 $inset;
+      padding: 0;
       color: inherit;
       font: inherit;
       text-align: left;
@@ -131,15 +141,50 @@
       cursor: pointer;
       &:focus-visible { outline-offset: size(-1); }
     }
-    th[colspan] button {
+    th[colspan] > .toggle, .fullHeader {
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
       position: sticky;
       left: 0;
       width: 100cqi;
+      min-height: size(18);
       justify-content: space-between;
       padding: size(3) size(8);
       gap: $inset;
     }
-    button[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .fullHeader { padding-right: $inset; }
+    .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  }
+
+  .cellWithActions, .actions {
+    display: flex;
+    align-items: center;
+    gap: size(1);
+  }
+
+  .cellWithActions {
+    flex-wrap: wrap;
+  }
+
+  .actions {
+    margin-left: auto;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .extra {
+    min-width: 0;
+    font-size: size(3);
+    line-height: size(4);
+    font-weight: 600;
+    color: $secondary;
+    text-align: right;
+  }
+
+  &[data-variant="boolean"] .toggle {
+    width: size(16);
+    min-height: size(18);
   }
 
   tbody tr:is(:last-child, :has(+ .group[data-depth="0"])) {
@@ -147,7 +192,7 @@
     > :last-child { border-bottom-right-radius: $radius; }
   }
 
-  .mark, .group button svg {
+  .mark, .toggle svg {
     display: block;
     flex: none;
     width: size(6);
@@ -164,7 +209,7 @@
     position: sticky;
     z-index: 1;
     // Подложка закрывает прокручиваемые данные и под полупрозрачными границами.
-    background: linear-gradient(var(--cell-fill), var(--cell-fill)) padding-box, $opaque-surface;
+    background: linear-gradient(var(--cell-fill), var(--cell-fill)) padding-box, $surface;
   }
 
   &[data-sticky="true"] tr > :first-child:not([colspan]) {

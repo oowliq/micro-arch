@@ -6,16 +6,19 @@ export interface TableProps {
   columns: readonly string[];
   variant?: "normal" | "boolean";
   stickyFirstColumn?: boolean;
-  /** Ширина первой колонки и минимальная ширина остальных при базовом размере шрифта 16 px. Значения масштабируются в rem. */
-  firstColumnWidth?: number;
+  /** Желаемая ширина первой колонки числом или в процентах от ширины контейнера. */
+  firstColumnWidth?: number | `${number}%`;
+  /** Числовые значения ширины задаются при базовом размере шрифта 16 px и масштабируются в rem. */
   minColumnWidth?: number;
   children: ReactNode;
 }
 
 export interface TableGroupProps {
   title: string;
-  /** Сводные значения в порядке колонок после первой. Обязательны в boolean. */
-  values?: readonly boolean[];
+  /** Ячейки заголовка после названия группы. В boolean обязательны и принимают только true и false. */
+  values?: readonly ReactNode[];
+  /** Дополнительное содержимое перед кнопкой раскрытия, например счётчик. */
+  extra?: ReactNode;
   defaultExpanded?: boolean;
   children: ReactNode;
 }
