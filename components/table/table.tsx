@@ -1,43 +1,43 @@
-import type { CSSProperties } from "react";
-import type { TableProps } from "./table.types";
-import { TableContext } from "./table-context";
-import { TableViewport } from "./table-viewport";
-import { TableGroup } from "./table-group";
-import { TableRow } from "./table-row";
-import styles from "./table.module.scss";
+import type { CSSProperties } from 'react'
+import styles from './table.module.scss'
+import type { TableProps } from './table.types'
+import { TableContext } from './table-context'
+import { TableGroup } from './table-group'
+import { TableRow } from './table-row'
+import { TableViewport } from './table-viewport'
 
-export type { TableProps, TableGroupProps, TableRowProps } from "./table.types";
+export type { TableGroupProps, TableProps, TableRowProps } from './table.types'
 
 function toRem(width?: number) {
-  return width === undefined ? undefined : `${width / 16}rem`;
+  return width === undefined ? undefined : `${width / 16}rem`
 }
 
 function TableRoot({
   label,
   columns,
-  variant = "normal",
+  variant = 'normal',
   stickyFirstColumn = false,
   firstColumnWidth,
   minColumnWidth,
   children,
 }: TableProps) {
-  const boolean = variant === "boolean";
-  const count = columns.length - 1;
+  const boolean = variant === 'boolean'
+  const count = columns.length - 1
   if (count < 1) {
     throw new Error(
-      "Нужны заголовки первой колонки и хотя бы одной колонки данных.",
-    );
+      'Нужны заголовки первой колонки и хотя бы одной колонки данных.',
+    )
   }
 
-  const relativeWidth = typeof firstColumnWidth === "string";
+  const relativeWidth = typeof firstColumnWidth === 'string'
   const style = {
-    "--column-count": count,
-    "--first-override": relativeWidth ? undefined : toRem(firstColumnWidth),
-    "--first-relative": relativeWidth
+    '--column-count': count,
+    '--first-override': relativeWidth ? undefined : toRem(firstColumnWidth),
+    '--first-relative': relativeWidth
       ? `${parseFloat(firstColumnWidth)}cqi`
       : undefined,
-    "--min-override": toRem(minColumnWidth),
-  } as CSSProperties;
+    '--min-override': toRem(minColumnWidth),
+  } as CSSProperties
 
   return (
     <TableContext.Provider value={{ boolean, count, depth: 0 }}>
@@ -69,10 +69,10 @@ function TableRoot({
         </TableViewport>
       </div>
     </TableContext.Provider>
-  );
+  )
 }
 
 export const Table = Object.assign(TableRoot, {
   Group: TableGroup,
   Row: TableRow,
-});
+})

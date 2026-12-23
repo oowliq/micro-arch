@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import {
   playPlayground,
   playBooleanTable,
+  playBooleanSummary,
   playCentered,
   playFlat,
   playNotifications,
@@ -269,6 +270,34 @@ export const BooleanTable = {
     ),
   },
 } satisfies Story;
+
+export const BooleanSummary: Story = {
+  name: "Матрица прав со счётчиком",
+  play: playBooleanSummary,
+  args: {
+    label: "Права на документы",
+    columns: ["Раздел", "Просмотр", "Подпись", "Отправка"],
+    variant: "boolean",
+    stickyFirstColumn: true,
+    children: (
+      <Table.Group
+        title="Заявки"
+        values={[true, false, true]}
+        extra="2 из 3"
+        defaultExpanded
+      >
+        <Table.Row label="Платежи" values={[true, false, true]} />
+      </Table.Group>
+    ),
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ maxWidth: "20rem" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
 
 export const Notifications: Story = {
   name: "Настройка уведомлений",

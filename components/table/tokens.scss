@@ -1,16 +1,15 @@
-@function size($steps) {
-  @return $steps * 0.25rem;
-}
+@use "@horizon/design-system/utils" as *;
 
-// Переменные наследуются от темы. Резервные тёмные цвета подобраны для демо.
-// Базовая поверхность должна быть непрозрачной, в том числе под закреплёнными ячейками.
-$surface: var(--table-surface, light-dark(#fff, #1c1c1e)); // Container/Interactive/Default
-$text: var(--table-text, light-dark(#181818, #f5f5f5)); // Text/Static/Primary
-$secondary: var(--table-text-secondary, light-dark(#242424a1, #ffffffad)); // Text/Static/Secondary
-$icon: var(--table-icon, light-dark(#242424a1, #ffffffad)); // Icon/Interactive/Default
-$muted: var(--table-muted, light-dark(#f4f4f4, #29292c)); // Container/Static/Primary/Muted
-$group: var(--table-group, light-dark(#e9e9e9, #363639)); // Фон группы, токен требует сверки
-$line: var(--table-divider, light-dark(#24242421, #ffffff2e)); // Outline/Divider/Tertiary
-$shadow: var(--table-shadow, light-dark(#2424241a, #00000066)); // Shadow/Color/M
-$inset: size(4); // dimension-200
+$text: var(--hds-v1-color-component-text-static-primary); // Text/Static/Primary
+$secondary: var(--hds-v1-color-component-text-interactive-default); // Text/Interactive/Default
+$icon: var(--hds-v1-color-component-icon-static-primary); // Icon/Static/Primary
+$surface: var(--hds-v1-color-component-container-interactive-default); // Container/Interactive/Default
+$muted: var(--hds-v1-color-component-container-static-primary-muted); // Container/Static/Primary/Muted
+$line: var(--hds-v1-color-component-outline-divider-tertiary); // Outline/Divider/Tertiary
+$shadow: var(--hds-v1-color-semantic-shadow-color-m); // Shadow/Color/M
+$opaque-surface: var(--hds-v1-color-component-background-secondary); // Background/Secondary
+
+// Отдельный токен фона группы в HDS требует сверки. Оттенок зависит от темы.
+$group: var(--table-group, color-mix(in srgb, #{$text} 10%, #{$opaque-surface}));
+$inset: size(4);
 $radius: size(3);

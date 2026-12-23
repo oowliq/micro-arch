@@ -1,8 +1,9 @@
-import { useState } from "react";
-import type { TableGroupProps } from "./table.types";
-import { TableContext, useTableLayout } from "./table-context";
-import { TableCells } from "./table-row";
-import styles from "./table.module.scss";
+import { DownArrowIcon } from '@horizon/internal-icons'
+import { useState } from 'react'
+import styles from './table.module.scss'
+import type { TableGroupProps } from './table.types'
+import { TableContext, useTableLayout } from './table-context'
+import { TableCells } from './table-row'
 
 export function TableGroup({
   title,
@@ -11,17 +12,19 @@ export function TableGroup({
   defaultExpanded = false,
   children,
 }: TableGroupProps) {
-  const layout = useTableLayout();
-  const { boolean, depth, count } = layout;
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const layout = useTableLayout()
+  const { boolean, depth, count } = layout
+  const [expanded, setExpanded] = useState(defaultExpanded)
+
   if (depth > 1) {
-    throw new Error("В группе разрешён только один уровень подгрупп.");
+    throw new Error('В группе разрешён только один уровень подгрупп.')
   }
   if (boolean && !values) {
-    throw new Error("В группе boolean укажите сводные значения values.");
+    throw new Error('В группе boolean укажите сводные значения values.')
   }
 
-  const fullWidth = !values && extra == null;
+  const hasExtra = extra != null && typeof extra !== 'boolean'
+  const fullWidth = !values && !hasExtra
   const toggle = (
     <button
       type="button"
@@ -31,17 +34,16 @@ export function TableGroup({
       onClick={() => setExpanded((open) => !open)}
     >
       {fullWidth && title}
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="M4 8l8 9 8-9" />
-      </svg>
+      <DownArrowIcon aria-hidden="true" />
     </button>
-  );
+  )
+
   const actions = (
     <div className={styles.actions}>
-      {extra != null && <div className={styles.extra}>{extra}</div>}
+      {hasExtra && <div className={styles.extra}>{extra}</div>}
       {toggle}
     </div>
-  );
+  )
 
   return (
     <>
@@ -70,5 +72,5 @@ export function TableGroup({
         </TableContext.Provider>
       )}
     </>
-  );
+  )
 }

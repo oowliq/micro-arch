@@ -1,3 +1,4 @@
+@use "@horizon/design-system/utils" as *;
 @use "./tokens" as *;
 
 .root {
@@ -5,15 +6,15 @@
   min-width: 0;
   max-width: 100%;
 
-  background: $surface;
+  background: $opaque-surface;
   color: $text;
-  font: 400 #{size(3.5)}/#{size(4.5)} "Gratimo Grotesk", Arial, sans-serif; // Font/Family Universal
   --preferred-first: var(--first-override, #{size(60)});
   --column-min: var(--min-override, #{size(50)});
   --data-width: calc(var(--column-count) * var(--column-min));
   --toggle: #{size(0)};
   --row-height: var(--table-row-height, #{size(20)});
   --row-inset: var(--table-row-inset, #{$inset});
+  --label-inset: #{size(8)};
   --group-gap: #{size(5)};
 
   &[data-variant="boolean"] {
@@ -23,16 +24,30 @@
     --row-height: var(--table-row-height, #{size(16)});
     --group-gap: #{size(3)};
 
-    &:has(.extra) { --toggle: #{size(32)}; }
-    table { --first-width: var(--first-override, 33.333cqi); }
+    &:has(.extra) {
+      --toggle: #{size(32)};
+    }
+    table {
+      --first-default: 33.333cqi;
+    }
+
+    &[data-sticky="true"] table {
+      // Оставляем между закреплёнными ячейками место для колонки прав.
+      --first-limit: max(33.333cqi, 100cqi - var(--toggle) - var(--column-min));
+    }
   }
 
   table {
-    --first-width: var(--first-override, 19cqi);
+    --first-width: var(--first-override, var(--first-default, 19cqi));
     --first-min: min(#{size(36)}, 50cqi);
-    --first: clamp(var(--first-min), var(--first-width), 55cqi);
+    --first-max: 55cqi;
+    --first: min(
+      var(--first-limit, 100cqi),
+      clamp(var(--first-min), var(--first-width), var(--first-max))
+    );
     &[data-fluid-first="true"] {
-      --first: clamp(var(--first-min), var(--first-relative), 100cqi - var(--data-width) - var(--toggle));
+      --first-width: var(--first-relative);
+      --first-max: calc(100cqi - var(--data-width) - var(--toggle));
     }
     width: 100%;
     min-width: calc(var(--first) + var(--data-width) + var(--toggle));
@@ -44,21 +59,28 @@
     color: inherit;
   }
 
-  .first { width: var(--first); }
-  .toggleColumn { width: var(--toggle); }
+  .first {
+    width: var(--first);
+  }
+  .toggleColumn {
+    width: var(--toggle);
+  }
 
-  th, td {
+  th,
+  td {
     position: relative;
     z-index: 0;
     box-sizing: border-box;
     padding: size(3) $inset;
     --cell-fill: #{$surface};
-    background: var(--cell-fill);
+    background: var(--cell-fill) padding-box;
     text-align: left;
     vertical-align: middle;
     overflow-wrap: anywhere;
-    font: inherit;
-    &:first-child { padding-left: size(8); } // dimension-400
+    @include typo(caption, regular, l);
+    &:first-child {
+      padding-left: var(--label-inset);
+    }
   }
 
   thead th {
@@ -67,15 +89,19 @@
     --cell-fill: #{$muted};
     font-size: size(2.5);
     line-height: size(3.5);
-    &:first-child { border-radius: $radius 0 0 $radius; }
-    &:last-child { border-radius: 0 $radius $radius 0; }
+    &:first-child {
+      border-radius: $radius 0 0 $radius;
+    }
+    &:last-child {
+      border-radius: 0 $radius $radius 0;
+    }
   }
 
   &[data-variant="boolean"] tr > :nth-child(2):not(:last-child) {
     padding-left: size(8); // dimension-400
   }
 
-  &[data-variant="boolean"] thead th:nth-child(n+3):not(:last-child)::before {
+  &[data-variant="boolean"] thead th:nth-child(n + 3):not(:last-child)::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -95,9 +121,11 @@
   .row:not([data-depth="0"]) {
     > :first-child {
       border-left: var(--row-inset) solid $muted;
-      padding-left: calc(size(8) - var(--row-inset));
+      padding-left: calc(var(--label-inset) - var(--row-inset));
     }
-    > :last-child { border-right: var(--row-inset) solid $muted; }
+    > :last-child {
+      border-right: var(--row-inset) solid $muted;
+    }
     &:not(:has(+ .row)) > * {
       box-shadow: none;
       border-bottom: var(--row-inset) solid $muted;
@@ -109,22 +137,26 @@
     > * {
       height: size(18);
       --cell-fill: #{$muted};
-      font-weight: 700;
+      @include typo("caption", "bold", "l");
     }
 
     &[data-depth="0"] > * {
       height: calc(size(18) + var(--group-gap));
-      border-top: var(--group-gap) solid $surface;
+      border-top: var(--group-gap) solid $opaque-surface;
       --cell-fill: #{$group};
-      background-clip: padding-box;
-      font-size: size(4);
-      line-height: size(5);
+      @include typo("head", "bold", "xs");
     }
 
-    &[data-depth="0"] > :first-child { border-top-left-radius: $radius calc(#{$radius} + var(--group-gap)); }
-    &[data-depth="0"] > :last-child { border-top-right-radius: $radius calc(#{$radius} + var(--group-gap)); }
+    &[data-depth="0"] > :first-child {
+      border-top-left-radius: $radius calc(#{$radius} + var(--group-gap));
+    }
+    &[data-depth="0"] > :last-child {
+      border-top-right-radius: $radius calc(#{$radius} + var(--group-gap));
+    }
 
-    th[colspan] { padding: 0; }
+    th[colspan] {
+      padding: 0;
+    }
     .toggle {
       display: flex;
       flex: none;
@@ -139,9 +171,12 @@
       text-align: left;
       background: transparent;
       cursor: pointer;
-      &:focus-visible { outline-offset: size(-1); }
+      &:focus-visible {
+        outline-offset: size(-1);
+      }
     }
-    th[colspan] > .toggle, .fullHeader {
+    th[colspan] > .toggle,
+    .fullHeader {
       display: flex;
       align-items: center;
       box-sizing: border-box;
@@ -153,11 +188,16 @@
       padding: size(3) size(8);
       gap: $inset;
     }
-    .fullHeader { padding-right: $inset; }
-    .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .fullHeader {
+      padding-right: $inset;
+    }
+    .toggle[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
   }
 
-  .cellWithActions, .actions {
+  .cellWithActions,
+  .actions {
     display: flex;
     align-items: center;
     gap: size(1);
@@ -188,20 +228,28 @@
   }
 
   tbody tr:is(:last-child, :has(+ .group[data-depth="0"])) {
-    > :first-child { border-bottom-left-radius: $radius; }
-    > :last-child { border-bottom-right-radius: $radius; }
+    > :first-child {
+      border-bottom-left-radius: $radius;
+    }
+    > :last-child {
+      border-bottom-right-radius: $radius;
+    }
   }
 
-  .mark, .toggle svg {
+  .mark,
+  .toggle svg {
     display: block;
     flex: none;
     width: size(6);
     height: size(6);
-    stroke: $icon;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    fill: none;
+    color: $icon;
+    font-size: size(4.5);
+  }
+
+  .mark svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   &[data-sticky="true"] tr > :first-child:not([colspan]),
@@ -209,7 +257,9 @@
     position: sticky;
     z-index: 1;
     // Подложка закрывает прокручиваемые данные и под полупрозрачными границами.
-    background: linear-gradient(var(--cell-fill), var(--cell-fill)) padding-box, $surface;
+    background:
+      linear-gradient(var(--cell-fill), var(--cell-fill)) padding-box,
+      $opaque-surface;
   }
 
   &[data-sticky="true"] tr > :first-child:not([colspan]) {
@@ -220,7 +270,7 @@
       inset: 0 size(-3) 0 auto;
       width: size(3);
       background: linear-gradient(to right, $shadow, transparent);
-      opacity: .4;
+      opacity: 0.4;
       pointer-events: none;
     }
   }
@@ -228,5 +278,30 @@
   &[data-variant="boolean"] tr > :last-child {
     right: 0;
     padding: 0;
+  }
+
+  @container (width < #{size(100)}) {
+    &[data-variant="boolean"][data-sticky="true"] {
+      table {
+        --label-inset: #{$inset};
+        --row-inset: #{size(2)};
+      }
+      &:has(.extra) table {
+        --toggle: #{size(24)};
+      }
+      .toggle {
+        width: size(12);
+      }
+      tr > :first-child {
+        padding-right: size(2);
+      }
+      tr > :not(:first-child):not(:last-child) {
+        padding-inline: size(2);
+        text-align: center;
+      }
+      .mark {
+        margin-inline: auto;
+      }
+    }
   }
 }

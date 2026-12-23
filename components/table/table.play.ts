@@ -12,7 +12,7 @@ export const playPlayground: TablePlay = async ({
   const parent = canvas.getByRole("button", { name: "Активы" });
   const subgroup = canvas.getByRole("button", { name: /^Прямые зарубежные/ });
 
-  await step("Разделитель остаётся внутри белой части строки", async () => {
+  await step("Разделитель остаётся внутри фона строки", async () => {
     const code = canvas.getByRole("rowheader", { name: "DSF" });
     const name = canvas.getByRole("cell", {
       name: "Зарубежные внутригрупповые долговые инструменты",
@@ -76,22 +76,21 @@ export const playBooleanTable: TablePlay = async ({
   const contracts = canvas.getByRole("button", { name: "Договоры" });
 
   await step("Группы и строки показывают права в порядке колонок", async () => {
+    const [allowed, denied] = within(
+      canvas.getByRole("row", { name: /^Договоры/ }),
+    ).getAllByRole("img");
+    await expect(allowed).toHaveAccessibleName();
+    await expect(denied).toHaveAccessibleName();
+    const yes = allowed.getAttribute("aria-label");
+    const no = denied.getAttribute("aria-label");
+    await expect(yes).not.toEqual(no);
+
     for (const name of [/^Договоры/, /^Заявки/, /^Заявка на выезд к клиенту/]) {
       const row = within(canvas.getByRole("row", { name }));
       const marks = row
         .getAllByRole("img")
         .map((icon) => icon.getAttribute("aria-label"));
-      await expect(marks).toEqual([
-        "Да",
-        "Нет",
-        "Нет",
-        "Да",
-        "Нет",
-        "Нет",
-        "Да",
-        "Нет",
-        "Да",
-      ]);
+      await expect(marks).toEqual([yes, no, no, yes, no, no, yes, no, yes]);
     }
   });
 
@@ -112,6 +111,58 @@ export const playBooleanTable: TablePlay = async ({
     await userEvent.click(contracts);
     await expect(canvas.getByText("Заявка на выезд к клиенту")).toBeVisible();
   });
+};
+
+export const playBooleanSummary: TablePlay = async ({ canvas, step }) => {
+  const row = within(canvas.getByRole("row", { name: /^Заявки/ }));
+  const title = row.getByRole("rowheader");
+  const counter = row.getByText("2 из 3");
+  const toggle = row.getByRole("button");
+  const marks = row.getAllByRole("img");
+  const slider = canvas.getByRole("slider");
+  const actions = counter.closest("td");
+  if (!actions) {
+    throw new Error("Не найдена ячейка со счётчиком.");
+  }
+  const checkVisible = async (mark: HTMLElement) => {
+    const bounds = mark.getBoundingClientRect();
+    await expect(bounds.left).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().right,
+    );
+    await expect(bounds.right).toBeLessThanOrEqual(
+      actions.getBoundingClientRect().left,
+    );
+  };
+  await step(
+    "Первый индикатор помещается между закреплёнными ячейками",
+    async () => {
+      await checkVisible(marks[0]);
+      await expect(slider.getBoundingClientRect().right).toBeLessThanOrEqual(
+        actions.getBoundingClientRect().left,
+      );
+      await expect(counter.getBoundingClientRect().right).toBeLessThan(
+        toggle.getBoundingClientRect().left,
+      );
+    },
+  );
+  await step(
+    "При прокрутке до конца счётчик остаётся рядом со стрелкой",
+    async () => {
+      const start = counter.getBoundingClientRect().left;
+      try {
+        await fireEvent.input(slider, {
+          target: { value: slider.getAttribute("max") },
+        });
+        await checkVisible(marks[marks.length - 1]);
+        await expect(counter.getBoundingClientRect().left).toBeCloseTo(
+          start,
+          0,
+        );
+      } finally {
+        await fireEvent.input(slider, { target: { value: "0" } });
+      }
+    },
+  );
 };
 
 export const playCentered: TablePlay = async ({ canvas, step, args }) => {
@@ -156,9 +207,7 @@ export const playCentered: TablePlay = async ({ canvas, step, args }) => {
     return;
   }
 
-  const slider = canvas.getByRole("slider", {
-    name: "Горизонтальная прокрутка таблицы",
-  });
+  const slider = canvas.getByRole("slider");
   const pinned = [first, row, toggle].map((element) => ({
     element,
     start: left(element),
@@ -167,6 +216,7 @@ export const playCentered: TablePlay = async ({ canvas, step, args }) => {
 
   try {
     await step("Полоса начинается справа от закреплённой колонки", async () => {
+      await expect(slider).toHaveAccessibleName();
       await expect(left(slider)).toBeGreaterThanOrEqual(
         first.getBoundingClientRect().right,
       );
@@ -272,6 +322,15 @@ export const playNotifications: TablePlay = async ({
       await expect(all).not.toBeChecked();
     },
   );
+
+  await step("Счётчик и чекбокс находятся вне кнопки раскрытия", async () => {
+    const counter = group.getByText("0 из 3");
+    await expect(all.closest("button")).toBeNull();
+    await expect(counter.closest("button")).toBeNull();
+    await userEvent.click(counter);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(all).not.toBeChecked();
+  });
 
   await step(
     "Выбор одной строки меняет счётчик и состояние группы",

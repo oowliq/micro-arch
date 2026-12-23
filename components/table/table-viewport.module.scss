@@ -1,3 +1,4 @@
+@use "@horizon/design-system/utils" as *;
 @use "./tokens" as *;
 
 .wrapper {
@@ -10,12 +11,16 @@
     overflow-x: auto;
     container-type: inline-size;
     // Flex-родитель с автоматической шириной измеряет таблицу до расчёта cqi.
-    contain-intrinsic-inline-size: calc(var(--preferred-first) + var(--data-width) + var(--toggle));
+    contain-intrinsic-inline-size: calc(
+      var(--preferred-first) + var(--data-width) + var(--toggle)
+    );
   }
 
   &[data-sticky="true"] .viewport {
     scrollbar-width: none;
-    &::-webkit-scrollbar { display: none; }
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .scrollbar {
@@ -23,7 +28,7 @@
     bottom: 0;
     left: calc(var(--first-share) + #{$inset});
     box-sizing: border-box;
-    width: calc(100% - var(--first-share) - #{$inset} - size(6));
+    width: calc(var(--scroll-share) - 2 * #{$inset});
     height: size(4);
     margin: 0;
     padding: 0;
@@ -40,11 +45,19 @@
       border-radius: size(0.5);
       background: $line;
     }
-    &::-webkit-slider-thumb { @include thumb; }
-    &::-moz-range-thumb { @include thumb; }
+    &::-webkit-slider-thumb {
+      @include thumb;
+    }
+    &::-moz-range-thumb {
+      @include thumb;
+    }
     &:is(:hover, :focus-visible) {
-      &::-webkit-slider-thumb { background: $secondary; }
-      &::-moz-range-thumb { background: $secondary; }
+      &::-webkit-slider-thumb {
+        background: $secondary;
+      }
+      &::-moz-range-thumb {
+        background: $secondary;
+      }
     }
   }
 }
