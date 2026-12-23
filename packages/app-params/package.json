@@ -12,6 +12,7 @@
     "dist"
   ],
   "dependencies": {
+    "@micro-chef/core": "workspace:*",
     "yaml": "2.9.1"
   },
   "engines": {

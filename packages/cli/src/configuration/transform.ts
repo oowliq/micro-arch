@@ -153,10 +153,16 @@ export async function prepareChefConfig(
 
     try {
       config = await transform(config, transformContext);
-    } catch {
+    } catch (error) {
       finish?.("failure");
       context.signal.throwIfAborted();
-      throw new ChefError(`Ошибка преобразования конфигурации · ${stage}`, 2);
+
+      const message = `Ошибка преобразования конфигурации · ${stage}`;
+      // Only ChefError.message is public. Nested causes may contain credentials.
+      if (error instanceof ChefError) {
+        throw new ChefError(`${message}\n${error.message}`, error.exitCode);
+      }
+      throw new ChefError(message, 2);
     }
 
     try {

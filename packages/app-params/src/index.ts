@@ -1,3 +1,4 @@
+import { ChefError } from "@micro-chef/core";
 import { createReader } from "./repository";
 
 export interface LoadAppParamsOptions {
@@ -76,17 +77,17 @@ export async function loadAppParams({
   project,
 }: LoadAppParamsOptions = {}): Promise<AppParams> {
   if (!repository) {
-    throw new Error("Задайте repository или CHEF_APP_PARAMS_REPOSITORY");
+    throw new ChefError("Задайте repository или CHEF_APP_PARAMS_REPOSITORY");
   }
   if (!branch.trim()) {
-    throw new Error("Укажите непустую ветку branch");
+    throw new ChefError("Укажите непустую ветку branch");
   }
   for (const [name, value] of Object.entries({ mode, project })) {
     if (
       value !== undefined &&
       (!value.trim() || value === "." || value === ".." || /[/\\]/.test(value))
     ) {
-      throw new Error(`Некорректное значение ${name}`);
+      throw new ChefError(`Некорректное значение ${name}`);
     }
   }
 
@@ -113,16 +114,37 @@ export interface CurrentProjectContext {
   repository?: string;
 }
 
-export async function loadAppParamsForCurrentProject({
-  root,
-  mode,
-  app,
-  repository,
-}: CurrentProjectContext): Promise<AppParams> {
+type TransformConfig = { app?: Partial<CurrentProjectContext["app"]> };
+type TransformContext = Omit<CurrentProjectContext, "app">;
+
+export function loadAppParamsForCurrentProject(
+  context: CurrentProjectContext,
+): Promise<AppParams>;
+export function loadAppParamsForCurrentProject(
+  config: TransformConfig,
+  context: TransformContext,
+): Promise<AppParams>;
+export async function loadAppParamsForCurrentProject(
+  ...args: [CurrentProjectContext] | [TransformConfig, TransformContext]
+): Promise<AppParams> {
+  const { root, mode, repository } = args.length === 1 ? args[0] : args[1];
+  const { app } = args[0];
+  if (!app?.scope?.trim() || !app.name?.trim()) {
+    throw new ChefError(
+      "Для загрузки параметров проекта задайте app.scope и app.name",
+    );
+  }
+
   const { currentBranch } = await import("./current-branch");
+  const branch = await currentBranch(root).catch(() => {
+    throw new ChefError(
+      "Не удалось определить текущую ветку Git для app-params",
+    );
+  });
+
   return loadAppParams({
     repository,
-    branch: await currentBranch(root),
+    branch,
     mode,
     project: `${app.scope}-${app.name}`,
   });

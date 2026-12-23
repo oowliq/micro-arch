@@ -1,3 +1,4 @@
+import { ChefError } from "@micro-chef/core";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -149,7 +150,7 @@ test("ошибки чтения и разбора не маскируются", 
   await expect(loadAppParams()).rejects.toThrow("HTTP 404");
   files.set(application, "private: [");
   await expect(loadAppParams()).rejects.toThrow(
-    /^Не удалось разобрать YAML в _front\/application.yml$/,
+    /^Не удалось разобрать YAML в _front\/application\.yml · ветка develop$/,
   );
 });
 
@@ -174,6 +175,27 @@ test("сохраняет циклические YAML-ссылки при сли�
   );
   const { front } = await loadAppParams({ mode: "dev" });
   expect(Reflect.get(front.UI_SITE as object, "self")).toBe(front.UI_SITE);
+});
+
+test("ошибка обязательного файла сообщает выбранную ветку без токена и тела ответа", async () => {
+  files.delete(application);
+  for (const status of [200, 404]) {
+    branchStatus = status;
+    const error = await loadAppParams({
+      branch: "feature/site",
+      mode: "production",
+      project: "site",
+    }).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(ChefError);
+    expect(String(error)).toContain("_front/application.yml (HTTP 404)");
+    expect(String(error)).toContain(
+      status === 200
+        ? "ветка feature/site"
+        : "ветка develop (запрос ветки feature/site вернул HTTP 404)",
+    );
+    expect(String(error)).not.toContain("private");
+    expect(String(error)).not.toContain("test-token");
+  }
 });
 
 test("404 ветки переключает все файлы на develop", async () => {
@@ -221,6 +243,10 @@ test("ветка берётся из root, режим и имя проекта �
         .slice(1)
         .every((url) => url.searchParams.get("ref") === "feature/site"),
     ).toBe(true);
+    const { app, ...transformContext } = context;
+    expect(
+      await loadAppParamsForCurrentProject({ app }, transformContext),
+    ).toEqual(result);
     requests.length = 0;
     branchStatus = 404;
     await loadAppParamsForCurrentProject(context);
@@ -230,4 +256,14 @@ test("ветка берётся из root, режим и имя проекта �
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("трансформеру нужны оба поля app до обращения к Git и GitLab", async () => {
+  const context = { root: "", mode: "demo" };
+  for (const app of [undefined, { scope: "team" }, { name: "site" }]) {
+    await expect(
+      loadAppParamsForCurrentProject({ app }, context),
+    ).rejects.toThrow("app.scope и app.name");
+  }
+  expect(requests).toHaveLength(0);
 });

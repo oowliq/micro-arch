@@ -111,7 +111,7 @@ context.logger.error("Не удалось обработать заказ", {
 В production Error раскрывается в `error.type`, `error.message`,
 `error.stack_trace` с цепочкой cause. Произвольные свойства Error не дампятся.
 При сбое загрузки `chef.config.ts` CLI сообщает путь файла. При сбое
-`setup`, хука, contributor или `rsbuild.configure` Chef сохраняет публичную диагностику `ChefError`
+`configTransformers`, `setup`, хука, contributor или `rsbuild.configure` Chef сохраняет публичную диагностику `ChefError`
 либо указывает место сбоя и плагин. На этих границах исходные исключения
 пользовательского кода не передаются логгеру даже с `--debug`.
 Не включайте секреты в текст `ChefError` или собственные сообщения приложения.

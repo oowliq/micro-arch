@@ -250,6 +250,9 @@ importers:
 
   packages/app-params:
     dependencies:
+      '@micro-chef/core':
+        specifier: workspace:*
+        version: link:../core
       yaml:
         specifier: 2.9.1
         version: 2.9.1

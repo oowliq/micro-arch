@@ -1,3 +1,4 @@
+import { ChefError } from "@micro-chef/core";
 import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,7 +28,15 @@ async function runProject(args: string[], config: ChefConfig) {
       logger: {
         info: (message) => messages.push(message),
         warn: (message) => messages.push(message),
-        error: (message) => messages.push(message),
+        error: (message, fields) => {
+          messages.push(message);
+          if (fields?.error) {
+            messages.push(
+              String(fields.error.stack),
+              String(fields.error.cause),
+            );
+          }
+        },
       },
     });
     return { code, messages: messages.join("\n"), root };
@@ -181,6 +190,32 @@ test("CLI overrides replace invalid transformed dev settings", async () => {
   });
   expect(result.code, result.messages).toBe(0);
   expect(port).toBe(4200);
+});
+
+test("публичная ошибка трансформера видна без debug и не раскрывает cause", async () => {
+  for (const flags of [[], ["--debug"]]) {
+    const result = await runProject(["help", "--project", ...flags], {
+      app,
+      preset: {},
+      configTransformers: [
+        function loadParameters() {
+          throw new ChefError(
+            "GitLab не отдал _front/application.yml (HTTP 404) · ветка demo",
+            2,
+            {
+              cause: new Error("private-sentinel"),
+            },
+          );
+        },
+      ],
+    });
+    expect(result.code).toBe(2);
+    expect(result.messages).toContain("loadParameters");
+    expect(result.messages).toContain(
+      "_front/application.yml (HTTP 404) · ветка demo",
+    );
+    expect(result.messages).not.toContain("private-sentinel");
+  }
 });
 
 test("transformer errors remain safe with debug enabled", async () => {

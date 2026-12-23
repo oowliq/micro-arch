@@ -316,7 +316,7 @@ const requiredValue: string = import.meta.env.PUBLIC_TEST;
 
 const routerOptions: TanStackRouterOptions = { autoCodeSplitting: false };
 const routerPlugin = createTanStackRouterPlugin(routerOptions);
-import { loadAppParams, type AppParams } from "@micro-chef/app-params";
+import { loadAppParams, loadAppParamsForCurrentProject, type AppParams } from "@micro-chef/app-params";
 const loadParams: () => Promise<AppParams> = loadAppParams;
 import featureProxy from "@micro-chef/server-feature-proxy";
 import entryPoint from "@micro-chef/server-entry-point";
@@ -329,6 +329,7 @@ import type { ServerProvider } from "@micro-chef/server";
 const preset: ChefPreset = createDefaultPreset({ federation: false });
 const transform: ChefConfigTransformer = async (config, context: ChefConfigTransformContext) => {
   context.signal.throwIfAborted();
+  const params: AppParams = await loadAppParamsForCurrentProject(config, context);
   const target: ChefTarget = context.target;
   return {...config,server:{...config.server,port:4000}};
 };

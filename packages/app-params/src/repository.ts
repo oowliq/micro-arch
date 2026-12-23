@@ -1,3 +1,4 @@
+import { ChefError } from "@micro-chef/core";
 import { parseDocument } from "yaml";
 
 function repositoryEndpoint(repository: string): string {
@@ -9,7 +10,7 @@ function repositoryEndpoint(repository: string): string {
     url.search ||
     url.hash
   ) {
-    throw new Error(
+    throw new ChefError(
       "Укажите HTTPS-адрес проекта GitLab без учётных данных, параметров и фрагмента",
     );
   }
@@ -23,7 +24,9 @@ function repositoryEndpoint(repository: string): string {
     segments.length < 2 ||
     segments.some((segment) => !/^[\w][\w.-]*$/.test(segment))
   ) {
-    throw new Error("Укажите путь GitLab с группой и названием репозитория");
+    throw new ChefError(
+      "Укажите путь GitLab с группой и названием репозитория",
+    );
   }
   return `${url.origin}/api/v4/projects/${encodeURIComponent(path)}/repository`;
 }
@@ -32,7 +35,15 @@ export async function createReader(repository: string, branch: string) {
   const endpoint = repositoryEndpoint(repository);
   const token = process.env.GL_TOKEN?.trim() ?? "";
   if (!token) {
-    throw new Error("Для чтения app-params задайте GL_TOKEN в окружении");
+    throw new ChefError("Для чтения app-params задайте GL_TOKEN в окружении");
+  }
+
+  let ref = branch;
+
+  function diagnostic(message: string, hint = "") {
+    const fallback =
+      ref === branch ? "" : ` (запрос ветки ${branch} вернул HTTP 404)`;
+    return new ChefError(`${message} · ветка ${ref}${fallback}${hint}`);
   }
 
   async function request(url: URL, path: string, required: boolean) {
@@ -44,7 +55,7 @@ export async function createReader(repository: string, branch: string) {
         signal: AbortSignal.timeout(30_000),
       });
     } catch {
-      throw new Error(`Не удалось загрузить ${path} из GitLab`);
+      throw diagnostic(`Не удалось загрузить ${path} из GitLab`);
     }
 
     if (!response.ok) {
@@ -52,13 +63,19 @@ export async function createReader(repository: string, branch: string) {
       if (!required && response.status === 404) {
         return undefined;
       }
-      throw new Error(`GitLab не отдал ${path} (HTTP ${response.status})`);
+      const hint =
+        response.status === 404
+          ? " · проверьте обязательный файл в этой ветке и доступ к репозиторию"
+          : "";
+      throw diagnostic(
+        `GitLab не отдал ${path} (HTTP ${response.status})`,
+        hint,
+      );
     }
 
     return response;
   }
 
-  let ref = branch;
   if (branch !== "develop") {
     const url = new URL(`${endpoint}/branches/${encodeURIComponent(branch)}`);
     const response = await request(url, "сведения о ветке", false);
@@ -78,7 +95,7 @@ export async function createReader(repository: string, branch: string) {
     }
 
     const source = await response.text().catch(() => {
-      throw new Error(`Не удалось прочитать ответ GitLab для ${path}`);
+      throw diagnostic(`Не удалось прочитать ответ GitLab для ${path}`);
     });
     try {
       const document = parseDocument(source);
@@ -87,7 +104,7 @@ export async function createReader(repository: string, branch: string) {
       }
       return document.toJS();
     } catch {
-      throw new Error(`Не удалось разобрать YAML в ${path}`);
+      throw diagnostic(`Не удалось разобрать YAML в ${path}`);
     }
   };
 }
