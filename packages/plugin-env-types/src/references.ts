@@ -7,14 +7,14 @@ const imageTypePackages = new Set([
 ]);
 const directive = /^\/\/\/\s*<reference\s+(types|path)\s*=\s*["']([^"']+)["']/;
 
-export function addReferences(source: string, includeVariables: boolean) {
+export function addReferences(source: string, files: readonly string[]) {
   const bom = source.startsWith("\uFEFF") ? "\uFEFF" : "";
   const content = source.slice(bom.length);
   const withoutBlocks = content.replace(/\/\*[\s\S]*?\*\//g, "");
   let hasImages = imageDeclaration.test(
     withoutBlocks.replace(/\/\/[^\r\n]*/g, ""),
   );
-  let hasVariables = false;
+  const missing = new Set(files);
 
   // После первого объявления TypeScript считает директивы обычными комментариями.
   for (const line of withoutBlocks.split(/\r?\n/)) {
@@ -32,11 +32,8 @@ export function addReferences(source: string, includeVariables: boolean) {
     if (kind === "types" && imageTypePackages.has(value)) {
       hasImages = true;
     }
-    if (
-      kind === "path" &&
-      (value === "variables.d.ts" || value === "./variables.d.ts")
-    ) {
-      hasVariables = true;
+    if (kind === "path") {
+      missing.delete(value.replace(/^\.\//, ""));
     }
   }
 
@@ -45,8 +42,8 @@ export function addReferences(source: string, includeVariables: boolean) {
   if (!hasImages) {
     references.push('/// <reference types="@micro-chef/cli/client" />');
   }
-  if (includeVariables && !hasVariables) {
-    references.push('/// <reference path="./variables.d.ts" />');
+  for (const file of missing) {
+    references.push(`/// <reference path="./${file}" />`);
   }
 
   return bom + [...references, content].join(newline);

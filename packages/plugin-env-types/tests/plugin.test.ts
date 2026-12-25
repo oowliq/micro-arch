@@ -17,24 +17,27 @@ import { createEnvTypesPlugin } from "../src/index";
 
 const clientReference = '/// <reference types="@micro-chef/cli/client" />';
 const variablesReference = '/// <reference path="./variables.d.ts" />';
+const runtimeReference = '/// <reference path="./runtime-config.d.ts" />';
 
 let root: string;
 let example: string;
 let env: string;
 let variables: string;
+let runtime: string;
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "chef env types "));
   example = join(root, ".env.example");
   env = join(root, "src/env.d.ts");
   variables = join(root, "src/variables.d.ts");
+  runtime = join(root, "src/runtime-config.d.ts");
 });
 
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function run(command: string) {
+function run(command: string, runtimeConfig?: Record<string, string>) {
   const registry = createRegistry();
   const plugin = createEnvTypesPlugin();
   plugin.setup(registry.api(plugin.id));
@@ -44,7 +47,7 @@ function run(command: string) {
     command,
     mode: "development",
     app: { scope: "test", name: "env" },
-    config: {},
+    config: { runtimeConfig },
     signal: new AbortController().signal,
     logger: console,
   });
@@ -66,8 +69,68 @@ test.each(["dev", "build"])(
     await run(command);
     expect(await readFile(env, "utf8")).toBe(`${clientReference}\n`);
     expect(await Bun.file(variables).exists()).toBe(false);
+    expect(await Bun.file(runtime).exists()).toBe(false);
   },
 );
+
+test("runtime keys are independent of dotenv and stable across binding changes", async () => {
+  await run("dev", { title: "APP_TITLE", apiUrl: "APP_API" });
+  expect(await readFile(env, "utf8")).toBe(
+    `${clientReference}\n${runtimeReference}\n`,
+  );
+  const declarations = await readFile(runtime, "utf8");
+  expect(declarations).toContain('declare module "@micro-chef/runtime"');
+  expect(declarations).toContain('readonly "apiUrl": string');
+  expect(declarations).toContain('readonly "title": string');
+  expect(declarations).not.toContain("APP_");
+  expect(await Bun.file(variables).exists()).toBe(false);
+
+  await utimes(runtime, 1000, 1000);
+  await writeFile(example, "PUBLIC_KEY=example");
+  await run("build", { apiUrl: "OTHER_API", title: "OTHER_TITLE" });
+  expect((await stat(runtime)).mtimeMs).toBe(1000000);
+  expect(await readFile(variables, "utf8")).toContain("PUBLIC_KEY");
+  expect(await readFile(env, "utf8")).toBe(
+    `${variablesReference}\n${clientReference}\n${runtimeReference}\n`,
+  );
+});
+
+test("an empty runtime map has no keys and removing it clears the augmentation", async () => {
+  await run("build", { oldKey: "APP_OLD" });
+  await run("dev", {});
+  const empty = await readFile(runtime, "utf8");
+  expect(empty).not.toContain("oldKey");
+  expect(empty).toContain('declare module "@micro-chef/runtime"');
+  expect(empty).toContain("Record<never, string>");
+
+  await run("build");
+  expect(await readFile(runtime, "utf8")).not.toContain("declare module");
+  await run("dev", { newKey: "APP_NEW" });
+  expect(await readFile(runtime, "utf8")).toContain("newKey");
+  expect(await readFile(env, "utf8")).toBe(
+    `${clientReference}\n${runtimeReference}\n`,
+  );
+
+  // Даже без ссылки из env.d.ts TypeScript может включить файл по src/**/*.
+  await rm(env);
+  await run("build");
+  expect(await readFile(runtime, "utf8")).not.toContain("newKey");
+});
+
+test("respects manual runtime declarations and existing reference paths", async () => {
+  await mkdir(join(root, "src"));
+  const manual = "interface UserSettings {}";
+  const references = `\uFEFF${clientReference}\r\n/// <reference path='runtime-config.d.ts' />\r\n`;
+  await writeFile(env, references);
+  await writeFile(runtime, manual);
+  await run("dev");
+  await expect(run("dev", {})).rejects.toThrow("src/runtime-config.d.ts");
+  expect(await readFile(runtime, "utf8")).toBe(manual);
+
+  await rm(runtime);
+  await run("dev", {});
+  expect(await readFile(env, "utf8")).toBe(references);
+});
 
 test("without an example manual declarations in both files survive", async () => {
   await mkdir(join(root, "src"));

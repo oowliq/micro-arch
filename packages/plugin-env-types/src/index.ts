@@ -30,10 +30,13 @@ export function createEnvTypesPlugin() {
   });
 }
 
-async function generate({ root, logger }: CommandContext) {
+async function generate({ root, logger, config }: CommandContext) {
   const { generateEnvTypes } = await import("./generate");
   try {
-    await generateEnvTypes(root, logger);
+    const { runtimeConfig } = config as {
+      runtimeConfig?: Readonly<Record<string, string>>;
+    };
+    await generateEnvTypes(root, runtimeConfig, logger);
   } catch (cause) {
     if (cause instanceof ChefError) {
       throw cause;

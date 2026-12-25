@@ -1,4 +1,11 @@
-export type RuntimeConfig = Readonly<Record<string, string>>;
+// biome-ignore lint/suspicious/noEmptyInterface: плагин env-types расширяет этот интерфейс в приложении.
+export interface RuntimeConfigRegistry {}
+
+export type RuntimeConfig = RuntimeConfigRegistry extends {
+  config: infer Config;
+}
+  ? Readonly<Config>
+  : Readonly<Record<string, string>>;
 
 declare const __webpack_require__: {
   chefRuntimeConfig?: RuntimeConfig;
